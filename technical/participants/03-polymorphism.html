@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-8bd2de8e.js";
+            window.path_to_searchindex_js = "../../searchindex-10fb72b2.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -508,7 +508,7 @@ refInterfaceC.baz(); // This would call FbD.bar rather than FbD.baz!
 </code></pre>
 <p>The <code>__FATPOINTER</code> struct is generated on demand: it is added to the first compilation unit of the project only when at least one interface is used as a type. If no code uses interface types, no fat pointer struct is emitted. Every compilation that uses interfaces adds its own copy, so the struct has built-in linkage: no object defines a constructor for it, and none is called. A function that returns <code>__FATPOINTER</code> returns an aggregate, so the aggregate-return lowerer later turns its return into a <code>VAR_IN_OUT</code> parameter like for any struct.</p>
 <h4 id="dispatch-transformations"><a class="header" href="#dispatch-transformations">Dispatch transformations</a></h4>
-<p>With itables and fat pointers in place, the compiler can transform all interface-related operations. There are four kinds of transformations.</p>
+<p>With itables and fat pointers in place, the compiler can transform all interface-related operations. There are five kinds of transformations.</p>
 <p><strong>Assignments</strong>: When a concrete POU instance is assigned to an interface variable, the compiler expands the single assignment into two: one for the data pointer and one for the itable pointer.</p>
 <pre><code class="language-diff">-reference := instanceFbA;
 +reference.data := ADR(instanceFbA);
@@ -593,6 +593,10 @@ refInterfaceC.baz(); // This would call FbD.bar rather than FbD.baz!
 +consumer(__fatpointer_0);
 </code></pre>
 <p>Same-interface assignments (for example <code>refIA1 := refIA2</code>) remain plain struct copies, since the itable layout is identical.</p>
+<p><strong>Comparisons with zero</strong>: An interface variable compared with <code>0</code> by <code>=</code> or <code>&lt;&gt;</code> checks whether an instance is assigned. The compiler compares the <code>.data</code> field instead, on either side of the operator:</p>
+<pre><code class="language-diff">-IF reference &lt;&gt; 0 THEN
++IF reference.data &lt;&gt; 0 THEN
+</code></pre>
 <h3 id="complete-example"><a class="header" href="#complete-example">Complete example</a></h3>
 <p>To tie everything together, here is one program traced from user code to lowered form.</p>
 <p><strong>User code</strong> (across multiple files):</p>
