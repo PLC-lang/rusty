@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.9](https://github.com/PLC-lang/rusty/releases/tag/v1.0.9) - 2026-11-30
+
+### Fixed
+
+- **cfc**: Update quick-xml to 0.41 (1.0.x) (#2049)
 ## [1.0.8](https://github.com/PLC-lang/rusty/releases/tag/v1.0.8) - 2026-11-06
 
 ### Fixed
