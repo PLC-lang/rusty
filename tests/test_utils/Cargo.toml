@@ -1,6 +1,6 @@
 [package]
 name = "test_utils"
-version = "1.0.9"
+version = "1.0.10-dev"
 edition = "2021"
 publish = false
 
