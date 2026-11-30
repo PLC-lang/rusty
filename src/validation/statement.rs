@@ -2456,14 +2456,17 @@ fn enum_variant_value<T: AnnotationMap>(
     Some(wrapped_value(integer_type_of(variant, context)?, value))
 }
 
-/// The resolved integer value of a constant variable, when its type holds the value. A value out of range can
-/// come from a narrower constant that the generated code already truncated, so it is not judged.
+/// The resolved integer value of a constant variable, when its type and the type of the literal that the generated
+/// code creates for it hold the value. The resolved literal can come from another constant, such as an enum value,
+/// whose type the generated code cuts the value to, so a value out of either range is not judged.
 fn constant_variable_value<T: AnnotationMap>(
     variable: &VariableIndexEntry,
     context: &ValidationContext<T>,
 ) -> Option<i128> {
-    let value = resolved_integer_value(variable, context)?;
-    holds_value(integer_type_of(variable, context)?, value).then_some(value)
+    let literal = resolved_initializer(variable, context)?;
+    let value = literal.get_literal_integer_value()?;
+    let holds = |information| holds_value(information, value);
+    (holds(integer_type_of(variable, context)?) && holds(literal_type_of(literal, context)?)).then_some(value)
 }
 
 /// The integer value that the constant evaluator resolved for the initializer of `variable`
@@ -2471,12 +2474,35 @@ fn resolved_integer_value<T: AnnotationMap>(
     variable: &VariableIndexEntry,
     context: &ValidationContext<T>,
 ) -> Option<i128> {
+    resolved_initializer(variable, context)?.get_literal_integer_value()
+}
+
+/// The statement that the constant evaluator resolved for the initializer of `variable`
+fn resolved_initializer<'s, T: AnnotationMap>(
+    variable: &VariableIndexEntry,
+    context: &ValidationContext<'s, T>,
+) -> Option<&'s AstNode> {
     let initial_value = variable.initial_value.as_ref()?;
-    context
-        .index
-        .get_const_expressions()
-        .get_resolved_constant_statement(initial_value)?
-        .get_literal_integer_value()
+    context.index.get_const_expressions().get_resolved_constant_statement(initial_value)
+}
+
+/// The type in which the generated code creates `literal`: its type hint, or its own type when the hint is of
+/// another type class
+fn literal_type_of<'s, T: AnnotationMap>(
+    literal: &AstNode,
+    context: &ValidationContext<'s, T>,
+) -> Option<&'s DataTypeInformation> {
+    let actual_type = context.annotations.get_type(literal, context.index)?.get_type_information();
+    let type_hint = context
+        .annotations
+        .get_type_hint(literal, context.index)
+        .map_or(actual_type, |it| it.get_type_information());
+    let literal_type = if typesystem::is_same_type_class(type_hint, actual_type, context.index) {
+        type_hint
+    } else {
+        actual_type
+    };
+    Some(context.index.get_intrinsic_type_information(literal_type))
 }
 
 /// The type of `variable`, the base type for an enum type

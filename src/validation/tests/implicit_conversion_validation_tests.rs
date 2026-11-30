@@ -2206,6 +2206,91 @@ fn out_of_range_constants_keep_their_checks_and_enum_values_wrap() {
     ");
 }
 
+/// A wider constant whose source value the generated code cuts to a narrower type, such as an enum value out of the
+/// range of its base type, keeps its checks; a source that keeps its value is judged by that value.
+#[test]
+fn wider_constants_keep_their_checks_when_their_source_cuts_the_value() {
+    let diagnostics = conversions(
+        "
+        TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), negative := -(5)); END_TYPE
+        VAR_GLOBAL CONSTANT
+            cInt : INT := wrapped;
+            cDint : DINT := wrapped;
+            cTwo : INT := wrappedTwo;
+            cNegative : INT := negative;
+            sWrapped : SINT := -(255);
+            cFromConstant : INT := sWrapped;
+        END_VAR
+        FUNCTION main : DINT
+        VAR
+            b : BOOL;
+        END_VAR
+            b := cInt;
+            b := cDint;
+            b := cTwo;
+            b := cNegative;
+            b := cFromConstant;
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    warning[E067]: Implicit downcast from 'INT' to 'SINT'.
+      ┌─ <internal>:8:33
+      │
+    8 │             sWrapped : SINT := -(255);
+      │                                 ^^^^^ Implicit downcast from 'INT' to 'SINT'.
+
+    warning[E067]: Implicit downcast from 'INT' to 'BOOL'.
+       ┌─ <internal>:15:18
+       │
+    15 │             b := cInt;
+       │                  ^^^^ Implicit downcast from 'INT' to 'BOOL'.
+
+    warning[E165]: Implicit conversion from 'INT' to 'BOOL' mixes BOOL with a numeric type.
+       ┌─ <internal>:15:18
+       │
+    15 │             b := cInt;
+       │                  ^^^^ Implicit conversion from 'INT' to 'BOOL' mixes BOOL with a numeric type.
+
+    warning[E067]: Implicit downcast from 'DINT' to 'BOOL'.
+       ┌─ <internal>:16:18
+       │
+    16 │             b := cDint;
+       │                  ^^^^^ Implicit downcast from 'DINT' to 'BOOL'.
+
+    warning[E165]: Implicit conversion from 'DINT' to 'BOOL' mixes BOOL with a numeric type.
+       ┌─ <internal>:16:18
+       │
+    16 │             b := cDint;
+       │                  ^^^^^ Implicit conversion from 'DINT' to 'BOOL' mixes BOOL with a numeric type.
+
+    warning[E067]: Implicit downcast from 'INT' to 'BOOL'.
+       ┌─ <internal>:17:18
+       │
+    17 │             b := cTwo;
+       │                  ^^^^ Implicit downcast from 'INT' to 'BOOL'.
+
+    warning[E165]: Implicit conversion from 'INT' to 'BOOL' mixes BOOL with a numeric type.
+       ┌─ <internal>:17:18
+       │
+    17 │             b := cTwo;
+       │                  ^^^^ Implicit conversion from 'INT' to 'BOOL' mixes BOOL with a numeric type.
+
+    error[E037]: Invalid assignment: cannot assign the value -5 to 'BOOL'
+       ┌─ <internal>:18:13
+       │
+    18 │             b := cNegative;
+       │             ^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -5 to 'BOOL'
+
+    error[E037]: Invalid assignment: cannot assign the value -255 to 'BOOL'
+       ┌─ <internal>:19:13
+       │
+    19 │             b := cFromConstant;
+       │             ^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -255 to 'BOOL'
+    ");
+}
+
 /// Only integer constants are judged by their value; time, date and pointer constants keep their checks.
 #[test]
 fn non_integer_constants_assigned_to_bool_are_not_judged_by_value() {
