@@ -42,6 +42,7 @@ impl<'i> PouIndexer<'i> {
                     is_retain: false,       // return variables cannot be in retain blocks
                     binding: None,
                     varargs: None,
+                    is_synthetic_return_ref: false,
                 },
                 None,
                 pou.name_location.clone(),
@@ -261,6 +262,7 @@ impl<'i> PouIndexer<'i> {
                         is_retain: block.retain,
                         binding,
                         varargs,
+                        is_synthetic_return_ref: var.is_synthetic_return_ref,
                     },
                     initial_value,
                     var.location.clone(),

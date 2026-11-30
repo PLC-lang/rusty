@@ -1582,6 +1582,7 @@ fn function_expression_resolves_to_the_function_itself_not_its_return_type() {
                             ),
                         },
                         varargs: None,
+                        is_synthetic_return_ref: false,
                     },
                 ],
                 source: Pou(

@@ -2359,3 +2359,122 @@ fn missing_property_accessor_implementation() {
        │                    ^^^ Property `prop` (GET) defined in interface `intfA` is missing in POU `fb2`
     ");
 }
+
+#[test]
+fn interface_with_reference_to_return_type() {
+    let source = r"
+        INTERFACE foo
+            METHOD bar : REFERENCE TO STRING
+            END_METHOD
+        END_INTERFACE
+
+        FUNCTION_BLOCK fb IMPLEMENTS foo
+            VAR
+                s : STRING;
+            END_VAR
+
+            METHOD bar : REFERENCE TO STRING
+                bar REF= s;
+            END_METHOD
+        END_FUNCTION_BLOCK
+        ";
+
+    let diagnostics = parse_and_validate_buffered(source);
+    insta::assert_snapshot!(diagnostics, @"");
+}
+
+#[test]
+fn interface_with_reference_to_return_type_mismatch() {
+    let source = r"
+        INTERFACE foo
+            METHOD bar : REFERENCE TO INT
+            END_METHOD
+        END_INTERFACE
+
+        FUNCTION_BLOCK fb IMPLEMENTS foo
+            VAR
+                x : DINT;
+            END_VAR
+
+            METHOD bar : REFERENCE TO DINT
+                bar REF= x;
+            END_METHOD
+        END_FUNCTION_BLOCK
+        ";
+
+    let diagnostics = parse_and_validate_buffered(source);
+    insta::assert_snapshot!(diagnostics, @r"
+    error[E112]: Derived methods with conflicting signatures, return types do not match:
+      ┌─ <internal>:7:24
+      │
+    7 │         FUNCTION_BLOCK fb IMPLEMENTS foo
+      │                        ^^ Derived methods with conflicting signatures, return types do not match:
+
+    note[E118]: Type `INT` declared in `foo.bar` but `fb.bar` declared type `DINT`
+       ┌─ <internal>:3:20
+       │
+     3 │             METHOD bar : REFERENCE TO INT
+       │                    --- see also
+       ·
+    12 │             METHOD bar : REFERENCE TO DINT
+       │                    --- see also
+    ");
+}
+
+#[test]
+fn interface_with_reference_to_return_type_implemented_without_reference() {
+    let source = r"
+        INTERFACE foo
+            METHOD bar : REFERENCE TO INT
+            END_METHOD
+        END_INTERFACE
+
+        FUNCTION_BLOCK fb IMPLEMENTS foo
+            METHOD bar : INT
+            END_METHOD
+        END_FUNCTION_BLOCK
+        ";
+
+    let diagnostics = parse_and_validate_buffered(source);
+    insta::assert_snapshot!(diagnostics, @r"
+    error[E112]: Derived methods with conflicting signatures, return types do not match:
+      ┌─ <internal>:7:24
+      │
+    7 │         FUNCTION_BLOCK fb IMPLEMENTS foo
+      │                        ^^ Derived methods with conflicting signatures, return types do not match:
+
+    note[E118]: Type `REFERENCE TO INT` declared in `foo.bar` but `fb.bar` declared type `INT`
+      ┌─ <internal>:3:20
+      │
+    3 │             METHOD bar : REFERENCE TO INT
+      │                    --- see also
+      ·
+    8 │             METHOD bar : INT
+      │                    --- see also
+    ");
+}
+
+#[test]
+fn interface_with_reference_to_property() {
+    let source = r"
+        TYPE Pair : STRUCT a : INT; b : INT; END_STRUCT END_TYPE
+
+        INTERFACE IPair
+            PROPERTY_GET p : REFERENCE TO Pair
+            END_PROPERTY
+        END_INTERFACE
+
+        FUNCTION_BLOCK fb IMPLEMENTS IPair
+            VAR
+                _p : Pair;
+            END_VAR
+
+            PROPERTY_GET p : REFERENCE TO Pair
+                p REF= _p;
+            END_PROPERTY
+        END_FUNCTION_BLOCK
+        ";
+
+    let diagnostics = parse_and_validate_buffered(source);
+    insta::assert_snapshot!(diagnostics, @"");
+}
