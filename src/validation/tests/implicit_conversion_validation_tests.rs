@@ -2291,6 +2291,102 @@ fn wider_constants_keep_their_checks_when_their_source_cuts_the_value() {
     ");
 }
 
+/// An enum value that copies the value of another enum is judged by the low bits that the type of the copied
+/// literal keeps, then by those that its own base type keeps. The copied literal has the type of the enum that is
+/// declared last, so the result depends on the order of the declarations.
+#[test]
+fn enum_values_copied_from_another_enum_keep_the_bits_of_the_copied_literal() {
+    let main = "
+        VAR_GLOBAL CONSTANT
+            cCopied : DINT := copied;
+        END_VAR
+        FUNCTION main : DINT
+        VAR
+            b : BOOL;
+        END_VAR
+            b := Wide#copied;
+            b := copied;
+            b := Wide#copiedTwo;
+            b := Wide#copiedFine;
+            b := cCopied;
+        END_FUNCTION
+        ";
+    let wide = "TYPE Wide : INT (copied := Small#wrapped, copiedTwo := Small#wrappedTwo, copiedFine := Small#fine); END_TYPE";
+    let small = "TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), fine := -(5)); END_TYPE";
+
+    let wide_first = conversions(&format!("{wide}\n{small}\n{main}"));
+    let small_first = conversions(&format!("{small}\n{wide}\n{main}"));
+
+    assert_snapshot!(wide_first, @"
+    warning[E067]: Implicit downcast from 'Wide' to 'BOOL'.
+       ┌─ <internal>:11:18
+       │
+    11 │             b := Wide#copied;
+       │                  ^^^^^^^^^^^ Implicit downcast from 'Wide' to 'BOOL'.
+
+    warning[E067]: Implicit downcast from 'Wide' to 'BOOL'.
+       ┌─ <internal>:12:18
+       │
+    12 │             b := copied;
+       │                  ^^^^^^ Implicit downcast from 'Wide' to 'BOOL'.
+
+    error[E037]: Invalid assignment: cannot assign the value 2 to 'BOOL'
+       ┌─ <internal>:13:13
+       │
+    13 │             b := Wide#copiedTwo;
+       │             ^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value 2 to 'BOOL'
+
+    error[E037]: Invalid assignment: cannot assign the value -5 to 'BOOL'
+       ┌─ <internal>:14:13
+       │
+    14 │             b := Wide#copiedFine;
+       │             ^^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -5 to 'BOOL'
+
+    warning[E067]: Implicit downcast from 'DINT' to 'BOOL'.
+       ┌─ <internal>:15:18
+       │
+    15 │             b := cCopied;
+       │                  ^^^^^^^ Implicit downcast from 'DINT' to 'BOOL'.
+
+    warning[E165]: Implicit conversion from 'DINT' to 'BOOL' mixes BOOL with a numeric type.
+       ┌─ <internal>:15:18
+       │
+    15 │             b := cCopied;
+       │                  ^^^^^^^ Implicit conversion from 'DINT' to 'BOOL' mixes BOOL with a numeric type.
+    ");
+    assert_snapshot!(small_first, @"
+    error[E037]: Invalid assignment: cannot assign the value -255 to 'BOOL'
+       ┌─ <internal>:11:13
+       │
+    11 │             b := Wide#copied;
+       │             ^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -255 to 'BOOL'
+
+    error[E037]: Invalid assignment: cannot assign the value -255 to 'BOOL'
+       ┌─ <internal>:12:13
+       │
+    12 │             b := copied;
+       │             ^^^^^^^^^^^ Invalid assignment: cannot assign the value -255 to 'BOOL'
+
+    error[E037]: Invalid assignment: cannot assign the value -254 to 'BOOL'
+       ┌─ <internal>:13:13
+       │
+    13 │             b := Wide#copiedTwo;
+       │             ^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -254 to 'BOOL'
+
+    error[E037]: Invalid assignment: cannot assign the value -5 to 'BOOL'
+       ┌─ <internal>:14:13
+       │
+    14 │             b := Wide#copiedFine;
+       │             ^^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -5 to 'BOOL'
+
+    error[E037]: Invalid assignment: cannot assign the value -255 to 'BOOL'
+       ┌─ <internal>:15:13
+       │
+    15 │             b := cCopied;
+       │             ^^^^^^^^^^^^ Invalid assignment: cannot assign the value -255 to 'BOOL'
+    ");
+}
+
 /// Only integer constants are judged by their value; time, date and pointer constants keep their checks.
 #[test]
 fn non_integer_constants_assigned_to_bool_are_not_judged_by_value() {

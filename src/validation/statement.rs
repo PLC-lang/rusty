@@ -2447,12 +2447,15 @@ fn signed_literal_value(node: &AstNode) -> Option<i128> {
     }
 }
 
-/// The resolved integer value of an enum value, as the base type of its enum keeps it
+/// The resolved integer value of an enum value, as the type of the literal that the generated code creates for it
+/// and then the base type of its enum keep it. The literal can be shared with another enum, whose base type it has
+/// when that enum is declared last.
 fn enum_variant_value<T: AnnotationMap>(
     variant: &VariableIndexEntry,
     context: &ValidationContext<T>,
 ) -> Option<i128> {
-    let value = resolved_integer_value(variant, context)?;
+    let literal = resolved_initializer(variant, context)?;
+    let value = wrapped_value(literal_type_of(literal, context)?, literal.get_literal_integer_value()?);
     Some(wrapped_value(integer_type_of(variant, context)?, value))
 }
 
@@ -2467,14 +2470,6 @@ fn constant_variable_value<T: AnnotationMap>(
     let value = literal.get_literal_integer_value()?;
     let holds = |information| holds_value(information, value);
     (holds(integer_type_of(variable, context)?) && holds(literal_type_of(literal, context)?)).then_some(value)
-}
-
-/// The integer value that the constant evaluator resolved for the initializer of `variable`
-fn resolved_integer_value<T: AnnotationMap>(
-    variable: &VariableIndexEntry,
-    context: &ValidationContext<T>,
-) -> Option<i128> {
-    resolved_initializer(variable, context)?.get_literal_integer_value()
 }
 
 /// The statement that the constant evaluator resolved for the initializer of `variable`
