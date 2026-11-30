@@ -2337,7 +2337,7 @@ fn folded_integer_value<T: AnnotationMap>(node: &AstNode, context: &ValidationCo
             match context.index.find_effective_type_info(type_name)? {
                 DataTypeInformation::Enum { name, .. } => {
                     let variant = context.index.find_enum_variant(name, target.get_flat_reference_name()?)?;
-                    constant_variable_value(variant, context)
+                    enum_variant_value(variant, context)
                 }
                 info if is_foldable_integer(info) => {
                     signed_literal_value(target).filter(|value| holds_value(info, *value))
@@ -2361,11 +2361,15 @@ fn folded_integer_value<T: AnnotationMap>(node: &AstNode, context: &ValidationCo
                 return None;
             }
 
-            let variable = context
-                .index
-                .find_enum_variant_by_qualified_name(qualified_name)
-                .or_else(|| context.index.find_fully_qualified_variable(qualified_name))
-                .filter(|it| it.get_qualified_name().eq_ignore_ascii_case(qualified_name))?;
+            let is_bound =
+                |it: &&VariableIndexEntry| it.get_qualified_name().eq_ignore_ascii_case(qualified_name);
+            if let Some(variant) =
+                context.index.find_enum_variant_by_qualified_name(qualified_name).filter(is_bound)
+            {
+                return enum_variant_value(variant, context);
+            }
+
+            let variable = context.index.find_fully_qualified_variable(qualified_name).filter(is_bound)?;
             constant_variable_value(variable, context)
         }
 
@@ -2443,8 +2447,27 @@ fn signed_literal_value(node: &AstNode) -> Option<i128> {
     }
 }
 
-/// The resolved integer value of a constant variable or an enum value
+/// The resolved integer value of an enum value, as the base type of its enum keeps it
+fn enum_variant_value<T: AnnotationMap>(
+    variant: &VariableIndexEntry,
+    context: &ValidationContext<T>,
+) -> Option<i128> {
+    let value = resolved_integer_value(variant, context)?;
+    Some(wrapped_value(integer_type_of(variant, context)?, value))
+}
+
+/// The resolved integer value of a constant variable, when its type holds the value. A value out of range can
+/// come from a narrower constant that the generated code already truncated, so it is not judged.
 fn constant_variable_value<T: AnnotationMap>(
+    variable: &VariableIndexEntry,
+    context: &ValidationContext<T>,
+) -> Option<i128> {
+    let value = resolved_integer_value(variable, context)?;
+    holds_value(integer_type_of(variable, context)?, value).then_some(value)
+}
+
+/// The integer value that the constant evaluator resolved for the initializer of `variable`
+fn resolved_integer_value<T: AnnotationMap>(
     variable: &VariableIndexEntry,
     context: &ValidationContext<T>,
 ) -> Option<i128> {
@@ -2456,12 +2479,40 @@ fn constant_variable_value<T: AnnotationMap>(
         .get_literal_integer_value()
 }
 
+/// The type of `variable`, the base type for an enum type
+fn integer_type_of<'i, T: AnnotationMap>(
+    variable: &VariableIndexEntry,
+    context: &ValidationContext<'i, T>,
+) -> Option<&'i DataTypeInformation> {
+    match context.index.find_effective_type_info(variable.get_type_name())? {
+        DataTypeInformation::Enum { referenced_type, .. } => {
+            context.index.find_effective_type_info(referenced_type)
+        }
+        information => Some(information),
+    }
+}
+
 /// integers and enums; BOOL, time and date types and characters are no integer values
 fn is_foldable_integer(information: &DataTypeInformation) -> bool {
     information.is_int()
         && !information.is_bool()
         && !information.is_date_or_time_type()
         && !information.is_character()
+}
+
+/// The value that an integer type keeps of `value`: its low bits, sign-extended for a signed type
+fn wrapped_value(information: &DataTypeInformation, value: i128) -> i128 {
+    match information {
+        DataTypeInformation::Integer { signed, size, .. } if *size < 128 => {
+            let unused_bits = 128 - *size;
+            if *signed {
+                (value << unused_bits) >> unused_bits
+            } else {
+                ((value as u128) << unused_bits >> unused_bits) as i128
+            }
+        }
+        _ => value,
+    }
 }
 
 /// a value out of the range of its type is reported as such, not judged by its value

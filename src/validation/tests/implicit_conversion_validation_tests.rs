@@ -2095,6 +2095,117 @@ fn overflowing_constant_expression_assigned_to_bool_is_not_judged_by_value() {
     ");
 }
 
+/// A constant, also one of an enum type, whose type does not hold its initializer keeps its checks; an enum value
+/// is judged by the value that the base type of the enum keeps.
+#[test]
+fn out_of_range_constants_keep_their_checks_and_enum_values_wrap() {
+    let diagnostics = conversions(
+        "
+        VAR_GLOBAL CONSTANT
+            cWrapped : SINT := -(255);
+            cNegative : SINT := -(5);
+            cWrappedTwo : SINT := -(254);
+            cFromWrapped : INT := wideWrapped;
+            cEnumFromWrapped : Mid := wideWrapped;
+        END_VAR
+        TYPE Small : SINT (wrapped := -(255), negative := -(5), wrappedTwo := -(254), wideWrapped := -(65279)); END_TYPE
+        TYPE Mid : INT (low := 0, high := 1); END_TYPE
+        FUNCTION main : DINT
+        VAR
+            b : BOOL;
+        END_VAR
+            b := cWrapped;
+            b := wrapped;
+            b := Small#wrapped;
+            b := cNegative;
+            b := negative;
+            b := cWrappedTwo;
+            b := wrappedTwo;
+            b := Small#wrappedTwo;
+            b := cFromWrapped;
+            b := cEnumFromWrapped;
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    warning[E067]: Implicit downcast from 'INT' to 'SINT'.
+      ┌─ <internal>:3:33
+      │
+    3 │             cWrapped : SINT := -(255);
+      │                                 ^^^^^ Implicit downcast from 'INT' to 'SINT'.
+
+    warning[E067]: Implicit downcast from 'INT' to 'SINT'.
+      ┌─ <internal>:5:36
+      │
+    5 │             cWrappedTwo : SINT := -(254);
+      │                                    ^^^^^ Implicit downcast from 'INT' to 'SINT'.
+
+    warning[E040]: Non-standard enum value `wideWrapped` for `Mid`
+       ┌─ <internal>:7:39
+       │
+     7 │             cEnumFromWrapped : Mid := wideWrapped;
+       │                                       ^^^^^^^^^^^ Non-standard enum value `wideWrapped` for `Mid`
+       ·
+    10 │         TYPE Mid : INT (low := 0, high := 1); END_TYPE
+       │              --- see also
+
+    warning[E165]: Implicit conversion from 'SINT' to 'BOOL' mixes BOOL with a numeric type.
+       ┌─ <internal>:15:18
+       │
+    15 │             b := cWrapped;
+       │                  ^^^^^^^^ Implicit conversion from 'SINT' to 'BOOL' mixes BOOL with a numeric type.
+
+    error[E037]: Invalid assignment: cannot assign the value -5 to 'BOOL'
+       ┌─ <internal>:18:13
+       │
+    18 │             b := cNegative;
+       │             ^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -5 to 'BOOL'
+
+    error[E037]: Invalid assignment: cannot assign the value -5 to 'BOOL'
+       ┌─ <internal>:19:13
+       │
+    19 │             b := negative;
+       │             ^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -5 to 'BOOL'
+
+    warning[E165]: Implicit conversion from 'SINT' to 'BOOL' mixes BOOL with a numeric type.
+       ┌─ <internal>:20:18
+       │
+    20 │             b := cWrappedTwo;
+       │                  ^^^^^^^^^^^ Implicit conversion from 'SINT' to 'BOOL' mixes BOOL with a numeric type.
+
+    error[E037]: Invalid assignment: cannot assign the value 2 to 'BOOL'
+       ┌─ <internal>:21:13
+       │
+    21 │             b := wrappedTwo;
+       │             ^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value 2 to 'BOOL'
+
+    error[E037]: Invalid assignment: cannot assign the value 2 to 'BOOL'
+       ┌─ <internal>:22:13
+       │
+    22 │             b := Small#wrappedTwo;
+       │             ^^^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value 2 to 'BOOL'
+
+    warning[E067]: Implicit downcast from 'INT' to 'BOOL'.
+       ┌─ <internal>:23:18
+       │
+    23 │             b := cFromWrapped;
+       │                  ^^^^^^^^^^^^ Implicit downcast from 'INT' to 'BOOL'.
+
+    warning[E165]: Implicit conversion from 'INT' to 'BOOL' mixes BOOL with a numeric type.
+       ┌─ <internal>:23:18
+       │
+    23 │             b := cFromWrapped;
+       │                  ^^^^^^^^^^^^ Implicit conversion from 'INT' to 'BOOL' mixes BOOL with a numeric type.
+
+    warning[E067]: Implicit downcast from 'Mid' to 'BOOL'.
+       ┌─ <internal>:24:18
+       │
+    24 │             b := cEnumFromWrapped;
+       │                  ^^^^^^^^^^^^^^^^ Implicit downcast from 'Mid' to 'BOOL'.
+    ");
+}
+
 /// Only integer constants are judged by their value; time, date and pointer constants keep their checks.
 #[test]
 fn non_integer_constants_assigned_to_bool_are_not_judged_by_value() {
