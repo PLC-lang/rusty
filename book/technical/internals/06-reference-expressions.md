@@ -240,7 +240,7 @@ A variable whose annotation carries an auto-deref kind gets the same load insert
   store i32 %tmpVar5, ptr %deref3, align 4
 ```
 
-The left and right side of `rDint := rDint + 1` each load the pointer once. A `REF=` assignment is the one place where an auto-deref variable is not dereferenced: `rDint REF= i` stores the address of `i` into the slot, `store ptr %i, ptr %rDint`.
+The left and right side of `rDint := rDint + 1` each load the pointer once. A `REF=` assignment is the one place where an auto-deref variable is not dereferenced: `rDint REF= i` stores the address of `i` into the slot, `store ptr %i, ptr %rDint`. `rDint REF= 0` stores a null pointer, `store ptr null, ptr %rDint`, whatever the referenced type is.
 
 ### Address
 
