@@ -1783,6 +1783,28 @@ pub(super) fn validate_assignment<T: AnnotationMap>(
             return;
         }
 
+        // SemantiST: a VLA parameter passed on to another VLA parameter (IEC 61131-3 allows
+        // ARRAY[*] arguments to be forwarded) is valid when element type and dimension count
+        // agree; code generation passes the callee the same array and bounds.
+        if left_type.is_vla() && right_type.is_vla() && context.is_call() {
+            let left_info = left_type.get_type_information();
+            let right_info = right_type.get_type_information();
+            let element = |info: &DataTypeInformation| {
+                info.get_vla_referenced_type()
+                    .map(|name| context.index.get_effective_type_or_void_by_name(name))
+            };
+            if element(left_info) != element(right_info)
+                || left_info.get_dimension_count() != right_info.get_dimension_count()
+            {
+                validator.push_diagnostic(Diagnostic::invalid_assignment(
+                    &validator.get_type_name_or_slice(right_type),
+                    &validator.get_type_name_or_slice(left_type),
+                    location,
+                ));
+            }
+            return;
+        }
+
         // Validate POU pointer assignments (POINTER TO class/FB) for inheritance compatibility
         if validate_pou_pointer_assignment(context, validator, left_type, right_type, right, location) {
             // Handled — either a valid upcast or an error was already emitted
