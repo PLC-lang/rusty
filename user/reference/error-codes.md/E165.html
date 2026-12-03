@@ -36,7 +36,7 @@
             const path_to_root = "../../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../../searchindex-10fb72b2.js";
+            window.path_to_searchindex_js = "../../../searchindex-7200f05c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../../toc-6f78859b.js"></script>
@@ -183,7 +183,9 @@
                     <main>
                         <h1 id="e165---implicit-conversion-between-bool-and-numbers"><a class="header" href="#e165---implicit-conversion-between-bool-and-numbers">E165 - Implicit conversion between BOOL and numbers</a></h1>
 <p>A number is assigned to a <code>BOOL</code>. The value is not limited to 0 and 1, so the result depends on the
-representation of the number. The literals <code>0</code> and <code>1</code> are accepted.</p>
+representation of the number. The literals <code>0</code> and <code>1</code> are accepted. A literal, an expression of literals,
+a typed literal, an enum value, or a <code>CONSTANT</code> named without a prefix with a value other than 0 and 1, such
+as <code>INT#5</code> or <code>1 + 1</code>, is an invalid assignment (E037) instead.</p>
 <p>Code example:</p>
 <pre><code class="language-iecst">PROGRAM mainProg
 VAR

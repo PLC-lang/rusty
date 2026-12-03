@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-10fb72b2.js";
+            window.path_to_searchindex_js = "../../searchindex-7200f05c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -471,7 +471,7 @@ FUNCTION_BLOCK Counter        MethodDeclarations { area: [Concrete Counter.area]
 <p><strong>Developer note.</strong> Two variants of the annotation enum are never produced. <code>Super</code> was meant for the <code>SUPER</code> keyword, but the inheritance lowerer rewrites <code>SUPER^</code> before it needs a type of its own, and the resolver leaves the keyword node unannotated. <code>None</code> is the default value and is not stored. The wrapper the driver puts around the map, which answers one reserved node ID with a <code>BOOL</code> value, is not read by any stage either.</p>
 </blockquote>
 <h2 id="deriving-a-type"><a class="header" href="#deriving-a-type">Deriving a type</a></h2>
-<p>Consumers use <code>get_type</code> for the annotation’s type and <code>get_type_hint</code> for its hint. Both resolve a stored name through the index.</p>
+<p>Consumers use <code>get_type</code> for the annotation’s type and <code>get_type_hint</code> for its hint. Both resolve a stored name through the index. <code>get_literal_type</code> gives the type in which a numeric literal is created: its hint, or its own type when it has no hint or when the hint is of another type class. Codegen and validation both use it.</p>
 <p><code>Value</code>, <code>Variable</code>, and <code>Argument</code> use <code>resulting_type</code>; <code>Type</code> uses <code>type_name</code>. POU annotations use <code>qualified_name</code> to find the instance type. <code>ReplacementAst</code> uses the replacement’s hint or annotation. <code>Label</code>, <code>Override</code>, <code>MethodDeclarations</code>, and <code>Property</code> have no type.</p>
 <p>Codegen compares the annotated type with the expected type from the hint. The annotation describes the value; the hint determines any conversion needed at its use. The <a href="../pipeline/05-codegen.html#expressions">Codegen</a> chapter shows the resulting instructions.</p>
 <h2 id="at-a-glance"><a class="header" href="#at-a-glance">At a glance</a></h2>

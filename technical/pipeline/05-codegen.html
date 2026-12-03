@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-10fb72b2.js";
+            window.path_to_searchindex_js = "../../searchindex-7200f05c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -417,7 +417,7 @@ store i32 2, ptr %deref
 %2 = trunc i32 %load_i1 to i8            ; cut i from DINT to SINT
 store i8 %2, ptr %sintVar                ; write sintVar
 </code></pre>
-<p>Literals are created directly in the hinted type, so <code>factor := 3</code> for an <code>INT</code> parameter produces <code>i16 3</code> and no cast.</p>
+<p>A numeric literal is created directly in its hinted type, so <code>factor := 3</code> for an <code>INT</code> parameter produces <code>i16 3</code> and no cast. When the hint is of another type class, such as <code>REAL</code> for an integer literal, the literal is created in its own type and converted like any other value.</p>
 <p>Binary and unary expressions become the matching integer or float instruction. For <code>/</code>, <code>MOD</code>, and the relational operators the integer instruction depends on the signedness of the promoted operand type: a signed type gives <code>sdiv</code>, <code>srem</code>, and <code>icmp sgt</code>, an unsigned type, such as <code>UDINT</code> or <code>DWORD</code>, gives <code>udiv</code>, <code>urem</code>, and <code>icmp ugt</code>. Comparisons produce an <code>i1</code>, which is widened to <code>i8</code> because that is the width of <code>BOOL</code>; where a branch needs a condition, the <code>i8</code> is compared against zero to get an <code>i1</code> back. For <code>overflow := scale &gt; 100</code>:</p>
 <pre><code class="language-llvm">%tmpVar5 = icmp sgt i32 %load_scale4, 100   ; scale &gt; 100, as i1
 %5       = zext i1 %tmpVar5 to i8           ; widen to the width of BOOL

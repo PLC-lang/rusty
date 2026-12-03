@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-10fb72b2.js";
+            window.path_to_searchindex_js = "../../searchindex-7200f05c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -387,7 +387,7 @@ VAR_GLOBAL CONSTANT
                ^^^^^^^^^^^^^              { target_type_name: "DINT", Unresolvable("NOT_CONST is no const reference") }
 END_VAR
 </code></pre>
-<p>Validation turns the stored reasons into diagnostics: <code>TOO_BIG</code> becomes a warning, and <code>C</code> an error that aborts the compilation, because codegen has no value to write for it. As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.</p>
+<p>Validation turns the stored reasons into diagnostics: <code>TOO_BIG</code> becomes a warning, and <code>C</code> an error that aborts the compilation, because codegen has no value to write for it. The evaluator computes integers in 128 bits. An operation whose value 128 bits cannot hold, such as <code>9223372036854775807 * 9223372036854775807 * 4</code>, is also unresolvable, “This will overflow in a constant expression”. Validation reports it like <code>TOO_BIG</code>, as a warning (E039). As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.</p>
 <h2 id="where-it-lives"><a class="header" href="#where-it-lives">Where it lives</a></h2>
 <div class="table-wrapper">
 <table>
