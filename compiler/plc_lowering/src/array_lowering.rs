@@ -324,6 +324,7 @@ fn add_counter_variables(unit: &mut CompilationUnit, pou_counters: &HashMap<Stri
                     initializer: None,
                     address: None,
                     location: SourceLocation::internal(),
+                    is_synthetic_return_ref: false,
                 })
                 .collect();
 

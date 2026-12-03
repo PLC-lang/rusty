@@ -89,6 +89,8 @@ pub struct VariableIndexEntry {
     pub source_location: SourceLocation,
     /// Variadic information placeholder for the variable, if any
     varargs: Option<VarArgs>,
+    /// `true` for the result parameter that the reference-to-return lowering generates
+    is_synthetic_return_ref: bool,
 }
 
 impl From<&VariableIndexEntry> for Identifier {
@@ -123,6 +125,7 @@ impl VariableIndexEntry {
             binding: None,
             source_location,
             varargs: None,
+            is_synthetic_return_ref: false,
         }
     }
 
@@ -146,6 +149,7 @@ impl VariableIndexEntry {
             binding: None,
             source_location,
             varargs: None,
+            is_synthetic_return_ref: false,
         }
     }
 
@@ -177,6 +181,15 @@ impl VariableIndexEntry {
     pub fn set_var_external(mut self, var_external: bool) -> Self {
         self.is_var_external = var_external;
         self
+    }
+
+    pub fn set_synthetic_return_ref(mut self, is_synthetic_return_ref: bool) -> Self {
+        self.is_synthetic_return_ref = is_synthetic_return_ref;
+        self
+    }
+
+    pub fn is_synthetic_return_ref(&self) -> bool {
+        self.is_synthetic_return_ref
     }
 
     pub fn set_retain(mut self, is_retain: bool) -> Self {
@@ -365,6 +378,7 @@ pub struct MemberInfo<'b> {
     is_var_external: bool,
     is_retain: bool,
     varargs: Option<VarArgs>,
+    is_synthetic_return_ref: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -2193,6 +2207,7 @@ impl Index {
         .set_varargs(member_info.varargs)
         .set_var_external(member_info.is_var_external)
         .set_retain(member_info.is_retain)
+        .set_synthetic_return_ref(member_info.is_synthetic_return_ref)
     }
 
     pub fn register_enum_variant(

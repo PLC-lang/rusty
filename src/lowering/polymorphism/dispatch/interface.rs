@@ -1114,6 +1114,7 @@ mod helper {
             initializer: None,
             address: None,
             location: location.clone(),
+            is_synthetic_return_ref: false,
         }
     }
 

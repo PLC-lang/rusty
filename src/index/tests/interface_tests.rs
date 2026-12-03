@@ -86,6 +86,7 @@ fn interface_with_single_method() {
                 ),
             },
             varargs: None,
+            is_synthetic_return_ref: false,
         },
         VariableIndexEntry {
             name: "b",
@@ -108,6 +109,7 @@ fn interface_with_single_method() {
                 ),
             },
             varargs: None,
+            is_synthetic_return_ref: false,
         },
         VariableIndexEntry {
             name: "foo",
@@ -130,6 +132,7 @@ fn interface_with_single_method() {
                 ),
             },
             varargs: None,
+            is_synthetic_return_ref: false,
         },
     ]
     "#);

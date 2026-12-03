@@ -49,6 +49,8 @@ The callee loses its return type and gets a by-value `VAR_INPUT` variable named 
 
 The name is the POU name with every `.` replaced by `_`, prefixed with `__` unless the name already starts with `__`: a method `fb.get` gets `__fb_get_return_val`, a function `__pick` gets `__pick_return_val`. When the callee has no by-value `VAR_INPUT` block, one is appended after its existing blocks. The caller always passes the reference as the first argument, so the rewrite expects the by-value input block to be the first block of the POU.
 
+Because the name contains the POU name, an interface method and its implementation, or a method and its override, get different names (`__IValue_get_return_val`, `__fb_get_return_val`). The variable is therefore marked with `is_synthetic_return_ref`, which the indexer copies to its `VariableIndexEntry`. Since the lowered POU returns `VOID`, the signature validation of overrides and interface implementations uses the marked parameter as the return type: it compares the referenced types as return types and leaves the parameter out of the parameter comparison. `REFERENCE TO INT` against `REFERENCE TO DINT`, or against a plain `INT`, is reported as a return type mismatch.
+
 Only a `REF=` to the return variable is rewritten; a plain assignment to it becomes an empty statement. The type `__referenceFunc_return` that pre-processing generated for the original return type stays in the unit, unused.
 
 ### The caller
@@ -75,6 +77,8 @@ The caller gets two `VAR_TEMP` variables per call site: a reference and storage 
 ```
 
 After the call, `refVal` points to the generated storage. That storage holds a copy of the result. A write through `refVal` no longer changes `tmpVal`.
+
+A method call that is dispatched through a vtable or an interface table, such as `refToFb.get()` or `itf.get()`, has already been rewritten by the [polymorphism lowerer](03-polymorphism.md) into a call of a function pointer that passes the instance as its first argument: `__itable_IValue#(itf.table^).get^(itf.data^)`. For such a call, recognised by the dereferenced operator, the result reference is inserted as the second argument, after the instance, matching the callee's signature.
 
 The same rewrite applies wherever the call stands: as an operand (`r := inst.get() + __pick(v)`), as the argument of another call (`r := twice(inst.get())`), or as the base of a member access after property lowering (`y := __fb___get_myStructuredVar_return_val_1.x`). A call used as a statement on its own keeps its third part as a bare reference expression, for which codegen emits a load whose result is not used. The generated statements go in front of the statement that is visited when the call is met.
 

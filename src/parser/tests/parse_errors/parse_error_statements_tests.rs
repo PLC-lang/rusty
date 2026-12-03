@@ -212,6 +212,7 @@ fn invalid_variable_name_error_recovery() {
                     initializer: None,
                     address: None,
                     location: SourceLocation::internal(),
+                    is_synthetic_return_ref: false,
                 },],
                 kind: VariableBlockType::Local,
                 linkage: LinkageType::Internal,

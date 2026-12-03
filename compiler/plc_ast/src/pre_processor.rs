@@ -231,6 +231,7 @@ fn process_global_variables(
                         initializer: None,
                         address: None,
                         location: node.location.clone(),
+                        is_synthetic_return_ref: false,
                     };
                     mangled_globals.push(internal_mangled_var);
                 }
@@ -284,6 +285,7 @@ fn process_var_config_variables(
             initializer: None,
             address: None,
             location: cv.address.get_location(),
+            is_synthetic_return_ref: false,
         });
     }
 
@@ -332,6 +334,7 @@ fn process_struct_hardware_variables(
                                 initializer: None,
                                 address: None,
                                 location: node.location.clone(),
+                                is_synthetic_return_ref: false,
                             };
                             mangled_globals.push(internal_mangled_var);
                         }
@@ -389,6 +392,7 @@ fn process_pou_hardware_variables(
                     initializer: None,
                     address: None,
                     location: node.location.clone(),
+                    is_synthetic_return_ref: false,
                 });
             }
         }

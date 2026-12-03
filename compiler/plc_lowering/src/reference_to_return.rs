@@ -31,7 +31,7 @@ use plc_ast::{
     ast::{
         AccessModifier, ArgumentProperty, AstFactory, AstNode, AstStatement, AutoDerefType, CallStatement,
         CompilationUnit, DataType, DataTypeDeclaration, EmptyStatement, Implementation, Pou, PouType,
-        UserTypeDeclaration, Variable, VariableBlock,
+        ReferenceAccess, ReferenceExpr, UserTypeDeclaration, Variable, VariableBlock,
     },
     mut_visitor::{AstVisitorMut, WalkerMut},
     provider::IdProvider,
@@ -355,6 +355,7 @@ impl AstVisitorMut for ReferenceToReturnLowerer {
                 initializer: None,
                 address: None,
                 location: location.clone(),
+                is_synthetic_return_ref: true,
             };
 
             // If there is no input block by val
@@ -424,6 +425,7 @@ impl AstVisitorMut for ReferenceToReturnLowerer {
                         initializer: None,
                         address: None,
                         location: return_type_for_call_location.clone(),
+                        is_synthetic_return_ref: false,
                     });
 
                     reference_store_variables.push(Variable {
@@ -432,6 +434,7 @@ impl AstVisitorMut for ReferenceToReturnLowerer {
                         initializer: None,
                         address: None,
                         location: return_type_for_call_location.clone(),
+                        is_synthetic_return_ref: false,
                     });
                 }
 
@@ -556,6 +559,12 @@ impl AstVisitorMut for ReferenceToReturnLowerer {
                 let ref_assignment = AstFactory::create_ref_assignment(left, right, self.ids.next_id());
                 self.current_implementation_call_context.pre_statements.push(ref_assignment);
 
+                // A dispatched call already passes the instance as its first argument
+                let insert_at = usize::from(matches!(
+                    &call_statement.operator.stmt,
+                    AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Deref, .. })
+                ));
+
                 // We edit the call statement in place
                 replacement_call_statement = {
                     let mut operator = *call_statement.operator.clone();
@@ -563,7 +572,7 @@ impl AstVisitorMut for ReferenceToReturnLowerer {
                         let expression_list = expression_list.clone();
                         match expression_list.stmt {
                             AstStatement::ExpressionList(mut expressions) => {
-                                expressions.insert(0, param);
+                                expressions.insert(insert_at.min(expressions.len()), param);
                                 AstFactory::create_expression_list(
                                     expressions,
                                     node.location.clone(),
@@ -571,7 +580,11 @@ impl AstVisitorMut for ReferenceToReturnLowerer {
                                 )
                             }
                             _ => AstFactory::create_expression_list(
-                                vec![param, *expression_list],
+                                if insert_at == 0 {
+                                    vec![param, *expression_list]
+                                } else {
+                                    vec![*expression_list, param]
+                                },
                                 node.location.clone(),
                                 self.ids.next_id(),
                             ),
