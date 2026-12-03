@@ -18,7 +18,7 @@ use plc_source::source_location::SourceLocation;
 use super::{
     array::validate_array_assignment,
     conversion::{
-        operation_of, skips_argument_conversions, validate_assignment_conversions,
+        operation_of, skips_argument_conversions, untyped_integer_literal, validate_assignment_conversions,
         validate_operand_conversions, validate_operator_call_conversions,
     },
     ValidationContext, Validator, Validators,
@@ -2340,7 +2340,7 @@ fn folded_integer_value<T: AnnotationMap>(node: &AstNode, context: &ValidationCo
                     enum_variant_value(variant, context)
                 }
                 info if is_foldable_integer(info) => {
-                    signed_literal_value(target).filter(|value| holds_value(info, *value))
+                    untyped_integer_literal(target).filter(|value| info.holds_integer_value(*value))
                 }
                 _ => None,
             }
@@ -2399,52 +2399,20 @@ fn literal_arithmetic_value<T: AnnotationMap>(
         _ => return None,
     };
     let operand_value = |operand: &AstNode| {
-        literal_arithmetic_value(operand, context).filter(|value| holds_value(information, *value))
+        literal_arithmetic_value(operand, context).filter(|value| information.holds_integer_value(*value))
     };
 
     let value = match node.get_stmt() {
-        // unary operators
         AstStatement::UnaryExpression(UnaryExpression { operator, value }) => {
-            let value = operand_value(value)?;
-            match operator {
-                Operator::Minus => value.checked_neg(),
-                Operator::Not => Some(!value),
-                Operator::Plus => Some(value),
-                _ => None,
-            }
+            const_evaluator::unary_integer_operation(operator, operand_value(value)?)
         }
-
-        // binary operators
         AstStatement::BinaryExpression(BinaryExpression { operator, left, right }) => {
-            let (left, right) = (operand_value(left)?, operand_value(right)?);
-            match operator {
-                Operator::Plus => left.checked_add(right),
-                Operator::Minus => left.checked_sub(right),
-                Operator::Multiplication => left.checked_mul(right),
-                Operator::Division => left.checked_div(right),
-                Operator::Modulo => left.checked_rem(right),
-                Operator::And => Some(left & right),
-                Operator::Or => Some(left | right),
-                Operator::Xor => Some(left ^ right),
-                _ => None,
-            }
+            const_evaluator::integer_operation(operator, operand_value(left)?, operand_value(right)?)
         }
-
         _ => None,
     }?;
 
-    holds_value(information, value).then_some(value)
-}
-
-/// The value of an integer literal behind a type prefix, e.g. `5` in `INT#5` or `-5` in `INT#-5`
-fn signed_literal_value(node: &AstNode) -> Option<i128> {
-    match node.get_stmt_peeled() {
-        AstStatement::Literal(AstLiteral::Integer(value)) => Some(*value),
-        AstStatement::UnaryExpression(UnaryExpression { operator: Operator::Minus, value }) => {
-            signed_literal_value(value)?.checked_neg()
-        }
-        _ => None,
-    }
+    information.holds_integer_value(value).then_some(value)
 }
 
 /// The resolved integer value of an enum value, as the type of the literal that the generated code creates for it
@@ -2455,8 +2423,8 @@ fn enum_variant_value<T: AnnotationMap>(
     context: &ValidationContext<T>,
 ) -> Option<i128> {
     let literal = resolved_initializer(variant, context)?;
-    let value = wrapped_value(literal_type_of(literal, context)?, literal.get_literal_integer_value()?);
-    Some(wrapped_value(integer_type_of(variant, context)?, value))
+    let value = literal_type_of(literal, context)?.kept_integer_value(literal.get_literal_integer_value()?);
+    Some(integer_type_of(variant, context)?.kept_integer_value(value))
 }
 
 /// The resolved integer value of a constant variable, when its type and the type of the literal that the generated
@@ -2468,7 +2436,7 @@ fn constant_variable_value<T: AnnotationMap>(
 ) -> Option<i128> {
     let literal = resolved_initializer(variable, context)?;
     let value = literal.get_literal_integer_value()?;
-    let holds = |information| holds_value(information, value);
+    let holds = |information: &DataTypeInformation| information.holds_integer_value(value);
     (holds(integer_type_of(variable, context)?) && holds(literal_type_of(literal, context)?)).then_some(value)
 }
 
@@ -2481,23 +2449,13 @@ fn resolved_initializer<'s, T: AnnotationMap>(
     context.index.get_const_expressions().get_resolved_constant_statement(initial_value)
 }
 
-/// The type in which the generated code creates `literal`: its type hint, or its own type when the hint is of
-/// another type class
+/// The type in which the generated code creates `literal`, the base type for an enum type
 fn literal_type_of<'s, T: AnnotationMap>(
     literal: &AstNode,
     context: &ValidationContext<'s, T>,
 ) -> Option<&'s DataTypeInformation> {
-    let actual_type = context.annotations.get_type(literal, context.index)?.get_type_information();
-    let type_hint = context
-        .annotations
-        .get_type_hint(literal, context.index)
-        .map_or(actual_type, |it| it.get_type_information());
-    let literal_type = if typesystem::is_same_type_class(type_hint, actual_type, context.index) {
-        type_hint
-    } else {
-        actual_type
-    };
-    Some(context.index.get_intrinsic_type_information(literal_type))
+    let literal_type = context.annotations.get_literal_type(literal, context.index)?;
+    Some(context.index.get_intrinsic_type_information(literal_type.get_type_information()))
 }
 
 /// The type of `variable`, the base type for an enum type
@@ -2519,36 +2477,6 @@ fn is_foldable_integer(information: &DataTypeInformation) -> bool {
         && !information.is_bool()
         && !information.is_date_or_time_type()
         && !information.is_character()
-}
-
-/// The value that an integer type keeps of `value`: its low bits, sign-extended for a signed type
-fn wrapped_value(information: &DataTypeInformation, value: i128) -> i128 {
-    match information {
-        DataTypeInformation::Integer { signed, size, .. } if *size < 128 => {
-            let unused_bits = 128 - *size;
-            if *signed {
-                (value << unused_bits) >> unused_bits
-            } else {
-                ((value as u128) << unused_bits >> unused_bits) as i128
-            }
-        }
-        _ => value,
-    }
-}
-
-/// a value out of the range of its type is reported as such, not judged by its value
-fn holds_value(information: &DataTypeInformation, value: i128) -> bool {
-    let DataTypeInformation::Integer { signed, size, .. } = information else {
-        return true;
-    };
-
-    let bits = (*size).min(127);
-    if *signed {
-        let max = (1_i128 << (bits - 1)) - 1;
-        (-max - 1..=max).contains(&value)
-    } else {
-        (0..=(1_i128 << bits) - 1).contains(&value)
-    }
 }
 
 /// aggregate types can only be assigned to aggregate types

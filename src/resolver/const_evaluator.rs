@@ -15,7 +15,7 @@ use crate::{
         const_expressions::{ConstExpression, ConstId, InitData, UnresolvableKind},
         Index, VariableIndexEntry,
     },
-    typesystem::{DataType, DataTypeInformation, StringEncoding, VOID_TYPE},
+    typesystem::{integer_bits_hold, DataType, DataTypeInformation, StringEncoding, VOID_TYPE},
 };
 
 /// a wrapper for an unresolvable const-expression with the reason
@@ -330,42 +330,41 @@ fn does_overflow(literal: &AstNode, dti: Option<&DataTypeInformation>) -> bool {
     let Some(dti) = dti else { return false };
     let AstStatement::Literal(kind) = literal.get_stmt() else { return false };
 
-    if !matches!(kind, AstLiteral::Integer(_) | AstLiteral::Real(_)) {
-        return false;
-    };
-
-    match &dti {
-        DataTypeInformation::Integer { signed, size, semantic_size, .. } => {
-            let size = semantic_size.as_ref().unwrap_or(size).to_owned();
-            match (kind, signed, size) {
-                // Signed
-                (AstLiteral::Integer(value), true, 8) => i8::try_from(*value).is_err(),
-                (AstLiteral::Integer(value), true, 16) => i16::try_from(*value).is_err(),
-                (AstLiteral::Integer(value), true, 32) => i32::try_from(*value).is_err(),
-                (AstLiteral::Integer(value), true, 64) => i64::try_from(*value).is_err(),
-
-                // Unsigned
-                (AstLiteral::Integer(value), false, 8) => u8::try_from(*value).is_err(),
-                (AstLiteral::Integer(value), false, 16) => u16::try_from(*value).is_err(),
-                (AstLiteral::Integer(value), false, 32) => u32::try_from(*value).is_err(),
-                (AstLiteral::Integer(value), false, 64) => u64::try_from(*value).is_err(),
-
-                // We are dealing with e.g. booleans if we have a semantic size != 8, 16, 32 or 64
-                (AstLiteral::Integer(value), _, _) => {
-                    let min = if *signed { -(2_i128.pow(size - 1)) } else { 0 };
-                    let max = 2_i128.pow(size) - 1;
-
-                    *value < min || *value > max
-                }
-
-                // XXX: Returning an error might be a better idea, as we'll be catching edge-cases we missed?
-                _ => false,
-            }
+    match (&dti, kind) {
+        (DataTypeInformation::Integer { signed, size, semantic_size, .. }, AstLiteral::Integer(value)) => {
+            !integer_bits_hold(*signed, semantic_size.unwrap_or(*size), *value)
         }
 
         // Only interested in integers. Floats can be infinite or nan which is _technically_ not
         // an overflow.
         _ => false,
+    }
+}
+
+/// The value of a binary integer operator, or `None` when it is no such operator, when the value is out of the
+/// 128 bits of the evaluator, or for a division by zero
+pub(crate) fn integer_operation(operator: &Operator, left: i128, right: i128) -> Option<i128> {
+    match operator {
+        Operator::Plus => left.checked_add(right),
+        Operator::Minus => left.checked_sub(right),
+        Operator::Multiplication => left.checked_mul(right),
+        Operator::Division => left.checked_div(right),
+        Operator::Modulo => left.checked_rem(right),
+        Operator::And => Some(left & right),
+        Operator::Or => Some(left | right),
+        Operator::Xor => Some(left ^ right),
+        _ => None,
+    }
+}
+
+/// The value of a unary integer operator, or `None` when it is no such operator or when the value is out of the
+/// 128 bits of the evaluator
+pub(crate) fn unary_integer_operation(operator: &Operator, value: i128) -> Option<i128> {
+    match operator {
+        Operator::Minus => value.checked_neg(),
+        Operator::Not => Some(!value),
+        Operator::Plus => Some(value),
+        _ => None,
     }
 }
 
@@ -514,19 +513,19 @@ fn evaluate_with_target_hint(
 
             if let Some((left, right)) = eval_left.zip(eval_right).as_ref() {
                 let evalualted = match operator {
-                    Operator::Plus => arithmetic_expression!(left, +, right, "+", id)?,
-                    Operator::Minus => arithmetic_expression!(left, -, right, "-", id)?,
-                    Operator::Multiplication => arithmetic_expression!(left, *, right, "*", id)?,
+                    Operator::Plus => arithmetic_expression!(operator, left, +, right, "+", id)?,
+                    Operator::Minus => arithmetic_expression!(operator, left, -, right, "-", id)?,
+                    Operator::Multiplication => arithmetic_expression!(operator, left, *, right, "*", id)?,
                     Operator::Division if !(right.is_real() || left.is_real()) && right.is_zero() => {
                         return Err(UnresolvableKind::Misc("Attempt to divide by zero".to_string()))
                     }
-                    Operator::Division => arithmetic_expression!(left, /, right, "/", id)?,
+                    Operator::Division => arithmetic_expression!(operator, left, /, right, "/", id)?,
                     Operator::Modulo if right.is_zero() => {
                         return Err(UnresolvableKind::Misc(
                             "Attempt to calculate the remainder with a divisor of zero".to_string(),
                         ))
                     }
-                    Operator::Modulo => arithmetic_expression!(left, %, right, "MOD", id)?,
+                    Operator::Modulo => arithmetic_expression!(operator, left, %, right, "MOD", id)?,
                     Operator::Equal => compare_expression!(left, ==, right, "=", id)?,
                     Operator::NotEqual => compare_expression!(left, !=, right, "<>", id)?,
                     Operator::Greater => compare_expression!(left, >, right, ">", id)?,
@@ -564,7 +563,8 @@ fn evaluate_with_target_hint(
                     stmt: AstStatement::Literal(AstLiteral::Integer(v)), id, location, ..
                 }) => {
                     evaluate_with_target_hint(eval.as_ref().unwrap(), scope, index, target_type, lhs)?;
-                    Some(AstFactory::create_literal(AstLiteral::Integer(!v), location.clone(), *id))
+                    let value = unary_integer_operation(&Operator::Not, *v);
+                    value.map(|it| AstFactory::create_literal(AstLiteral::Integer(it), location.clone(), *id))
                 }
                 None => {
                     None //not yet resolvable
@@ -577,7 +577,15 @@ fn evaluate_with_target_hint(
             match evaluate(value, scope, index, lhs)? {
                 Some(AstNode {
                     stmt: AstStatement::Literal(AstLiteral::Integer(v)), id, location, ..
-                }) => Some(AstNode::new(AstStatement::Literal(AstLiteral::Integer(-v)), id, location)),
+                }) => {
+                    let value = unary_integer_operation(&Operator::Minus, v).ok_or_else(|| {
+                        UnresolvableKind::Overflow(
+                            "This will overflow in a constant expression".into(),
+                            location.clone(),
+                        )
+                    })?;
+                    Some(AstNode::new(AstStatement::Literal(AstLiteral::Integer(value)), id, location))
+                }
                 Some(AstNode { stmt: AstStatement::Literal(AstLiteral::Real(v)), id, location, .. }) => {
                     let lit = AstNode::new(
                         AstStatement::Literal(AstLiteral::new_real(format!(
@@ -839,14 +847,19 @@ macro_rules! cannot_eval_error {
 use cannot_eval_error;
 
 macro_rules! arithmetic_expression {
-    ($left:expr, $op:tt, $right:expr, $op_text:expr, $resulting_id:expr) => {
+    ($operator:expr, $left:expr, $op:tt, $right:expr, $op_text:expr, $resulting_id:expr) => {
         {
         let loc_left = $left.get_location();
         let loc_right = $right.get_location();
         match ($left.get_stmt(), $right.get_stmt()) {
             (   AstStatement::Literal(AstLiteral::Integer(lvalue)),
                 AstStatement::Literal(AstLiteral::Integer(rvalue))) => {
-                    Ok(AstStatement::Literal(AstLiteral::new_integer(lvalue $op rvalue)))
+                    integer_operation($operator, *lvalue, *rvalue)
+                        .map(|value| AstStatement::Literal(AstLiteral::new_integer(value)))
+                        .ok_or_else(|| UnresolvableKind::Overflow(
+                            "This will overflow in a constant expression".into(),
+                            loc_left.span(&loc_right),
+                        ))
             },
 
             (   AstStatement::Literal(AstLiteral::Integer(lvalue)),

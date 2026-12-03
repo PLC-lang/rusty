@@ -459,7 +459,7 @@ fn constant_integer_value<T: AnnotationMap>(node: &AstNode, context: &Validation
 }
 
 /// The value of an integer literal without a type, such as `5`, `-5` or `NOT 5`
-fn untyped_integer_literal(node: &AstNode) -> Option<i128> {
+pub(super) fn untyped_integer_literal(node: &AstNode) -> Option<i128> {
     match node.get_stmt_peeled() {
         AstStatement::Literal(AstLiteral::Integer(value)) => Some(*value),
         AstStatement::UnaryExpression(UnaryExpression { operator: Operator::Minus, value }) => {

@@ -684,6 +684,27 @@ fn illegal_cast_should_not_be_resolved() {
 }
 
 #[test]
+fn integer_operation_beyond_the_evaluator_range_is_an_overflow() {
+    // GIVEN an integer expression whose intermediate value exceeds the 128 bits of the evaluator
+    let (_, index) = index(
+        "VAR_GLOBAL CONSTANT
+            a : LINT := 9223372036854775807 * 9223372036854775807 * 4;
+            b : LINT := -(5) * 2;
+        END_VAR
+       ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN a is an overflow, and b keeps its value
+    assert_eq!(1, unresolvable.len());
+    assert_eq!(global!(index, "a"), unresolvable[0].id);
+    assert!(unresolvable[0].kind.as_ref().is_some_and(UnresolvableKind::is_overflow));
+    assert_eq!(Some(-10), find_constant_value(&index, "b").and_then(AstNode::get_literal_integer_value));
+}
+
+#[test]
 fn division_by_0_should_fail() {
     // GIVEN some bit-functions used as initializers
     let (_, index) = index(
