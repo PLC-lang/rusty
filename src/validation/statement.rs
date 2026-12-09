@@ -176,7 +176,10 @@ pub fn visit_statement<T: AnnotationMap>(
             validate_call(validator, &data.operator, data.parameters.as_deref(), &call_context);
             validate_operator_call_conversions(validator, statement, context);
         }
-        AstStatement::ControlStatement(kind) => validate_control_statement(validator, kind, context),
+        AstStatement::ControlStatement(kind) => {
+            let original = statement.metadata.as_ref().map(|it| it.get_inner());
+            validate_control_statement(validator, kind, original, context)
+        }
         AstStatement::CaseCondition(condition) => {
             // if we get here, then a `CaseCondition` is used outside a `CaseStatement`
             // `CaseCondition` are used as a marker for `CaseStatements` and are not passed as such to the `CaseStatement.case_blocks`
@@ -548,15 +551,29 @@ where
     visit_statement(validator, condition, context);
 }
 
+/// Validates a control statement. `original` is the source construct that the loop desugarer kept as
+/// metadata: the condition of a `WHILE` on its generated guard, the header of a `FOR` on its generated
+/// `WHILE TRUE` loop. The metadata nodes keep the ids of the nodes in the tree, so only their annotations
+/// are read; later lowerers rewrite the tree nodes but not these copies.
 fn validate_control_statement<T: AnnotationMap>(
     validator: &mut Validator,
     control_statement: &AstControlStatement,
+    original: Option<&AstNode>,
     context: &ValidationContext<T>,
 ) {
     match control_statement {
         AstControlStatement::If(stmt) => {
             for block in &stmt.blocks {
-                validate_condition(validator, context, &block.condition);
+                // The guard of a desugared `WHILE` checks the user condition, not its generated negation.
+                // The live operand is used, because later lowerers rewrite it but not the metadata copy.
+                let condition = match (original, block.condition.get_stmt()) {
+                    (
+                        Some(_),
+                        AstStatement::UnaryExpression(UnaryExpression { operator: Operator::Not, value }),
+                    ) => value.as_ref(),
+                    _ => &block.condition,
+                };
+                validate_condition(validator, context, condition);
                 block.body.iter().for_each(|s| visit_statement(validator, s, context));
             }
 
@@ -571,6 +588,11 @@ fn validate_control_statement<T: AnnotationMap>(
             stmt.body.iter().for_each(|s| visit_statement(validator, s, context));
         }
         AstControlStatement::WhileLoop(stmt) | AstControlStatement::RepeatLoop(stmt) => {
+            if let Some(AstStatement::ControlStatement(AstControlStatement::ForLoop(header))) =
+                original.map(|it| it.get_stmt())
+            {
+                validate_for_loop(validator, context, header);
+            }
             validate_condition(validator, context, &stmt.condition);
             stmt.body.iter().for_each(|s| visit_statement(validator, s, context));
         }
@@ -2623,27 +2645,74 @@ fn validate_case_statement<T: AnnotationMap>(
     else_block.iter().for_each(|s| visit_statement(validator, s, context));
 }
 
+/// Checks that the counter, start, end and step of a `FOR` loop are integers that fit in a `LINT`, the
+/// type in which the desugared loop computes its next counter value.
 fn validate_for_loop<T: AnnotationMap>(
     validator: &mut Validator,
     context: &ValidationContext<T>,
     statement: &ForLoopStatement,
 ) {
-    statement.get_conditionals().iter().for_each(|node| {
-        let kind = context.annotations.get_type_or_void(node, context.index);
+    for node in statement.get_conditionals() {
+        // A generic POU's body is not compiled; its concrete implementations (`foo__INT`) are checked as POUs
+        let Some(kind) = for_loop_value_type(node, context)
+            .filter(|it| !it.is_void() && !it.get_type_information().is_generic(context.index))
+        else {
+            continue;
+        };
 
-        if kind.is_real() || !kind.is_numerical() {
+        if !fits_in_lint(kind, context.index) {
             let slice = validator.get_type_name_or_slice(kind);
-            let message = format!("Expected an integer value, got `{slice}`");
-            validator.push_diagnostic(Diagnostic::new(message).with_location(*node).with_error_code("E094"));
+            let message = format!("Expected an integer value that fits in a LINT, got `{slice}`");
+            validator.push_diagnostic(Diagnostic::new(message).with_location(node).with_error_code("E094"));
         }
-    })
+    }
 
-    // TODO: Check if start, end, counter and the step values have the same type, e.g. all of them have to be DINT
     // TODO: Check if the body doesn't modify the conditional values
     //       NOTE: This requires some analysis feature which we currently lack.
     //       While it might be possible to check if the left-hand side of an assignment is a
     //       conditional value, we currently can not guarantee these values will not be mutated
     //       by a VAR_INPUT {ref} function call.
+}
+
+/// Returns the type of a `FOR` value. The property lowerer turns a property into the operator of a getter
+/// call that keeps the node id, and the dispatch lowerer can turn that operator into a method-table entry,
+/// a pointer to the getter. Either way the value has the getter's return type. Any other function or
+/// function pointer is a value of its own type.
+fn for_loop_value_type<'i, T: AnnotationMap>(
+    node: &AstNode,
+    context: &'i ValidationContext<T>,
+) -> Option<&'i DataType> {
+    let callee = match context.annotations.get(node)? {
+        StatementAnnotation::Function { qualified_name, .. } => Some(qualified_name.as_str()),
+        _ => match context.annotations.get_type(node, context.index)?.get_type_information() {
+            DataTypeInformation::Pointer { is_function: true, inner_type_name, .. } => {
+                Some(inner_type_name.as_str())
+            }
+            _ => None,
+        },
+    };
+    let getter = callee.filter(|it| context.index.find_pou(it).is_some_and(PouIndexEntry::is_property));
+
+    match getter {
+        Some(getter) => context.index.find_return_type(getter),
+        None => context.annotations.get_type(node, context.index),
+    }
+}
+
+/// Returns whether every value of the type fits in a `LINT`: a signed or unsigned integer or a bit string of
+/// up to 32 bits, or `LINT` itself, but not `BOOL`.
+fn fits_in_lint(kind: &DataType, index: &Index) -> bool {
+    let intrinsic = index.get_intrinsic_type_by_name(kind.get_name());
+    let information = intrinsic.get_type_information();
+
+    let is_integer = matches!(
+        intrinsic.get_nature(),
+        TypeNature::Int | TypeNature::Signed | TypeNature::Unsigned | TypeNature::Bit
+    ) && !information.is_bool();
+    let fits =
+        matches!(information, DataTypeInformation::Integer { size, signed, .. } if *size <= 32 || *signed);
+
+    is_integer && fits
 }
 
 /// Checks whether a generic call argument's `actual_type` satisfies the `generic_nature` it is

@@ -2478,19 +2478,114 @@ fn for_loop_conditions_are_numerical() {
         ",
     );
 
-    assert_snapshot!(diagnostics, @r"
-    error[E094]: Expected an integer value, got `STRING`
+    assert_snapshot!(diagnostics, @"
+    error[E037]: Invalid assignment: cannot assign 'DINT' to 'STRING'
       ┌─ <internal>:9:13
       │
     9 │         FOR i := 100000 TO x BY y DO
-      │             ^ Expected an integer value, got `STRING`
+      │             ^^^^^^^^^^^ Invalid assignment: cannot assign 'DINT' to 'STRING'
 
-    error[E094]: Expected an integer value, got `BOOL`
+    error[E094]: Expected an integer value that fits in a LINT, got `STRING`
+      ┌─ <internal>:9:13
+      │
+    9 │         FOR i := 100000 TO x BY y DO
+      │             ^ Expected an integer value that fits in a LINT, got `STRING`
+
+    error[E094]: Expected an integer value that fits in a LINT, got `BOOL`
       ┌─ <internal>:9:28
       │
     9 │         FOR i := 100000 TO x BY y DO
-      │                            ^ Expected an integer value, got `BOOL`
+      │                            ^ Expected an integer value that fits in a LINT, got `BOOL`
     ");
+}
+
+#[test]
+fn for_loop_values_must_fit_in_lint() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE Color : (Red, Green, Blue); END_TYPE
+        TYPE Small : INT(0..10); END_TYPE
+
+        PROGRAM main
+            VAR
+                ul : ULINT;
+                lw : LWORD;
+                t : TIME;
+                b : BOOL;
+                d : DINT;
+                ud : UDINT;
+                l : LINT;
+                bt : BYTE;
+                c : Color;
+                s : Small;
+            END_VAR
+
+        FOR ul := 0 TO 10 DO END_FOR
+        FOR d := 0 TO lw DO END_FOR
+        FOR d := 0 TO 10 BY t DO END_FOR
+        FOR b := 0 TO 1 DO END_FOR
+
+        FOR d := 0 TO ud BY bt DO END_FOR
+        FOR l := ud TO d DO END_FOR
+        FOR c := Red TO Blue DO END_FOR
+        FOR s := 0 TO 10 DO END_FOR
+        END_PROGRAM
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    error[E094]: Expected an integer value that fits in a LINT, got `ULINT`
+       ┌─ <internal>:19:13
+       │
+    19 │         FOR ul := 0 TO 10 DO END_FOR
+       │             ^^ Expected an integer value that fits in a LINT, got `ULINT`
+
+    error[E094]: Expected an integer value that fits in a LINT, got `LWORD`
+       ┌─ <internal>:20:23
+       │
+    20 │         FOR d := 0 TO lw DO END_FOR
+       │                       ^^ Expected an integer value that fits in a LINT, got `LWORD`
+
+    warning[E161]: Operand of type 'LWORD' is converted to 'LINT', which may change its sign.
+       ┌─ <internal>:20:23
+       │
+    20 │         FOR d := 0 TO lw DO END_FOR
+       │                       ^^ Operand of type 'LWORD' is converted to 'LINT', which may change its sign.
+
+    error[E094]: Expected an integer value that fits in a LINT, got `TIME`
+       ┌─ <internal>:21:29
+       │
+    21 │         FOR d := 0 TO 10 BY t DO END_FOR
+       │                             ^ Expected an integer value that fits in a LINT, got `TIME`
+
+    warning[E157]: The integer operand of `+` has no unit and is read as milliseconds of `TIME`
+
+    error[E094]: Expected an integer value that fits in a LINT, got `BOOL`
+       ┌─ <internal>:22:13
+       │
+    22 │         FOR b := 0 TO 1 DO END_FOR
+       │             ^ Expected an integer value that fits in a LINT, got `BOOL`
+    ");
+}
+
+#[test]
+fn for_loop_with_a_generic_counter_reports_no_e094() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION count<T : ANY_INT> : DINT
+            VAR_INPUT
+                limit : T;
+            END_VAR
+            VAR
+                i : T;
+            END_VAR
+
+            FOR i := 0 TO limit DO END_FOR
+        END_FUNCTION
+        ",
+    );
+
+    assert!(!diagnostics.contains("E094"), "{diagnostics}");
 }
 
 #[test]
@@ -2511,30 +2606,42 @@ fn for_loop_conditions_are_real_and_trigger_error() {
         ",
     );
 
-    assert_snapshot!(diagnostics, @r"
-    error[E094]: Expected an integer value, got `STRING`
+    assert_snapshot!(diagnostics, @"
+    error[E037]: Invalid assignment: cannot assign 'REAL' to 'STRING'
       ┌─ <internal>:9:13
       │
     9 │         FOR i := 10.0 TO x BY y DO
-      │             ^ Expected an integer value, got `STRING`
+      │             ^^^^^^^^^ Invalid assignment: cannot assign 'REAL' to 'STRING'
 
-    error[E094]: Expected an integer value, got `REAL`
+    error[E094]: Expected an integer value that fits in a LINT, got `STRING`
+      ┌─ <internal>:9:13
+      │
+    9 │         FOR i := 10.0 TO x BY y DO
+      │             ^ Expected an integer value that fits in a LINT, got `STRING`
+
+    error[E094]: Expected an integer value that fits in a LINT, got `REAL`
       ┌─ <internal>:9:18
       │
     9 │         FOR i := 10.0 TO x BY y DO
-      │                  ^^^^ Expected an integer value, got `REAL`
+      │                  ^^^^ Expected an integer value that fits in a LINT, got `REAL`
 
-    error[E094]: Expected an integer value, got `REAL`
+    error[E094]: Expected an integer value that fits in a LINT, got `REAL`
       ┌─ <internal>:9:26
       │
     9 │         FOR i := 10.0 TO x BY y DO
-      │                          ^ Expected an integer value, got `REAL`
+      │                          ^ Expected an integer value that fits in a LINT, got `REAL`
 
-    error[E094]: Expected an integer value, got `REAL`
+    error[E094]: Expected an integer value that fits in a LINT, got `REAL`
       ┌─ <internal>:9:31
       │
     9 │         FOR i := 10.0 TO x BY y DO
-      │                               ^ Expected an integer value, got `REAL`
+      │                               ^ Expected an integer value that fits in a LINT, got `REAL`
+
+    warning[E162]: Implicit conversion from 'LINT' to 'LREAL' may lose precision.
+      ┌─ <internal>:9:13
+      │
+    9 │         FOR i := 10.0 TO x BY y DO
+      │             ^ Implicit conversion from 'LINT' to 'LREAL' may lose precision.
     ");
 }
 

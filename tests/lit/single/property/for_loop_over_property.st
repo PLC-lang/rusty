@@ -1,23 +1,22 @@
 // RUN: %COMPILE %s && %RUN | %CHECK %s
-// A FOR loop over a property computes the next value in the property's type, as it does for a variable.
-FUNCTION_BLOCK fb
-VAR
-    real_value : REAL;
-    big_value : ULINT;
-    small_value : USINT;
-END_VAR
-    PROPERTY_GET r : REAL
-        r := real_value;
+// A property can be the counter, the end value or the step of a FOR loop, also when it is read through a method
+// table: without a qualifier inside its function block, through THIS^, an interface, a pointer or a reference.
+INTERFACE itf
+    PROPERTY_GET limit : DINT
     END_PROPERTY
-    PROPERTY_SET r : REAL
-        real_value := r;
+END_INTERFACE
+
+FUNCTION_BLOCK fb IMPLEMENTS itf
+VAR
+    small_value : USINT;
+    current : DINT;
+END_VAR
+    PROPERTY_GET limit : DINT
+        limit := 6;
     END_PROPERTY
 
-    PROPERTY_GET big : ULINT
-        big := big_value;
-    END_PROPERTY
-    PROPERTY_SET big : ULINT
-        big_value := big;
+    PROPERTY_GET stride : DINT
+        stride := 2;
     END_PROPERTY
 
     PROPERTY_GET small : USINT
@@ -26,29 +25,33 @@ END_VAR
     PROPERTY_SET small : USINT
         small_value := small;
     END_PROPERTY
+
+    PROPERTY_GET counter : DINT
+        counter := current;
+    END_PROPERTY
+    PROPERTY_SET counter : DINT
+        current := counter;
+    END_PROPERTY
+
+    METHOD inside : DINT
+        FOR counter := 0 TO 6 BY stride DO
+            inside := inside + 1;
+        END_FOR
+        FOR THIS^.counter := 0 TO THIS^.limit BY THIS^.stride DO
+            inside := inside + 1;
+        END_FOR
+    END_METHOD
 END_FUNCTION_BLOCK
 
 FUNCTION main : DINT
     VAR
         f : fb;
+        i : itf;
+        pf : REF_TO fb;
+        rf : REFERENCE TO fb;
+        k : DINT;
         n : DINT;
     END_VAR
-
-    n := 0;
-    FOR f.r := 0.0 TO 1.0 BY 0.25 DO
-        n := n + 1;
-        IF n > 100 THEN EXIT; END_IF
-    END_FOR
-    printf('REAL property 0.0 TO 1.0 BY 0.25 = %d, after = %.2f$N', n, f.r);
-    // CHECK: REAL property 0.0 TO 1.0 BY 0.25 = 5, after = 1.25
-
-    n := 0;
-    FOR f.big := 9223372036854775806 TO 9223372036854775810 DO
-        n := n + 1;
-        IF n > 100 THEN EXIT; END_IF
-    END_FOR
-    printf('ULINT property across 2^63 = %d$N', n);
-    // CHECK-NEXT: ULINT property across 2^63 = 5
 
     n := 0;
     FOR f.small := 10 TO 1 BY -3 DO
@@ -56,5 +59,26 @@ FUNCTION main : DINT
         IF n > 100 THEN EXIT; END_IF
     END_FOR
     printf('USINT property 10 TO 1 BY -3 = %d, after = %d$N', n, f.small);
-    // CHECK-NEXT: USINT property 10 TO 1 BY -3 = 4, after = 254
+    // CHECK: USINT property 10 TO 1 BY -3 = 4, after = 254
+
+    n := 0;
+    FOR k := 0 TO f.limit BY f.stride DO
+        n := n + 1;
+        IF n > 100 THEN EXIT; END_IF
+    END_FOR
+    printf('DINT 0 TO limit BY stride = %d$N', n);
+    // CHECK-NEXT: DINT 0 TO limit BY stride = 4
+
+    printf('inside the function block = %d$N', f.inside());
+    // CHECK-NEXT: inside the function block = 8
+
+    i := f;
+    pf := REF(f);
+    rf REF= f;
+    n := 0;
+    FOR k := 0 TO i.limit DO n := n + 1; END_FOR
+    FOR k := 0 TO pf^.limit BY pf^.stride DO n := n + 1; END_FOR
+    FOR k := 0 TO rf.limit BY rf.stride DO n := n + 1; END_FOR
+    printf('interface, pointer and reference = %d$N', n);
+    // CHECK-NEXT: interface, pointer and reference = 15
 END_FUNCTION

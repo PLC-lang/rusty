@@ -7,7 +7,7 @@ pub mod tests {
     };
 
     use plc_ast::{
-        ast::{pre_process, AstNode, CompilationUnit, LinkageType},
+        ast::{pre_process, CompilationUnit, LinkageType},
         mut_visitor::AstVisitorMut,
         provider::IdProvider,
     };
@@ -24,7 +24,7 @@ pub mod tests {
         codegen::{CodegenContext, GeneratedModule},
         index::{self, FxIndexSet, Index},
         lexer,
-        lowering::{calls::AggregateTypeLowerer, generics::GenericLowerer, helper::for_loop_next_value_type},
+        lowering::{calls::AggregateTypeLowerer, generics::GenericLowerer},
         parser,
         resolver::{
             const_evaluator::evaluate_constants, AnnotationMapImpl, AstAnnotations, Dependency,
@@ -268,14 +268,6 @@ pub mod tests {
         let (mut annotations, ..) = TypeAnnotator::visit_unit(&index, &unit, id_provider.clone());
         index.import(std::mem::take(&mut annotations.new_index));
 
-        // Type the `FOR` loop temporaries as the pipeline does, and annotate again if a type changed.
-        let next_value_typer = loop_desugarer.next_value_typer();
-        let next_value_type = |counter: &AstNode| for_loop_next_value_type(counter, &annotations, &index);
-        if next_value_typer.type_next_values(std::iter::once(&mut unit), &next_value_type) {
-            annotations = TypeAnnotator::visit_unit(&index, &unit, id_provider.clone()).0;
-            index.import(std::mem::take(&mut annotations.new_index));
-        }
-
         // Resolve non-builtin generic calls to their concrete monomorphizations (mirrors the pipeline,
         // which runs the `GenericLowerer` before the aggregate-return lowerer) so codegen tests see the
         // materialized `{external}` monomorph POUs and concrete calls.
@@ -339,6 +331,9 @@ pub mod tests {
             // we don't want to continue if we have critical parse errors
             return diagnostics;
         }
+
+        // Desugar loops as the pipeline does before annotation, so validation sees the lowered loops.
+        LoopDesugarer::new(ctxt.provider()).desugar(std::slice::from_mut(&mut unit));
 
         let (mut index, ..) = evaluate_constants(index);
         let (mut annotations, ..) = TypeAnnotator::visit_unit(&index, &unit, ctxt.provider());

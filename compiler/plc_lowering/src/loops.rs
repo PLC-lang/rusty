@@ -116,12 +116,15 @@
 //! ```
 //!
 //! The step is evaluated once per iteration, and the exit test compares `__next_N`, not the counter that the
-//! assignment truncates to its width. The counter's type is not known before annotation, so `__next_N` is
-//! declared as `LINT`. After annotation and after property accesses are lowered to accessor calls,
-//! [`NextValueTyper::type_next_values`] keeps `LINT` for a signed or unsigned integer or bit-string counter of
-//! up to 32 bits, which makes the next value exact, and gives `__next_N` the counter's own intrinsic type
-//! otherwise (64-bit integers, `CHAR`, date and time types, `REAL`, ...). Every copy of `<ctrl>`, `<step>`,
-//! `<final>` and `__next_N` gets fresh node ids, so the resolver types each use on its own.
+//! assignment truncates to its width. The validator accepts only counter, start, end and step values that fit
+//! in a `LINT`, so the sum in `__next_N` is exact when the counter and the step are narrower than 64 bits.
+//! Every copy of `<ctrl>`, `<step>`, `<final>` and `__next_N` gets fresh node ids, so the resolver types each
+//! use on its own.
+//!
+//! The validator never sees the original `FOR` or `WHILE`. The generated `WHILE TRUE` of a `FOR` carries the
+//! original header as metadata; the header keeps the ids of the nodes in the lowered tree, so their annotations
+//! give the final types. The guard of a `WHILE` carries the original condition as a mark, so the validator
+//! checks the operand of the generated `NOT` as the loop condition.
 //!
 //! If `BY` is omitted, the step defaults to `1`. The step and end expressions remain part of the lowered tree
 //! and are therefore evaluated where needed by later passes, matching the compiler's current semantics.
@@ -133,40 +136,20 @@
 //! They are ordinary AST allocations used only to encode loop semantics explicitly for later stages.
 
 use std::{
-    cell::RefCell,
-    collections::HashMap,
     rc::Rc,
     sync::atomic::{AtomicUsize, Ordering},
 };
 
 use plc_ast::{
-    ast::{Allocation, Assignment, AstFactory, AstId, AstNode, AstStatement, CompilationUnit, Operator},
+    ast::{AstFactory, AstNode, CompilationUnit, Operator},
     control_statements::{ForLoopStatement, LoopStatement},
     mut_visitor::{clone_with_new_ids, AstVisitorMut, WalkerMut},
     provider::IdProvider,
-    visitor::AstVisitor,
 };
 use plc_source::source_location::SourceLocation;
 
-/// The name prefix of the temporary that holds the next counter value of a `FOR` loop.
-const NEXT_VALUE_PREFIX: &str = "__next_";
-
-/// The type of the next-value temporary when the counter is an integer of up to 32 bits.
-const NEXT_VALUE_WIDE_TYPE: &str = "LINT";
-
-/// The ids of each `__next_N := <ctrl>` copy and of its `__next_N` allocation, shared by the desugarer that
-/// records them and the typer that reads them.
-type NextValues = Rc<RefCell<HashMap<AstId, AstId>>>;
-
 pub struct LoopDesugarer {
     ids: IdProvider,
-    next_values: NextValues,
-}
-
-/// Gives the `__next_N` temporaries of the desugared `FOR` loops their final types after annotation.
-pub struct NextValueTyper {
-    ids: IdProvider,
-    next_values: NextValues,
 }
 
 struct WhileDesugarer {
@@ -187,31 +170,11 @@ struct ForDesugarer {
 
     /// Preamble statements followed by the replacement loop
     replacement: Option<Vec<AstNode>>,
-
-    /// The ids of each `__next_N := <ctrl>` copy and of its `__next_N` allocation
-    next_values: HashMap<AstId, AstId>,
-}
-
-/// Collects, by allocation id, the type of each next-value temporary that does not stay `LINT`.
-struct NextValueTypeCollector<'a> {
-    next_value_type: &'a dyn Fn(&AstNode) -> Option<String>,
-    next_values: &'a HashMap<AstId, AstId>,
-    types: HashMap<AstId, String>,
-}
-
-/// Sets the collected types on the next-value allocations.
-struct NextValueTypeSetter {
-    types: HashMap<AstId, String>,
 }
 
 impl LoopDesugarer {
     pub fn new(ids: IdProvider) -> Self {
-        Self { ids, next_values: NextValues::default() }
-    }
-
-    /// Returns the typer for the `__next_N` temporaries that this desugarer creates.
-    pub fn next_value_typer(&self) -> NextValueTyper {
-        NextValueTyper { ids: self.ids.clone(), next_values: self.next_values.clone() }
+        Self { ids }
     }
 
     pub fn desugar(&self, units: &mut [CompilationUnit]) {
@@ -220,53 +183,13 @@ impl LoopDesugarer {
         let mut whiled = WhileDesugarer { ids: self.ids.clone() };
         let mut repeatd =
             RepeatDesugarer { ids: self.ids.clone(), counter: counter.clone(), replacement: None };
-        let mut ford =
-            ForDesugarer { ids: self.ids.clone(), counter, replacement: None, next_values: HashMap::new() };
+        let mut ford = ForDesugarer { ids: self.ids.clone(), counter, replacement: None };
 
         for unit in units {
             whiled.visit_compilation_unit(unit);
             repeatd.visit_compilation_unit(unit);
             ford.visit_compilation_unit(unit);
         }
-
-        *self.next_values.borrow_mut() = ford.next_values;
-    }
-}
-
-impl NextValueTyper {
-    pub fn provider(&self) -> IdProvider {
-        self.ids.clone()
-    }
-
-    /// Gives each `__next_N` temporary its final type. `next_value_type` maps the annotated counter in the
-    /// copy `__next_N := <ctrl>` to the new type of `__next_N`, or to `None` if it stays `LINT` (see
-    /// `plc::lowering::helper::for_loop_next_value_type`). A property counter must already be lowered to
-    /// its accessor calls, because a property reference has no type annotation. Returns whether a
-    /// temporary changed its type, in which case the units must be annotated again.
-    pub fn type_next_values<'u>(
-        &self,
-        units: impl IntoIterator<Item = &'u mut CompilationUnit>,
-        next_value_type: &dyn Fn(&AstNode) -> Option<String>,
-    ) -> bool {
-        let mut units = units.into_iter().collect::<Vec<_>>();
-
-        let next_values = self.next_values.borrow();
-        let mut collector =
-            NextValueTypeCollector { next_value_type, next_values: &next_values, types: HashMap::new() };
-        for unit in &units {
-            collector.visit_compilation_unit(unit);
-        }
-
-        if collector.types.is_empty() {
-            return false;
-        }
-
-        let mut setter = NextValueTypeSetter { types: collector.types };
-        for unit in &mut units {
-            setter.visit_compilation_unit(unit);
-        }
-
-        true
     }
 }
 
@@ -289,10 +212,12 @@ impl AstVisitorMut for WhileDesugarer {
         stmt.end_location = SourceLocation::internal();
 
         // Create a synthetic guard whose wrapper is internal, while the reused user condition keeps
-        // its original location.
+        // its original location. The guard carries the user condition, with its ids, for the validator.
+        let condition = prev_cond.as_ref().clone();
         let negated_cond =
             AstFactory::create_unary_expression(Operator::Not, *prev_cond, prev_cond_loc, self.ids.next_id());
-        let if_guard = helper::create_if_then_exit(self.ids.clone(), negated_cond);
+        let if_guard =
+            helper::create_if_then_exit(self.ids.clone(), negated_cond).with_metadata(condition.into());
 
         // Prepend the body with the if guard
         stmt.body.insert(0, if_guard);
@@ -400,8 +325,7 @@ impl AstVisitorMut for ForDesugarer {
             helper::create_alloca(&mut self.ids, "BOOL", format!("__ran_once_{num}"));
         let (is_incrementing_alloca, is_incrementing_ref) =
             helper::create_alloca(&mut self.ids, "BOOL", format!("__is_incrementing_{num}"));
-        let (next_alloca, next_ref) =
-            helper::create_alloca(&mut self.ids, NEXT_VALUE_WIDE_TYPE, format!("{NEXT_VALUE_PREFIX}{num}"));
+        let (next_alloca, next_ref) = helper::create_alloca(&mut self.ids, "LINT", format!("__next_{num}"));
 
         // Normalize the step expression so omitted `BY` becomes a literal `1`.
         let has_explicit_step = by_step.is_some();
@@ -411,17 +335,25 @@ impl AstVisitorMut for ForDesugarer {
         // Copy the counter to `__next_N` at the top of every iteration. After the first one, add the step
         // to the copy and store it in the counter, which can truncate it. Every copy of the counter, step,
         // end and `__next_N` gets fresh ids, so the resolver types each use on its own.
-        let next_copy = helper::create_internal_assignment(
-            clone_with_new_ids(&next_ref, &mut self.ids),
-            clone_with_new_ids(&counter, &mut self.ids),
+        let copied_counter = clone_with_new_ids(&counter, &mut self.ids);
+        let summed_step = clone_with_new_ids(&step, &mut self.ids);
+        let header = helper::create_for_header(
+            copied_counter.clone(),
+            start.clone(),
+            end.clone(),
+            has_explicit_step.then(|| summed_step.clone()),
             &mut self.ids,
         );
-        self.next_values.insert(next_copy.get_id(), next_alloca.get_id());
 
+        let next_copy = helper::create_internal_assignment(
+            clone_with_new_ids(&next_ref, &mut self.ids),
+            copied_counter,
+            &mut self.ids,
+        );
         let next_sum = helper::create_internal_binary_expression(
             clone_with_new_ids(&next_ref, &mut self.ids),
             Operator::Plus,
-            clone_with_new_ids(&step, &mut self.ids),
+            summed_step,
             &mut self.ids,
         );
         let increment_guard = helper::create_if_then(
@@ -502,45 +434,49 @@ impl AstVisitorMut for ForDesugarer {
         body.insert(3, bound_guard);
 
         debug_assert!(self.replacement.is_none());
-        // Replace the original for loop with its preamble and a `WHILE TRUE` loop.
+        // Replace the original for loop with its preamble and a `WHILE TRUE` loop, which carries the header
+        // for the validator.
         self.replacement = Some(vec![
             ran_once_alloca,
             is_incrementing_alloca,
             next_alloca,
             AstFactory::create_assignment(counter, start, self.ids.next_id()),
             is_incrementing_assignment,
-            helper::create_while_true_loop(&mut self.ids, body),
+            helper::create_while_true_loop(&mut self.ids, body).with_metadata(header.into()),
         ]);
-    }
-}
-
-impl AstVisitor for NextValueTypeCollector<'_> {
-    fn visit_assignment(&mut self, stmt: &Assignment, node: &AstNode) {
-        // Only the copy `__next_N := <ctrl>` that the desugarer generated tells the counter's type.
-        let Some(allocation) = self.next_values.get(&node.get_id()) else { return };
-        if let Some(next_type) = (self.next_value_type)(&stmt.right) {
-            self.types.insert(*allocation, next_type);
-        }
-    }
-}
-
-impl AstVisitorMut for NextValueTypeSetter {
-    fn visit_allocation(&mut self, node: &mut AstNode) {
-        let Some(next_type) = self.types.get(&node.id) else { return };
-        if let AstStatement::AllocationStatement(Allocation { reference_type, .. }) = &mut node.stmt {
-            *reference_type = next_type.clone();
-        }
     }
 }
 
 pub(crate) mod helper {
     use plc_ast::{
         ast::{Allocation, AstFactory, AstNode, AstStatement, Operator},
-        control_statements::{ConditionalBlock, IfStatement, LoopStatement},
+        control_statements::{ConditionalBlock, ForLoopStatement, IfStatement, LoopStatement},
         literals::AstLiteral,
         provider::IdProvider,
     };
     use plc_source::source_location::SourceLocation;
+
+    /// Creates a `FOR` node with an empty body that holds the header values of a desugared loop, so the
+    /// validator can check them.
+    pub fn create_for_header(
+        counter: AstNode,
+        start: AstNode,
+        end: AstNode,
+        step: Option<AstNode>,
+        ids: &mut IdProvider,
+    ) -> AstNode {
+        let location = counter.get_location().span(&end.get_location());
+        let header = ForLoopStatement {
+            counter: Box::new(counter),
+            start: Box::new(start),
+            end: Box::new(end),
+            by_step: step.map(Box::new),
+            body: Vec::new(),
+            end_location: SourceLocation::internal(),
+        };
+
+        AstFactory::create_for_loop(header, location, ids.next_id())
+    }
 
     pub fn create_internal_literal_true(ids: &mut IdProvider) -> AstNode {
         AstFactory::create_literal(AstLiteral::Bool(true), SourceLocation::internal(), ids.next_id())
@@ -1426,45 +1362,6 @@ mod tests {
                 EXIT;
                 
             END_WHILE
-            ");
-        }
-
-        #[test]
-        fn next_value_is_lint_for_integers_up_to_32_bits_and_the_counter_type_else() {
-            let source = r#"
-                TYPE Small : INT(0..10); END_TYPE
-                TYPE Color : (Red, Green, Blue); END_TYPE
-                TYPE Big : ULINT; END_TYPE
-
-                FUNCTION main
-                    VAR
-                        small : Small;
-                        color : Color;
-                        b : BOOL;
-                        big : Big;
-                        c : CHAR;
-                        t : TIME;
-                    END_VAR
-
-                    FOR small := 0 TO 1 DO END_FOR
-                    FOR color := Red TO Blue DO END_FOR
-                    FOR b := FALSE TO TRUE DO END_FOR
-                    FOR big := 0 TO 1 DO END_FOR
-                    FOR c := 'a' TO 'b' DO END_FOR
-                    FOR t := T#0s TO T#1s BY T#1s DO END_FOR
-                END_FUNCTION
-            "#;
-
-            let serialized = super::serialize(source);
-            let allocations =
-                serialized.lines().filter(|line| line.starts_with("alloca __next_")).collect::<Vec<_>>();
-            insta::assert_snapshot!(allocations.join("\n"), @"
-            alloca __next_0: LINT
-            alloca __next_1: LINT
-            alloca __next_2: LINT
-            alloca __next_3: ULINT
-            alloca __next_4: CHAR
-            alloca __next_5: TIME
             ");
         }
 
