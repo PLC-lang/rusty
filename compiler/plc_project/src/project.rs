@@ -1,4 +1,5 @@
 use std::{
+    collections::HashSet,
     env,
     path::{Path, PathBuf},
 };
@@ -185,6 +186,8 @@ impl Project<PathBuf> {
         let current_dir = env::current_dir()?;
         let location = config.parent().map(Path::to_path_buf).or(Some(current_dir));
         let sources = resolve_file_paths(location.as_deref(), project_config.files)?;
+        let excluded = resolve_excluded_paths(location.as_deref(), project_config.exclude)?;
+        let sources = sources.into_iter().filter(|it| !is_excluded(it, &excluded)).collect();
         Ok(Project {
             name: project_config.name,
             location,
@@ -392,13 +395,29 @@ fn resolve_file_paths(location: Option<&Path>, inputs: Vec<PathBuf>) -> Result<V
 /// Validates that input files actually exist before the compilation starts.
 /// Ignores globs since they could point to a non existing (templating) directory.
 fn validate_input_exists(original: &Path, joined: &Path) -> Result<()> {
-    let original_str = original.to_string_lossy();
-    let has_wildcard = original_str.contains(['*', '?', '[']);
-
-    if !has_wildcard && !joined.exists() {
-        return Err(anyhow!("path '{original_str}' does not exist"));
+    if !has_wildcard(original) && !joined.exists() {
+        return Err(anyhow!("path '{}' does not exist", original.to_string_lossy()));
     }
     Ok(())
+}
+
+fn has_wildcard(path: &Path) -> bool {
+    path.to_string_lossy().contains(['*', '?', '['])
+}
+
+/// Resolves the `exclude` entries of a build description the same way as its `files`.
+/// An entry without wildcards that does not exist excludes nothing.
+fn resolve_excluded_paths(location: Option<&Path>, inputs: Vec<PathBuf>) -> Result<HashSet<PathBuf>> {
+    let inputs = inputs
+        .into_iter()
+        .filter(|input| has_wildcard(input) || location.map_or(input.clone(), |it| it.join(input)).exists())
+        .collect();
+    Ok(resolve_file_paths(location, inputs)?.into_iter().collect())
+}
+
+/// Returns true if the path, or one of the directories above it, is excluded
+fn is_excluded(path: &Path, excluded: &HashSet<PathBuf>) -> bool {
+    path.ancestors().any(|it| excluded.contains(it))
 }
 
 impl From<LinkageInfo> for Linkage {
@@ -512,6 +531,158 @@ mod tests {
 
         let project = Project::from_config(&config_path).unwrap();
         assert_eq!(project.sources.len(), 1);
+    }
+
+    /// Creates the given files next to a `plc.json` with the given `files` and
+    /// `exclude` entries, and returns the resolved sources relative to the project.
+    fn resolve_project_sources(on_disk: &[&str], files: &str, exclude: &str) -> Vec<String> {
+        let dir = tempdir().unwrap();
+        for file in on_disk {
+            let path = dir.path().join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            File::create(path).unwrap();
+        }
+        let config_path = dir.path().join("plc.json");
+        std::fs::write(
+            &config_path,
+            format!(r#"{{ "name": "p", "files": {files}, "exclude": {exclude}, "compile_type": "Static" }}"#),
+        )
+        .unwrap();
+
+        let root = dir.path().canonicalize().unwrap();
+        let project = Project::from_config(&config_path).unwrap();
+        let mut sources = project
+            .sources
+            .iter()
+            .map(|it| it.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/"))
+            .collect::<Vec<_>>();
+        sources.sort();
+        sources
+    }
+
+    const PROJECT_WITH_LIBRARY: &[&str] = &[
+        "main.st",
+        "pump_draft.st",
+        "src/motor.st",
+        "src/motor_draft.st",
+        "libs/io.st",
+        "libs/vendor/bus.st",
+    ];
+
+    #[test]
+    fn excluded_folder_removes_all_files_below_it() {
+        let sources = resolve_project_sources(PROJECT_WITH_LIBRARY, r#"["**/*.st"]"#, r#"["libs"]"#);
+        assert_eq!(sources, ["main.st", "pump_draft.st", "src/motor.st", "src/motor_draft.st"]);
+    }
+
+    #[test]
+    fn excluded_file_is_removed() {
+        let sources =
+            resolve_project_sources(PROJECT_WITH_LIBRARY, r#"["**/*.st"]"#, r#"["src/motor_draft.st"]"#);
+        assert_eq!(sources, ["libs/io.st", "libs/vendor/bus.st", "main.st", "pump_draft.st", "src/motor.st"]);
+    }
+
+    #[test]
+    fn excluded_glob_removes_matching_files() {
+        let sources = resolve_project_sources(PROJECT_WITH_LIBRARY, r#"["**/*.st"]"#, r#"["**/*_draft.st"]"#);
+        assert_eq!(sources, ["libs/io.st", "libs/vendor/bus.st", "main.st", "src/motor.st"]);
+    }
+
+    #[test]
+    fn excluded_glob_that_matches_a_folder_removes_all_files_below_it() {
+        let sources = resolve_project_sources(PROJECT_WITH_LIBRARY, r#"["**/*.st"]"#, r#"["libs/*"]"#);
+        assert_eq!(sources, ["main.st", "pump_draft.st", "src/motor.st", "src/motor_draft.st"]);
+
+        let sources = resolve_project_sources(PROJECT_WITH_LIBRARY, r#"["**/*.st"]"#, r#"["libs/**/*"]"#);
+        assert_eq!(sources, ["main.st", "pump_draft.st", "src/motor.st", "src/motor_draft.st"]);
+
+        let sources = resolve_project_sources(PROJECT_WITH_LIBRARY, r#"["**/*.st"]"#, r#"["l*"]"#);
+        assert_eq!(sources, ["main.st", "pump_draft.st", "src/motor.st", "src/motor_draft.st"]);
+    }
+
+    #[test]
+    fn exclude_removes_a_file_that_is_listed_by_name() {
+        let sources = resolve_project_sources(
+            PROJECT_WITH_LIBRARY,
+            r#"["main.st", "src/motor.st", "libs/io.st"]"#,
+            r#"["libs", "src/motor.st"]"#,
+        );
+        assert_eq!(sources, ["main.st"]);
+    }
+
+    #[test]
+    fn excluded_path_that_does_not_exist_excludes_nothing() {
+        let sources = resolve_project_sources(
+            &["main.st"],
+            r#"["**/*.st"]"#,
+            r#"["libs", "missing.st", "missing/*.st"]"#,
+        );
+        assert_eq!(sources, ["main.st"]);
+    }
+
+    #[test]
+    fn excluded_path_outside_of_the_project_is_removed() {
+        let sources = resolve_project_sources(
+            &["project/main.st", "shared/io.st", "shared/io_draft.st"],
+            r#"["project/main.st", "shared/*.st"]"#,
+            r#"["project/../shared/*_draft.st"]"#,
+        );
+        assert_eq!(sources, ["project/main.st", "shared/io.st"]);
+    }
+
+    #[test]
+    fn exclude_with_invalid_glob_pattern_reports_error() {
+        let dir = tempdir().unwrap();
+        File::create(dir.path().join("main.st")).unwrap();
+        let config_path = dir.path().join("plc.json");
+        std::fs::write(
+            &config_path,
+            r#"{ "name": "p", "files": ["main.st"], "exclude": ["src/a**b.st"], "compile_type": "Static" }"#,
+        )
+        .unwrap();
+
+        let err = Project::from_config(&config_path).unwrap_err();
+        assert!(err.to_string().contains("Failed to read glob pattern"), "got: {err}");
+        assert!(err.to_string().contains("a**b.st"), "got: {err}");
+    }
+
+    #[test]
+    fn excluded_folder_with_glob_characters_in_its_name_is_matched_by_name() {
+        let sources = resolve_project_sources(
+            &["main.st", "[libs]/io.st", "l/io.st"],
+            r#"["**/*.st"]"#,
+            r#"["[libs]"]"#,
+        );
+        assert_eq!(sources, ["l/io.st", "main.st"]);
+    }
+
+    #[test]
+    fn exclude_does_not_change_the_headers_of_a_library() {
+        let dir = tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("libs")).unwrap();
+        File::create(dir.path().join("main.st")).unwrap();
+        File::create(dir.path().join("libs/io.st")).unwrap();
+        let config_path = dir.path().join("plc.json");
+        std::fs::write(
+            &config_path,
+            r#"{
+                "name": "p",
+                "files": ["**/*.st"],
+                "exclude": ["libs"],
+                "compile_type": "Static",
+                "libraries": [
+                    { "name": "io", "path": "libs", "package": "System", "include_path": ["io.st"] }
+                ]
+            }"#,
+        )
+        .unwrap();
+
+        let project = Project::from_config(&config_path).unwrap();
+        assert_eq!(project.sources, [dir.path().join("main.st").canonicalize().unwrap()]);
+        assert_eq!(
+            project.libraries[0].get_includes(),
+            [dir.path().join("libs/io.st").canonicalize().unwrap()]
+        );
     }
 
     // Regression tests for paths containing characters that are special in

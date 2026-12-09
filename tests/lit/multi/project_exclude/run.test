@@ -1,0 +1,6 @@
+// The `files` glob of the project takes every `.st` file below the project
+// directory. The `exclude` key removes a folder, a single file, and the files
+// that match a glob pattern. Each excluded file defines `helper` again or
+// contains a syntax error, thus the build fails if one of them is compiled.
+// An excluded path that does not exist (`optional`) is not an error.
+RUN: %COMPILE build "%S/plc.json" && %RUN | %CHECK %S/main.st
