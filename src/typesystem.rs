@@ -577,6 +577,30 @@ impl DataTypeInformation {
         matches!(self, DataTypeInformation::Integer { signed: true, .. })
     }
 
+    /// Whether the storage of an integer type holds `value`; a type that is no integer holds every value
+    pub fn holds_integer_value(&self, value: i128) -> bool {
+        match self {
+            DataTypeInformation::Integer { signed, size, .. } => integer_bits_hold(*signed, *size, value),
+            _ => true,
+        }
+    }
+
+    /// The value that the storage of an integer type keeps of `value`: its low bits, sign-extended for a signed
+    /// type; a type that is no integer keeps every value
+    pub fn kept_integer_value(&self, value: i128) -> i128 {
+        match self {
+            DataTypeInformation::Integer { signed, size, .. } if *size < 128 => {
+                let unused_bits = 128 - *size;
+                if *signed {
+                    (value << unused_bits) >> unused_bits
+                } else {
+                    ((value as u128) << unused_bits >> unused_bits) as i128
+                }
+            }
+            _ => value,
+        }
+    }
+
     pub fn is_float(&self) -> bool {
         matches!(self, DataTypeInformation::Float { .. })
     }
@@ -1005,6 +1029,17 @@ impl<'a> From<&'a DataType> for &'a DataTypeInformation {
 impl<'a> DataTypeInformationProvider<'a> for &'a DataType {
     fn get_type_information(&self) -> &DataTypeInformation {
         DataType::get_type_information(self)
+    }
+}
+
+/// Whether `bits` bits, signed or unsigned, hold the integer `value`
+pub fn integer_bits_hold(signed: bool, bits: u32, value: i128) -> bool {
+    let bits = bits.min(127);
+    if signed {
+        let max = (1_i128 << (bits - 1)) - 1;
+        (-max - 1..=max).contains(&value)
+    } else {
+        (0..=(1_i128 << bits) - 1).contains(&value)
     }
 }
 

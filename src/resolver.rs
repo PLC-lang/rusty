@@ -1096,6 +1096,23 @@ pub trait AnnotationMap {
         self.get(s).and_then(|it| self.get_type_for_annotation(index, it))
     }
 
+    /// The type in which a numeric literal is created: its type hint (its own type without a hint), or its own
+    /// type when the hint is of another type class. `None` when the literal has neither.
+    fn get_literal_type<'i>(
+        &'i self,
+        literal: &AstNode,
+        index: &'i Index,
+    ) -> Option<&'i typesystem::DataType> {
+        let type_hint = self.get_type_hint(literal, index).or_else(|| self.get_type(literal, index))?;
+        let actual_type = self.get_type_or_void(literal, index);
+        let is_same_class = typesystem::is_same_type_class(
+            type_hint.get_type_information(),
+            actual_type.get_type_information(),
+            index,
+        );
+        Some(if is_same_class { type_hint } else { actual_type })
+    }
+
     fn get_type_for_annotation<'a>(
         &self,
         index: &'a Index,

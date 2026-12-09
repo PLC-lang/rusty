@@ -401,7 +401,7 @@ Only the validator reads them: the first for the abstract-signature and implemen
 
 ## Deriving a type
 
-Consumers use `get_type` for the annotation's type and `get_type_hint` for its hint. Both resolve a stored name through the index.
+Consumers use `get_type` for the annotation's type and `get_type_hint` for its hint. Both resolve a stored name through the index. `get_literal_type` gives the type in which a numeric literal is created: its hint, or its own type when it has no hint or when the hint is of another type class. Codegen and validation both use it.
 
 `Value`, `Variable`, and `Argument` use `resulting_type`; `Type` uses `type_name`. POU annotations use `qualified_name` to find the instance type. `ReplacementAst` uses the replacement's hint or annotation. `Label`, `Override`, `MethodDeclarations`, and `Property` have no type.
 
