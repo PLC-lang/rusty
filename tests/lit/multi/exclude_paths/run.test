@@ -1,0 +1,13 @@
+// The inputs take every `.st` file below this directory. The exclusions remove
+// a folder, a single file, and the files that match a glob pattern. Each
+// excluded file defines `helper` again or contains a syntax error, thus the
+// build fails if one of them is compiled. An excluded path that does not exist
+// (`optional`) is not an error.
+//
+// The patterns are quoted so that the compiler expands them, not the shell.
+
+// The `exclude` key of a project file
+RUN: %COMPILE build "%S/plc.json" && %RUN | %CHECK %S/main.st
+
+// The `--exclude` option for input files
+RUN: %COMPILE "%S/**/*.st" --exclude "%S/libs" --exclude "%S/src/not_ready.st" --exclude "%S/**/*_draft.st" --exclude "%S/optional" && %RUN | %CHECK %S/main.st

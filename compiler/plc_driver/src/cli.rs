@@ -191,6 +191,13 @@ pub struct CompileParameters {
     pub includes: Vec<String>,
 
     #[clap(
+        name = "exclude",
+        long,
+        help = "Exclude a file, a folder, or a glob expression like 'libs/**/*' from <input-files>"
+    )]
+    pub excludes: Vec<String>,
+
+    #[clap(
         name = "script",
         long,
         global = true,
@@ -1408,6 +1415,19 @@ mod cli_tests {
         ))
         .unwrap();
         assert_eq!(parameters.includes, vec!["include1", "include2", "include3"]);
+    }
+
+    #[test]
+    fn exclude_files_added() {
+        let parameters = CompileParameters::parse(vec_of_strings!(
+            "**/*.st",
+            "--exclude",
+            "libs",
+            "--exclude",
+            "**/*_draft.st"
+        ))
+        .unwrap();
+        assert_eq!(parameters.excludes, vec!["libs", "**/*_draft.st"]);
     }
 
     #[test]

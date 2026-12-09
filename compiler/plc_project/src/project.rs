@@ -186,9 +186,7 @@ impl Project<PathBuf> {
         let current_dir = env::current_dir()?;
         let location = config.parent().map(Path::to_path_buf).or(Some(current_dir));
         let sources = resolve_file_paths(location.as_deref(), project_config.files)?;
-        let excluded = resolve_excluded_paths(location.as_deref(), project_config.exclude)?;
-        let sources = sources.into_iter().filter(|it| !is_excluded(it, &excluded)).collect();
-        Ok(Project {
+        let project = Project {
             name: project_config.name,
             location,
             sources,
@@ -198,7 +196,8 @@ impl Project<PathBuf> {
             includes: vec![],
             objects: vec![],
             library_paths: vec![],
-        })
+        };
+        project.with_excluded_paths(project_config.exclude)
     }
 
     pub fn with_file_paths(self, files: Vec<PathBuf>) -> Result<Self> {
@@ -212,6 +211,16 @@ impl Project<PathBuf> {
                 proj.sources.push(file);
             }
         }
+        Ok(proj)
+    }
+
+    /// Removes the sources and objects that the given paths or glob patterns match.
+    /// A folder removes every file below it.
+    pub fn with_excluded_paths(self, paths: Vec<PathBuf>) -> Result<Self> {
+        let mut proj = self;
+        let excluded = resolve_excluded_paths(proj.get_location(), paths)?;
+        proj.sources.retain(|it| !is_excluded(it, &excluded));
+        proj.objects.retain(|it| !is_excluded(it.get_path(), &excluded));
         Ok(proj)
     }
 
@@ -654,6 +663,25 @@ mod tests {
             r#"["[libs]"]"#,
         );
         assert_eq!(sources, ["l/io.st", "main.st"]);
+    }
+
+    #[test]
+    fn excluded_paths_remove_sources_and_objects() {
+        let dir = tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("libs")).unwrap();
+        let files = ["main.st", "motor_draft.st", "io.o", "libs/bus.st", "libs/bus.o"];
+        for file in files {
+            File::create(dir.path().join(file)).unwrap();
+        }
+
+        let project = Project::new("p".into())
+            .with_file_paths(files.iter().map(|it| dir.path().join(it)).collect())
+            .unwrap()
+            .with_excluded_paths(vec![dir.path().join("libs"), dir.path().join("*_draft.st")])
+            .unwrap();
+
+        assert_eq!(project.sources, [dir.path().join("main.st").canonicalize().unwrap()]);
+        assert_eq!(project.objects, [Object::from(dir.path().join("io.o").canonicalize().unwrap())]);
     }
 
     #[test]

@@ -479,11 +479,14 @@ fn get_project(compile_parameters: &CompileParameters) -> Result<Project<PathBuf
                 .unwrap_or(DEFAULT_OUTPUT_NAME);
             let file_paths: Vec<PathBuf> = compile_parameters.input.iter().map(PathBuf::from).collect();
             let include_paths: Vec<PathBuf> = compile_parameters.includes.iter().map(PathBuf::from).collect();
+            let exclude_paths: Vec<PathBuf> = compile_parameters.excludes.iter().map(PathBuf::from).collect();
 
             // Validate file paths and include paths independently so a typo in
             // one set doesn't mask errors in the other — the user sees every
             // bad path in a single run.
-            let after_files = Project::new(name.to_string()).with_file_paths(file_paths);
+            let after_files = Project::new(name.to_string())
+                .with_file_paths(file_paths)
+                .and_then(|it| it.with_excluded_paths(exclude_paths));
             let include_check = Project::new(String::new()).with_include_paths(include_paths.clone());
 
             let project = match (after_files, include_check) {
