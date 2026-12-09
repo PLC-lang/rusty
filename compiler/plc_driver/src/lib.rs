@@ -484,9 +484,7 @@ fn get_project(compile_parameters: &CompileParameters) -> Result<Project<PathBuf
             // Validate file paths and include paths independently so a typo in
             // one set doesn't mask errors in the other — the user sees every
             // bad path in a single run.
-            let after_files = Project::new(name.to_string())
-                .with_file_paths(file_paths)
-                .and_then(|it| it.with_excluded_paths(exclude_paths));
+            let after_files = Project::new(name.to_string()).with_file_paths(file_paths);
             let include_check = Project::new(String::new()).with_include_paths(include_paths.clone());
 
             let project = match (after_files, include_check) {
@@ -496,6 +494,7 @@ fn get_project(compile_parameters: &CompileParameters) -> Result<Project<PathBuf
                 (Err(file_err), Err(inc_err)) => return Err(anyhow!("{file_err}\n{inc_err}")),
             };
             let project = project
+                .with_excluded_paths(exclude_paths)?
                 .with_library_paths(compile_parameters.library_paths.iter().map(PathBuf::from).collect())
                 .with_libraries(compile_parameters.libraries.clone());
             Ok(project)

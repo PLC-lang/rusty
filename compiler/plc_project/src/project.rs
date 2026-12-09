@@ -364,21 +364,8 @@ fn resolve_file_paths(location: Option<&Path>, inputs: Vec<PathBuf>) -> Result<V
             continue;
         }
 
-        // Otherwise treat `original_input` as a glob pattern. The `location`
-        // prefix is always a literal directory path, so escape its glob
-        // metacharacters and only let the input expand. This keeps globbing
-        // (e.g. `files: ["*.st"]`) working when the project lives in a directory
-        // whose name contains characters like `[` or `]`.
-        let pattern = match location.filter(|_| original_input.is_relative()) {
-            Some(loc) => format!(
-                "{}{}{}",
-                Pattern::escape(&loc.to_string_lossy()),
-                std::path::MAIN_SEPARATOR,
-                original_input.to_string_lossy()
-            ),
-            None => original_input.to_string_lossy().into_owned(),
-        };
-
+        // Otherwise treat `original_input` as a glob pattern.
+        let pattern = glob_pattern(location, original_input);
         let paths = match glob(&pattern) {
             Ok(paths) => paths,
             Err(e) => {
@@ -404,24 +391,60 @@ fn resolve_file_paths(location: Option<&Path>, inputs: Vec<PathBuf>) -> Result<V
 /// Validates that input files actually exist before the compilation starts.
 /// Ignores globs since they could point to a non existing (templating) directory.
 fn validate_input_exists(original: &Path, joined: &Path) -> Result<()> {
-    if !has_wildcard(original) && !joined.exists() {
-        return Err(anyhow!("path '{}' does not exist", original.to_string_lossy()));
+    let original_str = original.to_string_lossy();
+    let has_wildcard = original_str.contains(['*', '?', '[']);
+
+    if !has_wildcard && !joined.exists() {
+        return Err(anyhow!("path '{original_str}' does not exist"));
     }
     Ok(())
 }
 
-fn has_wildcard(path: &Path) -> bool {
-    path.to_string_lossy().contains(['*', '?', '['])
+/// Returns the glob pattern for an input. The `location` prefix is always a
+/// literal directory path, so escape its glob metacharacters and only let the
+/// input expand. This keeps globbing (e.g. `files: ["*.st"]`) working when the
+/// project lives in a directory whose name contains characters like `[` or `]`.
+fn glob_pattern(location: Option<&Path>, input: &Path) -> String {
+    match location.filter(|_| input.is_relative()) {
+        Some(loc) => format!(
+            "{}{}{}",
+            Pattern::escape(&loc.to_string_lossy()),
+            std::path::MAIN_SEPARATOR,
+            input.to_string_lossy()
+        ),
+        None => input.to_string_lossy().into_owned(),
+    }
 }
 
 /// Resolves the `exclude` entries of a build description the same way as its `files`.
-/// An entry without wildcards that does not exist excludes nothing.
+/// An entry or a match that names no readable path excludes nothing, because such a
+/// path is no source either. Only an invalid glob pattern is an error.
 fn resolve_excluded_paths(location: Option<&Path>, inputs: Vec<PathBuf>) -> Result<HashSet<PathBuf>> {
-    let inputs = inputs
-        .into_iter()
-        .filter(|input| has_wildcard(input) || location.map_or(input.clone(), |it| it.join(input)).exists())
-        .collect();
-    Ok(resolve_file_paths(location, inputs)?.into_iter().collect())
+    let mut excluded = HashSet::new();
+    let mut errors: Vec<String> = Vec::new();
+    //Ensure we are working with a directory
+    let location = location.and_then(|it| if it.is_file() { it.parent() } else { Some(it) });
+    // An empty entry names no path. Joined to the location, it would exclude the whole project.
+    for original_input in inputs.iter().filter(|it| !it.as_os_str().is_empty()) {
+        let input = location.map(|it| it.join(original_input)).unwrap_or(original_input.to_path_buf());
+
+        // A path that exists on disk is excluded by name, also when the name
+        // contains glob metacharacters.
+        if let Ok(canonical) = input.canonicalize() {
+            excluded.insert(canonical);
+            continue;
+        }
+
+        let pattern = glob_pattern(location, original_input);
+        match glob(&pattern) {
+            Ok(paths) => excluded.extend(paths.flatten().filter_map(|it| it.canonicalize().ok())),
+            Err(e) => errors.push(format!("Failed to read glob pattern {pattern}: {e}")),
+        }
+    }
+    if !errors.is_empty() {
+        return Err(anyhow!("{}", errors.join("\n")));
+    }
+    Ok(excluded)
 }
 
 /// Returns true if the path, or one of the directories above it, is excluded
@@ -630,13 +653,34 @@ mod tests {
     }
 
     #[test]
+    fn empty_exclude_entry_excludes_nothing() {
+        let sources = resolve_project_sources(PROJECT_WITH_LIBRARY, r#"["main.st", "libs/*.st"]"#, r#"[""]"#);
+        assert_eq!(sources, ["libs/io.st", "main.st"]);
+    }
+
+    #[test]
     fn excluded_path_outside_of_the_project_is_removed() {
-        let sources = resolve_project_sources(
-            &["project/main.st", "shared/io.st", "shared/io_draft.st"],
-            r#"["project/main.st", "shared/*.st"]"#,
-            r#"["project/../shared/*_draft.st"]"#,
-        );
-        assert_eq!(sources, ["project/main.st", "shared/io.st"]);
+        let dir = tempdir().unwrap();
+        for file in ["project/main.st", "shared/io.st", "shared/io_draft.st", "shared/vendor/bus.st"] {
+            let path = dir.path().join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            File::create(path).unwrap();
+        }
+        let config_path = dir.path().join("project/plc.json");
+        std::fs::write(
+            &config_path,
+            r#"{
+                "name": "p",
+                "files": ["main.st", "../shared/**/*.st"],
+                "exclude": ["../shared/vendor", "../shared/*_draft.st"],
+                "compile_type": "Static"
+            }"#,
+        )
+        .unwrap();
+
+        let root = dir.path().canonicalize().unwrap();
+        let project = Project::from_config(&config_path).unwrap();
+        assert_eq!(project.sources, [root.join("project/main.st"), root.join("shared/io.st")]);
     }
 
     #[test]
@@ -663,6 +707,36 @@ mod tests {
             r#"["[libs]"]"#,
         );
         assert_eq!(sources, ["l/io.st", "main.st"]);
+    }
+
+    #[test]
+    fn excluded_folder_with_escaped_glob_characters_is_matched_by_name_only() {
+        let sources = resolve_project_sources(
+            &["main.st", "[libs]/io.st", "l/io.st"],
+            r#"["**/*.st"]"#,
+            r#"["[[]libs[]]"]"#,
+        );
+        assert_eq!(sources, ["l/io.st", "main.st"]);
+
+        let sources = resolve_project_sources(&["main.st", "l/io.st"], r#"["**/*.st"]"#, r#"["[[]libs[]]"]"#);
+        assert_eq!(sources, ["l/io.st", "main.st"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn excluded_glob_that_matches_a_dangling_symlink_is_not_an_error() {
+        let dir = tempdir().unwrap();
+        File::create(dir.path().join("main.st")).unwrap();
+        File::create(dir.path().join("pump_draft.st")).unwrap();
+        std::os::unix::fs::symlink(dir.path().join("missing.st"), dir.path().join("motor_draft.st")).unwrap();
+
+        let project = Project::new("p".into())
+            .with_file_paths(vec![dir.path().join("main.st"), dir.path().join("pump_draft.st")])
+            .unwrap()
+            .with_excluded_paths(vec![dir.path().join("*_draft.st")])
+            .unwrap();
+
+        assert_eq!(project.sources, [dir.path().join("main.st").canonicalize().unwrap()]);
     }
 
     #[test]

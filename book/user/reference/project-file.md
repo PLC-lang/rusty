@@ -54,6 +54,8 @@ This project compiles every `.st` file below the project file, but none from `li
 - `exclude` always wins: a file that `files` names directly is also removed.
 - A pattern is expanded in the same way as a pattern in `files`. `libs/**` matches only the folders below `libs`, so the files directly in `libs` stay. Write `libs` to exclude the folder with all of its files.
 - An entry that matches nothing is not an error, so a project can exclude a folder that does not exist in every checkout.
+- An empty entry removes nothing.
+- An entry that names an existing path is taken by name, also when the name contains `[`, `]`, or `?`. If no such path exists, the entry is a pattern, and `[generated]` then matches a file or folder with a one-letter name. Write `[[]generated[]]` for a name with brackets that does not exist in every checkout.
 - `exclude` has no effect on the `include_path` of a library.
 
 

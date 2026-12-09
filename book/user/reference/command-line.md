@@ -30,7 +30,7 @@ Most options are global, so they work with a subcommand as well. `plc -h` prints
 |---|---|
 | `<input-files>` | Paths or glob patterns. Quote a pattern so the compiler expands it |
 | `-i`, `--include <file>` | Read declarations without compiling their bodies. Repeatable |
-| `--exclude <path>` | Remove a file, a folder with every file below it, or the matches of a glob pattern from `<input-files>`. Repeatable |
+| `--exclude <path>` | Remove a file, a folder with every file below it, or the matches of a glob pattern from `<input-files>`. Quote a pattern so the compiler expands it. Repeatable |
 | `--encoding <name>` | Read the sources with this encoding instead of UTF-8 |
 
 The extension decides how a file is read: `.cfc`, `.fbd`, and `.xml` are graphical sources, `.o`, `.so`, and `.exe` go to the linker, and everything else is Structured Text.

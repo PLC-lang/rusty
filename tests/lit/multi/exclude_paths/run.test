@@ -11,3 +11,7 @@ RUN: %COMPILE build "%S/plc.json" && %RUN | %CHECK %S/main.st
 
 // The `--exclude` option for input files
 RUN: %COMPILE "%S/**/*.st" --exclude "%S/libs" --exclude "%S/src/not_ready.st" --exclude "%S/**/*_draft.st" --exclude "%S/optional" && %RUN | %CHECK %S/main.st
+
+// A bad exclusion pattern is an error
+RUN: not %COMPILE "%S/main.st" --exclude "%S/a**b.st" 2>&1 | %CHECK --check-prefix=PATTERN %s
+PATTERN: error: Failed to read glob pattern {{.*}}a**b.st: {{.*}}
