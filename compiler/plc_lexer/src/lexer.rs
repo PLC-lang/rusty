@@ -84,7 +84,7 @@ impl<'a> ParseSession<'a> {
     /// current token.
     pub fn peek(&self) -> Token {
         let mut peeked = self.lexer.clone();
-        peeked.next().unwrap_or(Token::End)
+        next_token(&mut peeked)
     }
 
     pub fn try_consume_or_report(&mut self, token: Token) {
@@ -109,7 +109,7 @@ impl<'a> ParseSession<'a> {
 
     pub fn advance(&mut self) {
         self.last_range = self.range();
-        self.last_token = std::mem::replace(&mut self.token, self.lexer.next().unwrap_or(Token::End));
+        self.last_token = std::mem::replace(&mut self.token, next_token(&mut self.lexer));
         self.parse_progress += 1;
 
         match self.token {
@@ -230,6 +230,12 @@ impl<'a> ParseSession<'a> {
             }
         }
     }
+}
+
+/// Returns the next token of the input: [`Token::Error`] for text that no token matches and
+/// [`Token::End`] once the input is consumed.
+fn next_token(lexer: &mut Lexer<Token>) -> Token {
+    lexer.next().map_or(Token::End, |token| token.unwrap_or(Token::Error))
 }
 
 fn parse_pragma(lexer: &mut Lexer<Token>) -> Filter<()> {
