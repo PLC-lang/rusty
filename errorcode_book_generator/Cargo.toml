@@ -5,8 +5,8 @@ edition = "2021"
 publish = false
 
 [dependencies]
-clap = "4.5.4"
-mdbook-preprocessor = "0.5"
-semver = "1.0.22"
+clap.workspace = true
+mdbook-preprocessor.workspace = true
+semver.workspace = true
 serde_json.workspace = true
 toml.workspace = true

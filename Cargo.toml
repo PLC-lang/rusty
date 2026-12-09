@@ -18,20 +18,20 @@ default = []
 verify = []
 
 [dependencies]
-plc_source = { path = "./compiler/plc_source", version = "1.1.0-dev" }
-plc_ast = { path = "./compiler/plc_ast", version = "1.1.0-dev" }
-plc_lexer = { path = "./compiler/plc_lexer", version = "1.1.0-dev" }
-plc_parser = { path = "./compiler/plc_parser", version = "1.1.0-dev" }
-plc_util = { path = "./compiler/plc_util", version = "1.1.0-dev" }
-plc_diagnostics = { path = "./compiler/plc_diagnostics", version = "1.1.0-dev" }
-plc_index = { path = "./compiler/plc_index", version = "1.1.0-dev" }
-plc_llvm = { path = "./compiler/plc_llvm", version = "1.1.0-dev" }
+plc_source.workspace = true
+plc_ast.workspace = true
+plc_lexer.workspace = true
+plc_parser.workspace = true
+plc_util.workspace = true
+plc_diagnostics.workspace = true
+plc_index.workspace = true
+plc_llvm.workspace = true
 logos.workspace = true
-clap = { version = "4.6", features = ["derive"] }
+clap.workspace = true
 indexmap = { workspace = true, features = ["serde"] }
-generational-arena = { version = "0.2.8", features = ["serde"] }
-shell-words = "1.1.0"
-plc_derive = { path = "./compiler/plc_derive", version = "1.1.0-dev" }
+generational-arena.workspace = true
+shell-words.workspace = true
+plc_derive.workspace = true
 which.workspace = true
 log.workspace = true
 inkwell.workspace = true
@@ -46,20 +46,18 @@ rustc-hash.workspace = true
 tempfile.workspace = true
 
 [dev-dependencies]
-num = "0.4"
+num.workspace = true
 insta.workspace = true
-pretty_assertions = "1.3.0"
-driver = { path = "./compiler/plc_driver/", package = "plc_driver", version = "1.1.0-dev" }
-project = { path = "./compiler/plc_project/", package = "plc_project", version = "1.1.0-dev", features = [
-    "integration",
-] }
-test_utils = { path = "./tests/test_utils" }
-plc_lowering = { path = "./compiler/plc_lowering", version = "1.1.0-dev" }
-serial_test = "*"
+pretty_assertions.workspace = true
+driver.workspace = true
+project = { workspace = true, features = ["integration"] }
+test_utils.workspace = true
+plc_lowering.workspace = true
+serial_test.workspace = true
 tempfile.workspace = true
 encoding_rs.workspace = true
 encoding_rs_io.workspace = true
-tabled = "0.22"
+tabled.workspace = true
 
 [lib]
 name = "rusty"
@@ -89,26 +87,70 @@ members = [
 default-members = [".", "compiler/plc_driver"]
 
 [workspace.dependencies]
-inkwell = { version = "0.11", features = ["llvm21-1"] }
-insta = { version = "1.31.0", features = ["filters"] }
-encoding_rs = "0.8"
-encoding_rs_io = "0.1"
-log = "0.4"
-chrono = { version = "0.4", default-features = false }
-itertools = "0.15"
-anyhow = "1.0"
-lazy_static = "1.4.0"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1"
-toml = "1.2"
-rustc-hash = "1.1.0"
-tempfile = "3.17.0"
+ast = { path = "compiler/plc_ast", package = "plc_ast", version = "1.1.0-dev" }
+driver = { path = "compiler/plc_driver", package = "plc_driver", version = "1.1.0-dev" }
+plc = { path = ".", package = "plc-compiler", version = "1.1.0-dev" }
+plc_ast = { path = "compiler/plc_ast", version = "1.1.0-dev" }
+plc_cfc = { path = "compiler/plc_cfc", version = "1.1.0-dev" }
+plc_derive = { path = "compiler/plc_derive", version = "1.1.0-dev" }
+plc_diagnostics = { path = "compiler/plc_diagnostics", version = "1.1.0-dev" }
+plc_driver = { path = "compiler/plc_driver", version = "1.1.0-dev" }
+plc_header_generator = { path = "compiler/plc_header_generator", version = "1.1.0-dev" }
+plc_index = { path = "compiler/plc_index", version = "1.1.0-dev" }
+plc_lexer = { path = "compiler/plc_lexer", version = "1.1.0-dev" }
+plc_literals = { path = "compiler/plc_literals", version = "1.1.0-dev" }
+plc_llvm = { path = "compiler/plc_llvm", version = "1.1.0-dev" }
+plc_lowering = { path = "compiler/plc_lowering", version = "1.1.0-dev" }
+plc_parser = { path = "compiler/plc_parser", version = "1.1.0-dev" }
+plc_source = { path = "compiler/plc_source", version = "1.1.0-dev" }
+plc_util = { path = "compiler/plc_util", version = "1.1.0-dev" }
+project = { path = "compiler/plc_project", package = "plc_project", version = "1.1.0-dev" }
+source_code = { path = "compiler/plc_source", package = "plc_source", version = "1.1.0-dev" }
+test_utils = { path = "tests/test_utils" }
+
+annotate-snippets = "0.12"
 anstream = "1"
 anstyle = "1"
-logos = "0.16"
-indexmap = "2.0"
-regex = "1"
-glob = "0.3"
+anyhow = "1.0"
 cc = "1.0"
-which = "8.0"
+chrono = { version = "0.4", default-features = false }
+clap = { version = "4.6", features = ["derive"] }
+codespan-reporting = "0.13"
+derive_more = { version = "2", features = ["try_into"] }
+encoding_rs = "0.8"
+encoding_rs_io = "0.1"
+env_logger = "0.11"
+generational-arena = { version = "0.2.8", features = ["serde"] }
+glob = "0.3"
+indexmap = "2.0"
+inkwell = { version = "0.11", features = ["llvm21-1"] }
+insta = { version = "1.31.0", features = ["filters"] }
+itertools = "0.15"
+jsonschema = { version = "0.65", default-features = false }
+lazy_static = "1.4.0"
+libloading = "0.9"
+log = "0.4"
+logos = "0.16"
+mdbook-preprocessor = "0.5"
+num = "0.4"
+once_cell = "1.21.3"
+paste = "1.0.8"
+pretty_assertions = "1.3.0"
+quick-xml = { version = "0.42", features = ["serialize"] }
+quote = "1"
+rayon = "1.6.1"
+regex = "1"
+rustc-hash = "1.1.0"
+semver = "1.0.22"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1"
+serial_test = "*"
+shadow-rs = { version = "2.0", default-features = false }
+shell-words = "1.1.0"
 siphasher = "1"
+syn = "3"
+tabled = "0.22"
+tempfile = "3.17.0"
+tera = "2"
+toml = "1.2"
+which = "8.0"

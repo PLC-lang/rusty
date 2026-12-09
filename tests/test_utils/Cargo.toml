@@ -5,15 +5,13 @@ edition = "2021"
 publish = false
 
 [dependencies]
-driver = { path = "../../compiler/plc_driver/", package = "plc_driver" }
-project = { path = "../../compiler/plc_project/", package = "plc_project", features = [
-    "integration",
-] }
-plc_lowering = { path = "../../compiler/plc_lowering"}
-plc = { path = "../..", package = "plc-compiler" }
-plc_source = { path = "../../compiler/plc_source" }
-plc_ast = { path = "../../compiler/plc_ast" }
-plc_util = { path = "../../compiler/plc_util" }
-plc_diagnostics = { path = "../../compiler/plc_diagnostics" }
-plc_index = { path = "../../compiler/plc_index" }
+driver.workspace = true
+project = { workspace = true, features = ["integration"] }
+plc_lowering.workspace = true
+plc.workspace = true
+plc_source.workspace = true
+plc_ast.workspace = true
+plc_util.workspace = true
+plc_diagnostics.workspace = true
+plc_index.workspace = true
 tempfile.workspace = true
