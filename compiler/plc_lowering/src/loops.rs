@@ -79,30 +79,34 @@
 //! END_FOR
 //! ```
 //!
-//! is lowered to a canonical `WHILE TRUE` loop with two synthetic temporaries:
+//! is lowered to a canonical `WHILE TRUE` loop with three synthetic temporaries:
 //!
 //! - `__ran_once_N` tracks whether the first iteration has already happened
 //! - `__is_incrementing_N` remembers whether the step is positive
+//! - `__next_N` holds the next counter value
 //!
 //! ```st
 //! alloca __ran_once_N : BOOL;
 //! alloca __is_incrementing_N : BOOL;
+//! alloca __next_N : LINT;
 //!
 //! <ctrl> := <init>;
 //! __is_incrementing_N := <step> > 0;
 //!
 //! WHILE TRUE DO
+//!     __next_N := <ctrl>;
 //!     IF __ran_once_N THEN
-//!         <ctrl> := <ctrl> + <step>;
+//!         __next_N := __next_N + <step>;
+//!         <ctrl> := __next_N;
 //!     END_IF
 //!     __ran_once_N := TRUE;
 //!
 //!     IF __is_incrementing_N THEN
-//!         IF <ctrl> > <final> THEN
+//!         IF __next_N > <final> THEN
 //!             EXIT;
 //!         END_IF
 //!     ELSE
-//!         IF <ctrl> < <final> THEN
+//!         IF __next_N < <final> THEN
 //!             EXIT;
 //!         END_IF
 //!     END_IF
@@ -111,12 +115,24 @@
 //! END_WHILE
 //! ```
 //!
+//! The step is evaluated once per iteration, and the exit test compares `__next_N`, not the counter that the
+//! assignment truncates to its width. The validator accepts only counter, start, end and step values that fit
+//! in a `LINT`, so the sum in `__next_N` is exact when the counter and the step are narrower than 64 bits.
+//! Every copy of `<ctrl>`, `<step>`, `<final>` and `__next_N` gets fresh node ids, so the resolver types each
+//! use on its own.
+//!
+//! The validator never sees the original `FOR` or `WHILE`. The generated `WHILE TRUE` of a `FOR` carries the
+//! original header as metadata; the header keeps the ids of the nodes in the lowered tree, so their annotations
+//! give the final types. The guard of a `WHILE` carries the original condition as a mark, so the validator
+//! checks the operand of the generated `NOT` as the loop condition.
+//!
 //! If `BY` is omitted, the step defaults to `1`. The step and end expressions remain part of the lowered tree
 //! and are therefore evaluated where needed by later passes, matching the compiler's current semantics.
 //!
 //! ## Generated temporaries
 //!
-//! Compiler-generated names such as `__ran_once_N` and `__is_incrementing_N` are unique per desugared loop.
+//! Compiler-generated names such as `__ran_once_N`, `__is_incrementing_N` and `__next_N` are unique per
+//! desugared loop.
 //! They are ordinary AST allocations used only to encode loop semantics explicitly for later stages.
 
 use std::{
@@ -127,7 +143,7 @@ use std::{
 use plc_ast::{
     ast::{AstFactory, AstNode, CompilationUnit, Operator},
     control_statements::{ForLoopStatement, LoopStatement},
-    mut_visitor::{AstVisitorMut, WalkerMut},
+    mut_visitor::{clone_with_new_ids, AstVisitorMut, WalkerMut},
     provider::IdProvider,
 };
 use plc_source::source_location::SourceLocation;
@@ -196,10 +212,12 @@ impl AstVisitorMut for WhileDesugarer {
         stmt.end_location = SourceLocation::internal();
 
         // Create a synthetic guard whose wrapper is internal, while the reused user condition keeps
-        // its original location.
+        // its original location. The guard carries the user condition, with its ids, for the validator.
+        let condition = prev_cond.as_ref().clone();
         let negated_cond =
             AstFactory::create_unary_expression(Operator::Not, *prev_cond, prev_cond_loc, self.ids.next_id());
-        let if_guard = helper::create_if_then_exit(self.ids.clone(), negated_cond);
+        let if_guard =
+            helper::create_if_then_exit(self.ids.clone(), negated_cond).with_metadata(condition.into());
 
         // Prepend the body with the if guard
         stmt.body.insert(0, if_guard);
@@ -300,33 +318,59 @@ impl AstVisitorMut for ForDesugarer {
         let by_step = stmt.by_step.take().map(|step| *step);
         let mut body = std::mem::take(&mut stmt.body);
 
-        // Create temporaries tracking whether the loop already ran and which comparison branch to use.
+        // Create temporaries tracking whether the loop already ran, which comparison branch to use and the
+        // next counter value.
         let num = self.counter.fetch_add(1, Ordering::SeqCst);
         let (ran_once_alloca, ran_once_ref) =
             helper::create_alloca(&mut self.ids, "BOOL", format!("__ran_once_{num}"));
         let (is_incrementing_alloca, is_incrementing_ref) =
             helper::create_alloca(&mut self.ids, "BOOL", format!("__is_incrementing_{num}"));
+        let (next_alloca, next_ref) = helper::create_alloca(&mut self.ids, "LINT", format!("__next_{num}"));
 
         // Normalize the step expression so omitted `BY` becomes a literal `1`.
         let has_explicit_step = by_step.is_some();
         let step = by_step.unwrap_or_else(|| helper::create_literal_integer(&mut self.ids, 1));
         let zero = helper::create_literal_integer(&mut self.ids, 0);
 
-        // Increment the counter at the top of every iteration after the first one.
-        let increment_assignment = helper::create_internal_assignment(
-            counter.clone(),
-            helper::create_internal_binary_expression(
-                counter.clone(),
-                Operator::Plus,
-                step.clone(),
-                &mut self.ids,
-            ),
+        // Copy the counter to `__next_N` at the top of every iteration. After the first one, add the step
+        // to the copy and store it in the counter, which can truncate it. Every copy of the counter, step,
+        // end and `__next_N` gets fresh ids, so the resolver types each use on its own.
+        let copied_counter = clone_with_new_ids(&counter, &mut self.ids);
+        let summed_step = clone_with_new_ids(&step, &mut self.ids);
+        let header = helper::create_for_header(
+            copied_counter.clone(),
+            start.clone(),
+            end.clone(),
+            has_explicit_step.then(|| summed_step.clone()),
+            &mut self.ids,
+        );
+
+        let next_copy = helper::create_internal_assignment(
+            clone_with_new_ids(&next_ref, &mut self.ids),
+            copied_counter,
+            &mut self.ids,
+        );
+        let next_sum = helper::create_internal_binary_expression(
+            clone_with_new_ids(&next_ref, &mut self.ids),
+            Operator::Plus,
+            summed_step,
             &mut self.ids,
         );
         let increment_guard = helper::create_if_then(
             self.ids.clone(),
             ran_once_ref.clone(),
-            vec![increment_assignment],
+            vec![
+                helper::create_internal_assignment(
+                    clone_with_new_ids(&next_ref, &mut self.ids),
+                    next_sum,
+                    &mut self.ids,
+                ),
+                helper::create_internal_assignment(
+                    clone_with_new_ids(&counter, &mut self.ids),
+                    clone_with_new_ids(&next_ref, &mut self.ids),
+                    &mut self.ids,
+                ),
+            ],
             SourceLocation::internal(),
         );
 
@@ -339,7 +383,7 @@ impl AstVisitorMut for ForDesugarer {
 
         // Compute the comparison direction once before entering the replacement loop.
         let is_incrementing_value = if has_explicit_step {
-            helper::create_internal_binary_expression(step.clone(), Operator::Greater, zero, &mut self.ids)
+            helper::create_internal_binary_expression(step, Operator::Greater, zero, &mut self.ids)
         } else {
             helper::create_internal_literal_true(&mut self.ids)
         };
@@ -349,20 +393,31 @@ impl AstVisitorMut for ForDesugarer {
             &mut self.ids,
         );
 
-        // Exit once the counter has moved past the end bound for the chosen direction. The actual
-        // bound comparisons still point at the user-written `FOR ... TO ... [BY ...]` header.
+        // Exit once the next value has moved past the end bound for the chosen direction. The comparisons
+        // point at the user-written `FOR <ctrl> := ... TO <end>` header, and `__next_N` in them at the
+        // counter, so their conversion warnings point at the source.
+        let bound_location = counter.get_location().span(&end.get_location());
+        let mut compared_next = clone_with_new_ids(&next_ref, &mut self.ids);
+        compared_next.location = counter.get_location();
         let incrementing_exit = helper::create_if_then_exit(
             self.ids.clone(),
-            AstFactory::create_binary_expression(
-                counter.clone(),
+            helper::create_bound_comparison(
+                clone_with_new_ids(&compared_next, &mut self.ids),
                 Operator::Greater,
-                end.clone(),
-                self.ids.next_id(),
+                clone_with_new_ids(&end, &mut self.ids),
+                bound_location.clone(),
+                &mut self.ids,
             ),
         );
         let decrementing_exit = helper::create_if_then_exit(
             self.ids.clone(),
-            AstFactory::create_binary_expression(counter.clone(), Operator::Less, end, self.ids.next_id()),
+            helper::create_bound_comparison(
+                compared_next,
+                Operator::Less,
+                end,
+                bound_location,
+                &mut self.ids,
+            ),
         );
         let bound_guard = helper::create_if_then_else(
             self.ids.clone(),
@@ -373,18 +428,21 @@ impl AstVisitorMut for ForDesugarer {
         );
 
         // Prepend the desugared loop control flow ahead of the original body.
-        body.insert(0, increment_guard);
-        body.insert(1, ran_once_assignment);
-        body.insert(2, bound_guard);
+        body.insert(0, next_copy);
+        body.insert(1, increment_guard);
+        body.insert(2, ran_once_assignment);
+        body.insert(3, bound_guard);
 
         debug_assert!(self.replacement.is_none());
-        // Replace the original for loop with its preamble and a `WHILE TRUE` loop.
+        // Replace the original for loop with its preamble and a `WHILE TRUE` loop, which carries the header
+        // for the validator.
         self.replacement = Some(vec![
             ran_once_alloca,
             is_incrementing_alloca,
+            next_alloca,
             AstFactory::create_assignment(counter, start, self.ids.next_id()),
             is_incrementing_assignment,
-            helper::create_while_true_loop(&mut self.ids, body),
+            helper::create_while_true_loop(&mut self.ids, body).with_metadata(header.into()),
         ]);
     }
 }
@@ -392,11 +450,33 @@ impl AstVisitorMut for ForDesugarer {
 pub(crate) mod helper {
     use plc_ast::{
         ast::{Allocation, AstFactory, AstNode, AstStatement, Operator},
-        control_statements::{ConditionalBlock, IfStatement, LoopStatement},
+        control_statements::{ConditionalBlock, ForLoopStatement, IfStatement, LoopStatement},
         literals::AstLiteral,
         provider::IdProvider,
     };
     use plc_source::source_location::SourceLocation;
+
+    /// Creates a `FOR` node with an empty body that holds the header values of a desugared loop, so the
+    /// validator can check them.
+    pub fn create_for_header(
+        counter: AstNode,
+        start: AstNode,
+        end: AstNode,
+        step: Option<AstNode>,
+        ids: &mut IdProvider,
+    ) -> AstNode {
+        let location = counter.get_location().span(&end.get_location());
+        let header = ForLoopStatement {
+            counter: Box::new(counter),
+            start: Box::new(start),
+            end: Box::new(end),
+            by_step: step.map(Box::new),
+            body: Vec::new(),
+            end_location: SourceLocation::internal(),
+        };
+
+        AstFactory::create_for_loop(header, location, ids.next_id())
+    }
 
     pub fn create_internal_literal_true(ids: &mut IdProvider) -> AstNode {
         AstFactory::create_literal(AstLiteral::Bool(true), SourceLocation::internal(), ids.next_id())
@@ -435,6 +515,20 @@ pub(crate) mod helper {
             location,
             ids.next_id(),
         )
+    }
+
+    /// Creates `<left> <operator> <right>` with the given location, so the validator checks its operand
+    /// conversions and a debugger stops on that location.
+    pub fn create_bound_comparison(
+        left: AstNode,
+        operator: Operator,
+        right: AstNode,
+        location: SourceLocation,
+        ids: &mut IdProvider,
+    ) -> AstNode {
+        let mut comparison = AstFactory::create_binary_expression(left, operator, right, ids.next_id());
+        comparison.location = location;
+        comparison
     }
 
     pub fn create_if_then_exit(mut ids: IdProvider, condition: AstNode) -> AstNode {
@@ -861,22 +955,25 @@ mod tests {
                 END_FUNCTION
             "#;
 
-            insta::assert_snapshot!(super::serialize(source), @r"
+            insta::assert_snapshot!(super::serialize(source), @"
             alloca __ran_once_0: BOOL
             alloca __is_incrementing_0: BOOL
+            alloca __next_0: LINT
             i := 0
             __is_incrementing_0 := TRUE
             WHILE TRUE DO
+                __next_0 := i
                 IF __ran_once_0 THEN
-                    i := i + 1
+                    __next_0 := __next_0 + 1
+                    i := __next_0
                 END_IF
                 __ran_once_0 := TRUE
                 IF __is_incrementing_0 THEN
-                    IF i > 10 THEN
+                    IF __next_0 > 10 THEN
                         EXIT;
                     END_IF
                 ELSE
-                    IF i < 10 THEN
+                    IF __next_0 < 10 THEN
                         EXIT;
                     END_IF
                 END_IF
@@ -900,22 +997,25 @@ mod tests {
                 END_FUNCTION
             "#;
 
-            insta::assert_snapshot!(super::serialize(source), @r"
+            insta::assert_snapshot!(super::serialize(source), @"
             alloca __ran_once_0: BOOL
             alloca __is_incrementing_0: BOOL
+            alloca __next_0: LINT
             i := a
             __is_incrementing_0 := step > 0
             WHILE TRUE DO
+                __next_0 := i
                 IF __ran_once_0 THEN
-                    i := i + step
+                    __next_0 := __next_0 + step
+                    i := __next_0
                 END_IF
                 __ran_once_0 := TRUE
                 IF __is_incrementing_0 THEN
-                    IF i > max THEN
+                    IF __next_0 > max THEN
                         EXIT;
                     END_IF
                 ELSE
-                    IF i < max THEN
+                    IF __next_0 < max THEN
                         EXIT;
                     END_IF
                 END_IF
@@ -940,22 +1040,25 @@ mod tests {
                 END_FUNCTION
             "#;
 
-            insta::assert_snapshot!(super::serialize(source), @r"
+            insta::assert_snapshot!(super::serialize(source), @"
             alloca __ran_once_0: BOOL
             alloca __is_incrementing_0: BOOL
+            alloca __next_0: LINT
             i := 1
             __is_incrementing_0 := 0 > 0
             WHILE TRUE DO
+                __next_0 := i
                 IF __ran_once_0 THEN
-                    i := i + 0
+                    __next_0 := __next_0 + 0
+                    i := __next_0
                 END_IF
                 __ran_once_0 := TRUE
                 IF __is_incrementing_0 THEN
-                    IF i > 3 THEN
+                    IF __next_0 > 3 THEN
                         EXIT;
                     END_IF
                 ELSE
-                    IF i < 3 THEN
+                    IF __next_0 < 3 THEN
                         EXIT;
                     END_IF
                 END_IF
@@ -979,22 +1082,25 @@ mod tests {
                 END_FUNCTION
             "#;
 
-            insta::assert_snapshot!(super::serialize(source), @r"
+            insta::assert_snapshot!(super::serialize(source), @"
             alloca __ran_once_0: BOOL
             alloca __is_incrementing_0: BOOL
+            alloca __next_0: LINT
             i := 5
             __is_incrementing_0 := 2 > 0
             WHILE TRUE DO
+                __next_0 := i
                 IF __ran_once_0 THEN
-                    i := i + 2
+                    __next_0 := __next_0 + 2
+                    i := __next_0
                 END_IF
                 __ran_once_0 := TRUE
                 IF __is_incrementing_0 THEN
-                    IF i > 1 THEN
+                    IF __next_0 > 1 THEN
                         EXIT;
                     END_IF
                 ELSE
-                    IF i < 1 THEN
+                    IF __next_0 < 1 THEN
                         EXIT;
                     END_IF
                 END_IF
@@ -1018,22 +1124,25 @@ mod tests {
                 END_FUNCTION
             "#;
 
-            insta::assert_snapshot!(super::serialize(source), @r"
+            insta::assert_snapshot!(super::serialize(source), @"
             alloca __ran_once_0: BOOL
             alloca __is_incrementing_0: BOOL
+            alloca __next_0: LINT
             i := 1
             __is_incrementing_0 := -1 > 0
             WHILE TRUE DO
+                __next_0 := i
                 IF __ran_once_0 THEN
-                    i := i + -1
+                    __next_0 := __next_0 + -1
+                    i := __next_0
                 END_IF
                 __ran_once_0 := TRUE
                 IF __is_incrementing_0 THEN
-                    IF i > 5 THEN
+                    IF __next_0 > 5 THEN
                         EXIT;
                     END_IF
                 ELSE
-                    IF i < 5 THEN
+                    IF __next_0 < 5 THEN
                         EXIT;
                     END_IF
                 END_IF
@@ -1057,22 +1166,25 @@ mod tests {
                 END_FUNCTION
             "#;
 
-            insta::assert_snapshot!(super::serialize(source), @r"
+            insta::assert_snapshot!(super::serialize(source), @"
             alloca __ran_once_0: BOOL
             alloca __is_incrementing_0: BOOL
+            alloca __next_0: LINT
             i := 4
             __is_incrementing_0 := TRUE
             WHILE TRUE DO
+                __next_0 := i
                 IF __ran_once_0 THEN
-                    i := i + 1
+                    __next_0 := __next_0 + 1
+                    i := __next_0
                 END_IF
                 __ran_once_0 := TRUE
                 IF __is_incrementing_0 THEN
-                    IF i > 4 THEN
+                    IF __next_0 > 4 THEN
                         EXIT;
                     END_IF
                 ELSE
-                    IF i < 4 THEN
+                    IF __next_0 < 4 THEN
                         EXIT;
                     END_IF
                 END_IF
@@ -1095,22 +1207,25 @@ mod tests {
                 END_FUNCTION
             "#;
 
-            insta::assert_snapshot!(super::serialize(source), @r"
+            insta::assert_snapshot!(super::serialize(source), @"
             alloca __ran_once_0: BOOL
             alloca __is_incrementing_0: BOOL
+            alloca __next_0: LINT
             i := 0
             __is_incrementing_0 := TRUE
             WHILE TRUE DO
+                __next_0 := i
                 IF __ran_once_0 THEN
-                    i := i + 1
+                    __next_0 := __next_0 + 1
+                    i := __next_0
                 END_IF
                 __ran_once_0 := TRUE
                 IF __is_incrementing_0 THEN
-                    IF i > max THEN
+                    IF __next_0 > max THEN
                         EXIT;
                     END_IF
                 ELSE
-                    IF i < max THEN
+                    IF __next_0 < max THEN
                         EXIT;
                     END_IF
                 END_IF
@@ -1133,22 +1248,25 @@ mod tests {
                 END_FUNCTION
             "#;
 
-            insta::assert_snapshot!(super::serialize(source), @r"
+            insta::assert_snapshot!(super::serialize(source), @"
             alloca __ran_once_0: BOOL
             alloca __is_incrementing_0: BOOL
+            alloca __next_0: LINT
             i := 0
             __is_incrementing_0 := step > 0
             WHILE TRUE DO
+                __next_0 := i
                 IF __ran_once_0 THEN
-                    i := i + step
+                    __next_0 := __next_0 + step
+                    i := __next_0
                 END_IF
                 __ran_once_0 := TRUE
                 IF __is_incrementing_0 THEN
-                    IF i > 10 THEN
+                    IF __next_0 > 10 THEN
                         EXIT;
                     END_IF
                 ELSE
-                    IF i < 10 THEN
+                    IF __next_0 < 10 THEN
                         EXIT;
                     END_IF
                 END_IF
@@ -1174,22 +1292,25 @@ mod tests {
                 END_FUNCTION
             "#;
 
-            insta::assert_snapshot!(super::serialize(source), @r"
+            insta::assert_snapshot!(super::serialize(source), @"
             alloca __ran_once_0: BOOL
             alloca __is_incrementing_0: BOOL
+            alloca __next_0: LINT
             i := a
             __is_incrementing_0 := TRUE
             WHILE TRUE DO
+                __next_0 := i
                 IF __ran_once_0 THEN
-                    i := i + 1
+                    __next_0 := __next_0 + 1
+                    i := __next_0
                 END_IF
                 __ran_once_0 := TRUE
                 IF __is_incrementing_0 THEN
-                    IF i > b THEN
+                    IF __next_0 > b THEN
                         EXIT;
                     END_IF
                 ELSE
-                    IF i < b THEN
+                    IF __next_0 < b THEN
                         EXIT;
                     END_IF
                 END_IF
@@ -1216,22 +1337,25 @@ mod tests {
                 END_FUNCTION
             "#;
 
-            insta::assert_snapshot!(super::serialize(source), @r"
+            insta::assert_snapshot!(super::serialize(source), @"
             alloca __ran_once_0: BOOL
             alloca __is_incrementing_0: BOOL
+            alloca __next_0: LINT
             i := a
             __is_incrementing_0 := TRUE
             WHILE TRUE DO
+                __next_0 := i
                 IF __ran_once_0 THEN
-                    i := i + 1
+                    __next_0 := __next_0 + 1
+                    i := __next_0
                 END_IF
                 __ran_once_0 := TRUE
                 IF __is_incrementing_0 THEN
-                    IF i > b THEN
+                    IF __next_0 > b THEN
                         EXIT;
                     END_IF
                 ELSE
-                    IF i < b THEN
+                    IF __next_0 < b THEN
                         EXIT;
                     END_IF
                 END_IF
@@ -1257,40 +1381,46 @@ mod tests {
                 END_FUNCTION
             "#;
 
-            insta::assert_snapshot!(super::serialize(source), @r"
+            insta::assert_snapshot!(super::serialize(source), @"
             alloca __ran_once_1: BOOL
             alloca __is_incrementing_1: BOOL
+            alloca __next_1: LINT
             i := start
             __is_incrementing_1 := outer_step > 0
             WHILE TRUE DO
+                __next_1 := i
                 IF __ran_once_1 THEN
-                    i := i + outer_step
+                    __next_1 := __next_1 + outer_step
+                    i := __next_1
                 END_IF
                 __ran_once_1 := TRUE
                 IF __is_incrementing_1 THEN
-                    IF i > finish THEN
+                    IF __next_1 > finish THEN
                         EXIT;
                     END_IF
                 ELSE
-                    IF i < finish THEN
+                    IF __next_1 < finish THEN
                         EXIT;
                     END_IF
                 END_IF
                 alloca __ran_once_0: BOOL
                 alloca __is_incrementing_0: BOOL
+                alloca __next_0: LINT
                 j := 10
                 __is_incrementing_0 := inner_step > 0
                 WHILE TRUE DO
+                    __next_0 := j
                     IF __ran_once_0 THEN
-                        j := j + inner_step
+                        __next_0 := __next_0 + inner_step
+                        j := __next_0
                     END_IF
                     __ran_once_0 := TRUE
                     IF __is_incrementing_0 THEN
-                        IF j > 0 THEN
+                        IF __next_0 > 0 THEN
                             EXIT;
                         END_IF
                     ELSE
-                        IF j < 0 THEN
+                        IF __next_0 < 0 THEN
                             EXIT;
                         END_IF
                     END_IF
@@ -1317,40 +1447,46 @@ mod tests {
                 END_FUNCTION
             "#;
 
-            insta::assert_snapshot!(super::serialize(source), @r"
+            insta::assert_snapshot!(super::serialize(source), @"
             alloca __ran_once_1: BOOL
             alloca __is_incrementing_1: BOOL
+            alloca __next_1: LINT
             i := a
             __is_incrementing_1 := c > 0
             WHILE TRUE DO
+                __next_1 := i
                 IF __ran_once_1 THEN
-                    i := i + c
+                    __next_1 := __next_1 + c
+                    i := __next_1
                 END_IF
                 __ran_once_1 := TRUE
                 IF __is_incrementing_1 THEN
-                    IF i > b THEN
+                    IF __next_1 > b THEN
                         EXIT;
                     END_IF
                 ELSE
-                    IF i < b THEN
+                    IF __next_1 < b THEN
                         EXIT;
                     END_IF
                 END_IF
                 alloca __ran_once_0: BOOL
                 alloca __is_incrementing_0: BOOL
+                alloca __next_0: LINT
                 j := 0
                 __is_incrementing_0 := TRUE
                 WHILE TRUE DO
+                    __next_0 := j
                     IF __ran_once_0 THEN
-                        j := j + 1
+                        __next_0 := __next_0 + 1
+                        j := __next_0
                     END_IF
                     __ran_once_0 := TRUE
                     IF __is_incrementing_0 THEN
-                        IF j > 2 THEN
+                        IF __next_0 > 2 THEN
                             EXIT;
                         END_IF
                     ELSE
-                        IF j < 2 THEN
+                        IF __next_0 < 2 THEN
                             EXIT;
                         END_IF
                     END_IF

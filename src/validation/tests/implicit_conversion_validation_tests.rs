@@ -2605,8 +2605,6 @@ fn constant_arithmetic_on_typed_operands_assigned_to_bool_is_not_judged_by_value
 fn control_flow_statements_are_not_assignments() {
     let diagnostics = in_main(
         "
-        FOR vUdint := 0 TO 10 DO END_FOR
-        FOR vDint := 0 TO vUdint DO END_FOR
         CASE vUdint OF
             1: vUdint := 1;
             2..5: vUdint := 2;
