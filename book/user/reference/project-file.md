@@ -18,6 +18,7 @@ plc build src/plc.json    # reads the given file
 |---|---|---|---|
 | `name` | yes | | The name of the project, and the name of the artifact |
 | `files` | yes | | The source files, as paths or glob patterns |
+| `exclude` | no | none | Paths or glob patterns to remove from `files` |
 | `compile_type` | no | `Static` | What the build produces |
 | `output` | no | `<name>` with the extension of the format | The name of the artifact |
 | `libraries` | no | none | The libraries to include and to link |
@@ -34,6 +35,28 @@ Any other key is an error, and the message names the keys that the compiler acce
     "output": "libmotor.so"
 }
 ```
+
+
+## exclude
+
+An `exclude` entry removes source files from the result of `files`. It is a file, a folder, or a glob pattern, absolute or relative to the project file. A folder removes every file below it, also when a pattern matches the folder.
+
+```json
+{
+    "name": "plant",
+    "files": [ "**/*.st" ],
+    "exclude": [ "libs", "src/pump_draft.st", "**/*_test.st" ]
+}
+```
+
+This project compiles every `.st` file below the project file, but none from `libs`, not `src/pump_draft.st`, and no file with a name that ends in `_test.st`.
+
+- `exclude` always wins: a file that `files` names directly is also removed.
+- A pattern is expanded in the same way as a pattern in `files`. `libs/**` matches only the folders below `libs`, so the files directly in `libs` stay. Write `libs` to exclude the folder with all of its files.
+- An entry that matches nothing is not an error, so a project can exclude a folder that does not exist in every checkout.
+- An empty entry removes nothing.
+- An entry that names an existing path is taken by name, also when the name contains `[`, `]`, or `?`. If no such path exists, the entry is a pattern, and `[generated]` then matches a file or folder with a one-letter name. Write `[[]generated[]]` for a name with brackets that does not exist in every checkout.
+- `exclude` has no effect on the `include_path` of a library.
 
 
 ## compile_type

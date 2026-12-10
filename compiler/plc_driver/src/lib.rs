@@ -479,6 +479,7 @@ fn get_project(compile_parameters: &CompileParameters) -> Result<Project<PathBuf
                 .unwrap_or(DEFAULT_OUTPUT_NAME);
             let file_paths: Vec<PathBuf> = compile_parameters.input.iter().map(PathBuf::from).collect();
             let include_paths: Vec<PathBuf> = compile_parameters.includes.iter().map(PathBuf::from).collect();
+            let exclude_paths: Vec<PathBuf> = compile_parameters.excludes.iter().map(PathBuf::from).collect();
 
             // Validate file paths and include paths independently so a typo in
             // one set doesn't mask errors in the other — the user sees every
@@ -493,6 +494,7 @@ fn get_project(compile_parameters: &CompileParameters) -> Result<Project<PathBuf
                 (Err(file_err), Err(inc_err)) => return Err(anyhow!("{file_err}\n{inc_err}")),
             };
             let project = project
+                .with_excluded_paths(exclude_paths)?
                 .with_library_paths(compile_parameters.library_paths.iter().map(PathBuf::from).collect())
                 .with_libraries(compile_parameters.libraries.clone());
             Ok(project)
