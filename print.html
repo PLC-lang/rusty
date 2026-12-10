@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7200f05c.js";
+            window.path_to_searchindex_js = "searchindex-8f67f330.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-6f78859b.js"></script>
@@ -1097,7 +1097,7 @@ FOR i := 10 TO 1 BY -3 DO   (* 10, 7, 4, 1: four passes *)
     total := total + i;
 END_FOR
 </code></pre>
-<p>The end value is included. The counter is an ordinary variable of the POU, and after the loop it keeps the value that ended it: after <code>FOR i := 1 TO 3</code>, <code>i</code> is <code>4</code>, and after <code>FOR i := 10 TO 1 BY -3</code>, <code>i</code> is <code>-2</code>. When the body never runs, the counter keeps the start value.</p>
+<p>The end value is included. The counter is an ordinary variable of the POU, or a property, and after the loop it keeps the value that ended it: after <code>FOR i := 1 TO 3</code>, <code>i</code> is <code>4</code>, and after <code>FOR i := 10 TO 1 BY -3</code>, <code>i</code> is <code>-2</code>. When the body never runs, the counter keeps the start value. If the value that ends the loop does not fit the counter’s type, the counter wraps, but the loop still ends: with <code>u : USINT</code>, <code>FOR u := 10 TO 1 BY -3</code> runs four times and leaves <code>u</code> at <code>254</code>. The counter, start, end and step must be integers that fit in a <code>LINT</code>: the signed and unsigned integers and bit strings of up to 32 bits, <code>LINT</code>, and enumerations and subranges of these. Other types, such as <code>ULINT</code>, <code>REAL</code>, <code>TIME</code> or <code>BOOL</code>, are an error (E094). <code>SIZEOF</code> returns a <code>ULINT</code>, so write <code>ULINT_TO_LINT(SIZEOF(x)) - 1</code> for an end value. A loop can wrap and continue without end when its counter or its step is a <code>LINT</code>, or when its end value is outside the range of the counter’s type. The step is evaluated once before the loop starts and once after each pass that does not end with <code>EXIT</code> or <code>RETURN</code>. The end test uses the value that the loop writes to the counter, so with a property counter whose getter returns something else than its setter received, the body can see a value past the end value.</p>
 <h2 id="while-and-repeat"><a class="header" href="#while-and-repeat">WHILE and REPEAT</a></h2>
 <p><code>FOR</code> needs the number of passes in advance. <code>WHILE</code> and <code>REPEAT</code> test a condition instead. <code>WHILE</code> tests before the body, so the body can run zero times. <code>REPEAT</code> tests after it, so the body always runs at least once. <code>UNTIL</code> states when to stop, and its condition takes no semicolon:</p>
 <pre><code class="language-iecst">WHILE remaining &gt; 0 DO
@@ -3746,13 +3746,16 @@ END_FUNCTION
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="invalid-conditional-value"><a class="header" href="#invalid-conditional-value">Invalid Conditional Value</a></h1>
 <p>Control statements such as <code>IF</code>, <code>FOR</code> and <code>WHILE</code> require specific types for their condition.</p>
-<h2 id="if-while"><a class="header" href="#if-while">If, While</a></h2>
-<p><code>IF</code> and <code>WHILE</code> statements require an expression which yields a boolean, any other type is invalid and will trigger an
-error.</p>
-<h1 id="for-1"><a class="header" href="#for-1">For</a></h1>
-<p><code>FOR</code> statements require four conditional values: a <code>counter</code>, a <code>start</code> value, an <code>end</code> value and a <code>step</code> value. All
-of these need to be integers and share the same type.</p>
-<pre><code class="language-iecst">FOR start := counter TO end BY step DO
+<h2 id="if-while-until"><a class="header" href="#if-while-until">If, While, Until</a></h2>
+<p><code>IF</code>, <code>WHILE</code> and <code>UNTIL</code> need a <code>BOOL</code> condition. A condition of an integer, bit-string, enumeration, character, date or
+time type is warning E096, and the literals <code>0</code> and <code>1</code> are accepted. Every other type, such as <code>REAL</code>, <code>STRING</code> or a
+pointer, is this error.</p>
+<h2 id="for-1"><a class="header" href="#for-1">For</a></h2>
+<p><code>FOR</code> statements require four conditional values: a <code>counter</code>, a <code>start</code> value, an <code>end</code> value and a <code>step</code> value. Each
+of these needs to be an integer that fits in a <code>LINT</code>: <code>SINT</code>, <code>INT</code>, <code>DINT</code>, <code>LINT</code>, <code>USINT</code>, <code>UINT</code>, <code>UDINT</code>, <code>BYTE</code>,
+<code>WORD</code>, <code>DWORD</code>, or an enumeration, subrange or alias of these types. Every other type is invalid, for example <code>ULINT</code>,
+<code>LWORD</code>, <code>BOOL</code>, real, date and time, character, string, pointer and struct values.</p>
+<pre><code class="language-iecst">FOR counter := start TO end BY step DO
 // ...
 END_FOR
 </code></pre>
@@ -6322,6 +6325,7 @@ END_PROGRAM
 <h2 id="validation-in-participants"><a class="header" href="#validation-in-participants">Validation in participants</a></h2>
 <p>Not every rule can wait for this stage. Some checks must run before lowering removes the original construct. Properties become methods, interface variables become pointer structs, and generic calls become concrete calls. The final validator cannot recover all original rules from those forms.</p>
 <p>Those rules are checked by the participant itself, before it rewrites the tree. The participant keeps its diagnostics until the last <code>post_annotate</code> hook has run, and the stage handles them before global validation, so they appear at the top of the output.</p>
+<p>A participant can also keep the original construct as metadata on the node that replaces it. The <a href="#loop-desugar">loop desugarer</a> does this for the header of a <code>FOR</code> and the condition of a <code>WHILE</code>, so the validator checks them in the lowered tree, with their final types.</p>
 <blockquote class="blockquote-tag blockquote-tag-note">
 <p class="blockquote-tag-title"><svg viewbox="0 0 16 16" width="18" height="18"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path></svg>Note</p>
 <p><strong>Developer note.</strong> Participants rewrite the source tree in place. Checks that need the original construct must run before that rewrite. The <a href="#driver">Driver</a> chapter explains the hook order.</p>
@@ -7060,7 +7064,7 @@ END_FOR
     style pre_index fill:#bfdbfe,stroke:#000,stroke-width:1px,stroke-dasharray:4 3,color:#0f172a
 </pre>
 
-<p>The participant runs once at <code>pre_index</code>. It needs only the parsed tree, so no index or annotations need to be rebuilt.</p>
+<p>The participant rewrites the loops at <code>pre_index</code>. It needs only the parsed tree, so no index needs to be rebuilt.</p>
 <p>It makes three passes over every unit, one per loop kind, in the order <code>WHILE</code>, <code>REPEAT</code>, <code>FOR</code>. Each pass visits the body of a loop before the loop itself, so nested loops are rewritten from the inside out.</p>
 <h2 id="transformation-1"><a class="header" href="#transformation-1">Transformation</a></h2>
 <h3 id="while"><a class="header" href="#while"><code>WHILE</code></a></h3>
@@ -7073,6 +7077,7 @@ END_FOR
      count := count + 1;
  END_WHILE
 </code></pre>
+<p>The guard carries the original condition as metadata. The validator takes it as a mark and checks the operand of the generated <code>NOT</code>, here <code>count &lt; limit</code>, as a loop condition. A check of the <code>NOT</code> itself would lose the exception for the literals <code>0</code> and <code>1</code>, and would add error E151 for a condition that is not an integer or a bit string, such as a <code>STRING</code> or a <code>REAL</code>.</p>
 <h3 id="repeat"><a class="header" href="#repeat"><code>REPEAT</code></a></h3>
 <p><code>REPEAT</code> checks its condition after the body. Placing the check at the end of the generated body would let <code>CONTINUE</code> skip it. Instead, the lowerer puts the check at the start and skips it on the first iteration:</p>
 <pre><code class="language-diff">+alloca __ran_once_0: BOOL;
@@ -7090,23 +7095,26 @@ END_FOR
 +END_WHILE
 </code></pre>
 <h3 id="for-2"><a class="header" href="#for-2"><code>FOR</code></a></h3>
-<p><code>FOR</code> uses two flags. <code>__ran_once_N</code> skips the counter update on the first iteration. Later iterations update the counter at the start, so <code>CONTINUE</code> cannot skip the update. <code>__is_incrementing_N</code> records the initial step direction and selects the exit comparison:</p>
+<p><code>FOR</code> uses two flags and one value. <code>__ran_once_N</code> skips the counter update on the first iteration. Later iterations update the counter at the start, so <code>CONTINUE</code> cannot skip the update. <code>__is_incrementing_N</code> records the initial step direction and selects the exit comparison. <code>__next_N</code> holds the next counter value, which the exit comparison reads:</p>
 <pre><code class="language-diff">+alloca __ran_once_0: BOOL;
 +alloca __is_incrementing_0: BOOL;
++alloca __next_0: LINT;
 -FOR i := 10 TO 1 BY -3 DO
 +i := 10;
 +__is_incrementing_0 := -3 &gt; 0;
 +WHILE TRUE DO
++    __next_0 := i;
 +    IF __ran_once_0 THEN
-+        i := i + -3;
++        __next_0 := __next_0 + -3;
++        i := __next_0;
 +    END_IF
 +    __ran_once_0 := TRUE;
 +    IF __is_incrementing_0 THEN
-+        IF i &gt; 1 THEN
++        IF __next_0 &gt; 1 THEN
 +            EXIT;
 +        END_IF
 +    ELSE
-+        IF i &lt; 1 THEN
++        IF __next_0 &lt; 1 THEN
 +            EXIT;
 +        END_IF
 +    END_IF
@@ -7114,9 +7122,13 @@ END_FOR
 -END_FOR
 +END_WHILE
 </code></pre>
-<p>Without <code>BY</code>, the step is the literal <code>1</code> and the direction flag is set to <code>TRUE</code> directly. The step and the end value stay expressions in the tree, so a variable step or end is read again on every iteration, as in the source. A step of <code>0</code> counts as not incrementing: the loop exits as soon as the counter is below the end value, so <code>FOR i := 1 TO 3 BY 0</code> runs zero times instead of forever. An <code>EXIT</code> or <code>CONTINUE</code> written by the user stays where it was and now refers to the generated <code>WHILE</code>.</p>
-<p>The <code>alloca</code> lines are allocation statements, a node kind that has no spelling in Structured Text. They declare a variable in the middle of a body instead of in a <code>VAR</code> block. The resolver treats one like a local variable of the POU, named <code>main.__ran_once_0</code>, and codegen gives it a stack slot at the start of the function that starts at <code>FALSE</code> and lives for the whole call. The numbering is one counter shared by all <code>REPEAT</code> and <code>FOR</code> loops of the run, so every temporary has a unique name.</p>
-<p>Most generated nodes have internal source locations. Reused source nodes keep theirs: conditions still point to the original conditions, and counter setup and comparisons point to the <code>FOR</code> header. A debugger can therefore stop on the source loop lines while skipping generated flags and loop-back jumps.</p>
+<p>The step is read once per iteration, so the comparison and the counter see the same next value, also for a step with side effects. The assignment to the counter truncates the next value to the width of the counter, but the comparison reads <code>__next_0</code>, so it sees the exact value. The comparison does not read the counter back after the assignment. For a property counter whose getter does not return the value that its setter received, the loop compares the value it wrote, and the body can see a counter value past the end value. The counter is assigned on the last iteration too, so it keeps the value that ended the loop.</p>
+<p>The counter, the start, the end and the step must each be an integer that fits in a <code>LINT</code>: a signed or unsigned integer or a bit string of up to 32 bits, <code>LINT</code>, or an enumeration, subrange or alias of these types, but not <code>BOOL</code>. Every other type, for example <code>ULINT</code>, <code>LWORD</code>, <code>REAL</code>, <code>TIME</code> or <code>DATE</code>, is error E094. So <code>__next_N</code> is always a <code>LINT</code>. The validator never sees the <code>FOR</code>, so the generated <code>WHILE TRUE</code> carries the original header as metadata. Its counter, start, end and step are copies with the node ids of the values in the generated statements, so their annotations give the final types. The property participant turns a property value into the operator of a getter call with the same node id, and the <a href="#polymorphism">polymorphism participant</a> can turn that operator into a method-table entry, a pointer to the getter. For such a value the validator takes the getter’s return type.</p>
+<p>The sum of a <code>LINT</code> and an integer of up to 32 bits is exact. So a counter and a step of up to 32 bits end the loop when the next value goes past the end value, also when it leaves the type of the counter: with <code>u : USINT</code>, <code>FOR u := 10 TO 1 BY -3</code> runs four times and leaves <code>u</code> at <code>254</code>. An unsigned counter with a signed step compares without a change of sign: with <code>u : UDINT</code>, <code>FOR u := 2400000000 TO 2000000000 BY -100000000</code> runs five times. An end value outside the range of the counter’s type is passed only if one step from a value of that type reaches past it: with <code>u : USINT</code>, <code>FOR u := 10 TO 300 BY 100</code> runs three times and leaves <code>u</code> at <code>54</code>. Otherwise the counter wraps and the loop does not end, as with <code>FOR u := 0 TO 300</code>. A <code>LINT</code> counter or a <code>LINT</code> step has no wider type for the sum. A next value past the limit of <code>LINT</code> wraps before the comparison, and the loop can go on without end.</p>
+<p>Without <code>BY</code>, the step is the literal <code>1</code> and the direction flag is set to <code>TRUE</code> directly. The step and the end value stay expressions in the tree, so a variable step or end is read again on every iteration, as in the source. The step is also read once before the loop, for the direction flag. A step of <code>0</code> counts as not incrementing: the loop exits as soon as the counter is below the end value, so <code>FOR i := 1 TO 3 BY 0</code> runs zero times instead of forever. An <code>EXIT</code> or <code>CONTINUE</code> written by the user stays where it was and now refers to the generated <code>WHILE</code>.</p>
+<p>The <code>alloca</code> lines are allocation statements, a node kind that has no spelling in Structured Text. They declare a variable in the middle of a body instead of in a <code>VAR</code> block. The resolver treats one like a local variable of the POU, named <code>main.__ran_once_0</code>, and codegen gives it a stack slot at the start of the function that starts at zero (<code>FALSE</code> for a flag) and lives for the whole call. The numbering is one counter shared by all <code>REPEAT</code> and <code>FOR</code> loops of the run, so every temporary has a unique name.</p>
+<p>The counter, the step, the end value and <code>__next_N</code> appear more than once in the generated tree. Every copy gets fresh node ids. The resolver annotates nodes by id, so each use gets its own type.</p>
+<p>Most generated nodes have internal source locations. Reused source nodes keep theirs: conditions still point to the original conditions, and counter setup and comparisons point to the <code>FOR</code> header. A debugger can therefore stop on the source loop lines while skipping generated flags and loop-back jumps. In the comparisons, <code>__next_N</code> takes the location of the counter, and the validator checks their operand conversions as for <code>__next_0 &gt; 1</code> in user code. With values that fit in a <code>LINT</code> they report none. The copy and the addition stay internal and report no conversion warnings. A property counter narrower than <code>LINT</code> reports a downcast warning without a location for the generated setter call, which gets the <code>LINT</code> value, and an unsigned one also reports warning E160. A loop with a value that does not fit in a <code>LINT</code> can report diagnostics of its generated statements next to E094.</p>
 <h2 id="interactions-1"><a class="header" href="#interactions-1">Interactions</a></h2>
 <p>Codegen accepts only <code>WHILE</code> loops with the literal condition <code>TRUE</code>. A <code>FOR</code> or <code>REPEAT</code> reaching it indicates a pipeline error. The <a href="#init">init participant</a> runs later and generates this final loop form directly. The <a href="#control-statements">control statement participant</a> also sees the rewritten loops.</p>
 <div style="break-before: page; page-break-before: always;"></div>

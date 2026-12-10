@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-7200f05c.js";
+            window.path_to_searchindex_js = "../../searchindex-8f67f330.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -232,7 +232,7 @@ FOR i := 10 TO 1 BY -3 DO   (* 10, 7, 4, 1: four passes *)
     total := total + i;
 END_FOR
 </code></pre>
-<p>The end value is included. The counter is an ordinary variable of the POU, and after the loop it keeps the value that ended it: after <code>FOR i := 1 TO 3</code>, <code>i</code> is <code>4</code>, and after <code>FOR i := 10 TO 1 BY -3</code>, <code>i</code> is <code>-2</code>. When the body never runs, the counter keeps the start value.</p>
+<p>The end value is included. The counter is an ordinary variable of the POU, or a property, and after the loop it keeps the value that ended it: after <code>FOR i := 1 TO 3</code>, <code>i</code> is <code>4</code>, and after <code>FOR i := 10 TO 1 BY -3</code>, <code>i</code> is <code>-2</code>. When the body never runs, the counter keeps the start value. If the value that ends the loop does not fit the counter’s type, the counter wraps, but the loop still ends: with <code>u : USINT</code>, <code>FOR u := 10 TO 1 BY -3</code> runs four times and leaves <code>u</code> at <code>254</code>. The counter, start, end and step must be integers that fit in a <code>LINT</code>: the signed and unsigned integers and bit strings of up to 32 bits, <code>LINT</code>, and enumerations and subranges of these. Other types, such as <code>ULINT</code>, <code>REAL</code>, <code>TIME</code> or <code>BOOL</code>, are an error (E094). <code>SIZEOF</code> returns a <code>ULINT</code>, so write <code>ULINT_TO_LINT(SIZEOF(x)) - 1</code> for an end value. A loop can wrap and continue without end when its counter or its step is a <code>LINT</code>, or when its end value is outside the range of the counter’s type. The step is evaluated once before the loop starts and once after each pass that does not end with <code>EXIT</code> or <code>RETURN</code>. The end test uses the value that the loop writes to the counter, so with a property counter whose getter returns something else than its setter received, the body can see a value past the end value.</p>
 <h2 id="while-and-repeat"><a class="header" href="#while-and-repeat">WHILE and REPEAT</a></h2>
 <p><code>FOR</code> needs the number of passes in advance. <code>WHILE</code> and <code>REPEAT</code> test a condition instead. <code>WHILE</code> tests before the body, so the body can run zero times. <code>REPEAT</code> tests after it, so the body always runs at least once. <code>UNTIL</code> states when to stop, and its condition takes no semicolon:</p>
 <pre><code class="language-iecst">WHILE remaining &gt; 0 DO

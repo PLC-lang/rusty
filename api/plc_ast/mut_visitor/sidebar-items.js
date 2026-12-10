@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"trait":["AstVisitorMut","WalkerMut"]};
+window.SIDEBAR_ITEMS = {"fn":["clone_with_new_ids"],"trait":["AstVisitorMut","WalkerMut"]};
