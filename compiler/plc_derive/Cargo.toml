@@ -6,7 +6,7 @@ license = "LGPL-3.0"
 description = "Derive macros for the PLC Structured Text compiler"
 
 [dependencies]
-syn = "2"
+syn = "3"
 quote = "1"
 
 [lib]
