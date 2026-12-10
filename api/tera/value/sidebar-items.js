@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Key","ValueKind"],"struct":["Value"],"trait":["FunctionResult"],"type":["Map"]};

@@ -20,7 +20,7 @@
 <a href=#20 id=20 data-nosnippet>20</a></span><span class="kw">use </span>std::convert::Infallible;
 <a href=#21 id=21 data-nosnippet>21</a><span class="kw">use </span>std::str::FromStr;
 <a href=#22 id=22 data-nosnippet>22</a>
-<a href=#23 id=23 data-nosnippet>23</a><span class="kw">use </span>clap::clap_derive::ArgEnum;
+<a href=#23 id=23 data-nosnippet>23</a><span class="kw">use </span>clap::ValueEnum;
 <a href=#24 id=24 data-nosnippet>24</a><span class="kw">use </span>plc_index::ErrorFormat <span class="kw">as </span>IndexErrorFormat;
 <a href=#25 id=25 data-nosnippet>25</a><span class="kw">use </span>serde::{Deserialize, Serialize};
 <a href=#26 id=26 data-nosnippet>26</a><span class="kw">use </span>std::path::{Path, PathBuf};
@@ -131,7 +131,7 @@
 <a href=#131 id=131 data-nosnippet>131</a>    }
 <a href=#132 id=132 data-nosnippet>132</a>}
 <a href=#133 id=133 data-nosnippet>133</a>
-<a href=#134 id=134 data-nosnippet>134</a><span class="attr">#[derive(PartialEq, Eq, Debug, Clone, Copy, ArgEnum)]
+<a href=#134 id=134 data-nosnippet>134</a><span class="attr">#[derive(PartialEq, Eq, Debug, Clone, Copy, ValueEnum)]
 <a href=#135 id=135 data-nosnippet>135</a></span><span class="kw">pub enum </span>ConfigFormat {
 <a href=#136 id=136 data-nosnippet>136</a>    JSON,
 <a href=#137 id=137 data-nosnippet>137</a>    TOML,
@@ -149,7 +149,7 @@
 <a href=#149 id=149 data-nosnippet>149</a>    }
 <a href=#150 id=150 data-nosnippet>150</a>}
 <a href=#151 id=151 data-nosnippet>151</a>
-<a href=#152 id=152 data-nosnippet>152</a><span class="attr">#[derive(Debug, Copy, Clone, PartialEq, Eq, ArgEnum, Serialize, Deserialize, Default)]
+<a href=#152 id=152 data-nosnippet>152</a><span class="attr">#[derive(Debug, Copy, Clone, PartialEq, Eq, ValueEnum, Serialize, Deserialize, Default)]
 <a href=#153 id=153 data-nosnippet>153</a></span><span class="kw">pub enum </span>ErrorFormat {
 <a href=#154 id=154 data-nosnippet>154</a>    <span class="attr">#[default]
 <a href=#155 id=155 data-nosnippet>155</a>    </span>Rich,
@@ -175,7 +175,7 @@
 <a href=#175 id=175 data-nosnippet>175</a>    </span><span class="prelude-val">None</span>,
 <a href=#176 id=176 data-nosnippet>176</a>}
 <a href=#177 id=177 data-nosnippet>177</a>
-<a href=#178 id=178 data-nosnippet>178</a><span class="attr">#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, ArgEnum, Serialize, Deserialize, Default)]
+<a href=#178 id=178 data-nosnippet>178</a><span class="attr">#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, ValueEnum, Serialize, Deserialize, Default)]
 <a href=#179 id=179 data-nosnippet>179</a></span><span class="kw">pub enum </span>OptimizationLevel {
 <a href=#180 id=180 data-nosnippet>180</a>    <span class="prelude-val">None</span>,
 <a href=#181 id=181 data-nosnippet>181</a>    Less,

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["Assoc"],"macro":[["pratt_precedence",1]],"struct":["ConstPrattParser","Op","PrattParser","PrattParserMap"],"type":["Prec"]};
