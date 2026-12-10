@@ -804,16 +804,16 @@ fn pou_named_like_a_builtin_function_is_reported() {
     );
 
     assert_snapshot!(diagnostics, @r"
-    error[E004]: `Abs` is the name of a built-in function
-      ┌─ <internal>:2:18
-      │
-    2 │         FUNCTION Abs : DINT
-      │                  ^^^ `Abs` is the name of a built-in function
-
     error[E004]: `SEL` is the name of a built-in function
       ┌─ <internal>:6:17
       │
     6 │         PROGRAM SEL
       │                 ^^^ `SEL` is the name of a built-in function
+
+    error[E004]: `Abs` is the name of a built-in function
+      ┌─ <internal>:2:18
+      │
+    2 │         FUNCTION Abs : DINT
+      │                  ^^^ `Abs` is the name of a built-in function
     ");
 }
