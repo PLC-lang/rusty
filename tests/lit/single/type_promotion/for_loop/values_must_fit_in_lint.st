@@ -62,6 +62,11 @@ FUNCTION main : DINT
         i_ref : itf;
         a : FbA;
         fp : __FPOINTER FbA.md := ADR(a.md);
+        str : STRING;
+        x_bool : BOOL;
+        y : DINT;
+        xr : REAL;
+        yr : REAL;
     END_VAR
 
     // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:9:{{.*}}: error[E094]: Expected an integer value that fits in a LINT, got `ULINT`
@@ -87,4 +92,17 @@ FUNCTION main : DINT
     FOR i := 0 TO 10 BY fp DO END_FOR
     // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:19:{{.*}}: error[E094]: Expected an integer value that fits in a LINT, got `{{.+}}`
     FOR i := 0 TO foo DO END_FOR
+
+    // A STRING counter is also not assignable from the start value
+    // CHECK-DAG: {{.*}}.st:[[@LINE+3]]:9:{{.*}}: error[E037]: Invalid assignment: cannot assign 'DINT' to 'STRING'
+    // CHECK-DAG: {{.*}}.st:[[@LINE+2]]:9:{{.*}}: error[E094]: Expected an integer value that fits in a LINT, got `STRING`
+    // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:26:{{.*}}: error[E094]: Expected an integer value that fits in a LINT, got `BOOL`
+    FOR str := 100000 TO x_bool BY y DO END_FOR
+    // CHECK-DAG: {{.*}}.st:[[@LINE+6]]:9:{{.*}}: error[E037]: Invalid assignment: cannot assign 'REAL' to 'STRING'
+    // CHECK-DAG: {{.*}}.st:[[@LINE+5]]:9:{{.*}}: error[E094]: Expected an integer value that fits in a LINT, got `STRING`
+    // CHECK-DAG: {{.*}}.st:[[@LINE+4]]:16:{{.*}}: error[E094]: Expected an integer value that fits in a LINT, got `REAL`
+    // CHECK-DAG: {{.*}}.st:[[@LINE+3]]:24:{{.*}}: error[E094]: Expected an integer value that fits in a LINT, got `REAL`
+    // CHECK-DAG: {{.*}}.st:[[@LINE+2]]:30:{{.*}}: error[E094]: Expected an integer value that fits in a LINT, got `REAL`
+    // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:9:{{.*}}: warning[E162]: Implicit conversion from 'LINT' to 'LREAL' may lose precision.
+    FOR str := 10.0 TO xr BY yr DO END_FOR
 END_FUNCTION
