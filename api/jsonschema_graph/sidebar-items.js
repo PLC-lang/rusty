@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Keyword","Position","RepeatedEdges","SharedInstances"],"fn":["memo_points"],"struct":["AppliedEdge","ComponentId","Components","Edge","EdgeKind","ExclusiveEdges","FoldedEdges","MemoNode","Node","NodeId","SchemaGraph"],"trait":["MemoNodes"]};

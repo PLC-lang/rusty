@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["json"]};
+window.SIDEBAR_ITEMS = {"enum":["CanonicalKind","CanonicalView","CanonicalizationError","Containment","Distinctness","ObjectViolationView","OperandMismatch","RawReason","Satisfiability","UnsatisfiableReason"],"fn":["options"],"mod":["json"],"struct":["ArrayView","CanonicalSchema","CanonicalizeOptions","Cause","ContainsView","IntegerView","NumberView","ObjectView","PreparedDocument","RawView","StringView","TypedGroupView"]};

@@ -1,0 +1,220 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Validating instances in a custom in-memory JSON representation."><title>jsonschema::json - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="jsonschema" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"></head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module json</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../jsonschema/index.html">jsonschema</a><span class="version">0.65.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module json</a></h2><h3><a href="#">Sections</a></h3><ul class="block top-toc"><li><a href="#example" title="Example">Example</a></li><li><a href="#verifying-an-implementation" title="Verifying an implementation">Verifying an implementation</a></li><li><a href="#custom-keywords" title="Custom keywords">Custom keywords</a></li></ul><h3><a href="#modules">Module Items</a></h3><ul class="block"><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#traits" title="Traits">Traits</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate jsonschema</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">jsonschema</a></div><h1>Module <span>json</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/jsonschema/lib.rs.html#1274">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Validating instances in a custom in-memory JSON representation.</p>
+<p>Implement <a href="trait.Json.html" title="trait jsonschema::json::Json"><code>Json</code></a>, <a href="trait.Node.html" title="trait jsonschema::json::Node"><code>Node</code></a>, <a href="trait.Object.html" title="trait jsonschema::json::Object"><code>Object</code></a>, <a href="trait.Array.html" title="trait jsonschema::json::Array"><code>Array</code></a>, and <a href="trait.JsonNumber.html" title="trait jsonschema::json::JsonNumber"><code>JsonNumber</code></a>
+for your representation, then build validators with <a href="../fn.options_for.html" title="fn jsonschema::options_for"><code>options_for</code></a>. Schemas are always
+<code>serde_json::Value</code>; only instances use the custom representation. <a href="struct.SerdeJson.html" title="struct jsonschema::json::SerdeJson"><code>SerdeJson</code></a> is the
+built-in representation behind <a href="../fn.validator_for.html" title="fn jsonschema::validator_for"><code>validator_for</code></a> and the crate-level convenience functions.</p>
+<p>Enable the <code>jsonb</code> feature for <code>json::Jsonb</code>, which reads a Postgres <code>jsonb</code> value in
+place. It takes the container bytes without the varlena header, so detoast first:</p>
+
+<div class="example-wrap ignore"><a href="#" class="tooltip" title="This example is not tested">ⓘ</a><pre class="rust rust-example-rendered"><code><span class="kw">let </span>detoasted = <span class="kw">unsafe </span>{ pgrx::pg_sys::pg_detoast_datum_packed(datum.cast_mut_ptr()) };
+<span class="kw">let </span>bytes = <span class="kw">unsafe </span>{ pgrx::varlena_to_byte_slice(detoasted) };
+validator.is_valid(Jsonb::root(bytes))</code></pre></div>
+<p>The slice lives until the memory context resets. The bytes are in the server’s native byte
+order, and keys and strings are read as UTF-8. An error’s instance is built on first access;
+past 128 levels of nesting it holds <code>null</code>, and <code>json::jsonb::take_pending_error</code> returns
+the message.</p>
+<p>Enable the <code>json-text</code> feature for <code>json::JsonText</code>, which validates JSON text without building
+a <code>serde_json::Value</code>. <code>JsonText::parse</code> accepts exactly what <code>serde_json::from_slice</code> accepts,
+returning its error otherwise, and a repeated key keeps its last value:</p>
+
+<div class="example-wrap ignore"><a href="#" class="tooltip" title="This example is not tested">ⓘ</a><pre class="rust rust-example-rendered"><code><span class="kw">let </span>document = JsonText::parse(bytes)<span class="question-mark">?</span>;
+validator.is_valid(document.root())</code></pre></div>
+<p>The accessors are infallible, so every node must map to a JSON value: reject nodes with no
+JSON meaning (tags, foreign objects) before validation, or track them on a side channel of
+the representation.</p>
+<h2 id="example"><a class="doc-anchor" href="#example">§</a>Example</h2>
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>std::borrow::Cow;
+
+<span class="kw">use </span>jsonschema::{
+    json::{Array, Json, JsonNumber, Node, NodeIdentity, Object},
+    JsonType,
+};
+<span class="kw">use </span>serde_json::Value;
+
+<span class="attr">#[derive(Default)]
+</span><span class="kw">enum </span>ToyValue {
+    <span class="attr">#[default]
+    </span>Null,
+    Boolean(bool),
+    Number(f64),
+    String(String),
+    Array(Vec&lt;ToyValue&gt;),
+    Object(Vec&lt;(String, ToyValue)&gt;),
+}
+
+<span class="kw">struct </span>ToyJson;
+
+<span class="kw">impl </span>Json <span class="kw">for </span>ToyJson {
+    <span class="comment">// A cheap-to-`Clone` handle; `&amp;ToyValue` plays the role `&amp;serde_json::Value` does
+    // for the built-in representation.
+    </span><span class="kw">type </span>Node&lt;<span class="lifetime">'a</span>&gt; = <span class="kw-2">&amp;</span><span class="lifetime">'a </span>ToyValue;
+    <span class="comment">// Property names are prepared once at schema compile time.
+    </span><span class="kw">type </span>PreparedKey = String;
+    <span class="comment">// Scratch storage for nodes made from property names (`propertyNames`).
+    </span><span class="kw">type </span>StringBuffer = ToyValue;
+
+    <span class="kw">fn </span>prepare_key(key: <span class="kw-2">&amp;</span>str) -&gt; String {
+        key.to_owned()
+    }
+
+    <span class="kw">fn </span>with_string_node&lt;T&gt;(
+        buffer: <span class="kw-2">&amp;mut </span>ToyValue,
+        string: <span class="kw-2">&amp;</span>str,
+        f: <span class="kw">impl </span>FnOnce(<span class="kw-2">&amp;</span>ToyValue) -&gt; T,
+    ) -&gt; T {
+        <span class="kw-2">*</span>buffer = ToyValue::String(string.to_owned());
+        f(buffer)
+    }
+}
+
+<span class="kw">struct </span>ToyNumber(f64);
+
+<span class="kw">impl </span>JsonNumber <span class="kw">for </span>ToyNumber {
+    <span class="kw">fn </span>as_u64(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
+        (<span class="self">self</span>.<span class="number">0</span>.fract() == <span class="number">0.0 </span>&amp;&amp; <span class="self">self</span>.<span class="number">0 </span>&gt;= <span class="number">0.0</span>).then_some(<span class="self">self</span>.<span class="number">0 </span><span class="kw">as </span>u64)
+    }
+    <span class="kw">fn </span>as_i64(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;i64&gt; {
+        (<span class="self">self</span>.<span class="number">0</span>.fract() == <span class="number">0.0</span>).then_some(<span class="self">self</span>.<span class="number">0 </span><span class="kw">as </span>i64)
+    }
+    <span class="kw">fn </span>as_f64(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;f64&gt; {
+        <span class="prelude-val">Some</span>(<span class="self">self</span>.<span class="number">0</span>)
+    }
+    <span class="kw">fn </span>as_str(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Cow&lt;<span class="lifetime">'_</span>, str&gt; {
+        Cow::Owned(<span class="self">self</span>.<span class="number">0</span>.to_string())
+    }
+    <span class="kw">fn </span>to_number(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Cow&lt;<span class="lifetime">'_</span>, serde_json::Number&gt; {
+        Cow::Owned(serde_json::Number::from_f64(<span class="self">self</span>.<span class="number">0</span>).expect(<span class="string">"finite"</span>))
+    }
+}
+
+<span class="kw">impl</span>&lt;<span class="lifetime">'a</span>&gt; Node&lt;<span class="lifetime">'a</span>, ToyJson&gt; <span class="kw">for </span><span class="kw-2">&amp;</span><span class="lifetime">'a </span>ToyValue {
+    <span class="kw">type </span>Object = <span class="kw-2">&amp;</span><span class="lifetime">'a </span>[(String, ToyValue)];
+    <span class="kw">type </span>Array = <span class="kw-2">&amp;</span><span class="lifetime">'a </span>[ToyValue];
+    <span class="kw">type </span>Number = ToyNumber;
+
+    <span class="kw">fn </span>as_object(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>[(String, ToyValue)]&gt; {
+        <span class="kw">match </span><span class="self">self </span>{
+            ToyValue::Object(members) =&gt; <span class="prelude-val">Some</span>(members),
+            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+        }
+    }
+    <span class="kw">fn </span>as_array(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>[ToyValue]&gt; {
+        <span class="kw">match </span><span class="self">self </span>{
+            ToyValue::Array(items) =&gt; <span class="prelude-val">Some</span>(items),
+            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+        }
+    }
+    <span class="kw">fn </span>as_string(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;Cow&lt;<span class="lifetime">'a</span>, str&gt;&gt; {
+        <span class="kw">match </span><span class="self">self </span>{
+            ToyValue::String(string) =&gt; <span class="prelude-val">Some</span>(Cow::Borrowed(string)),
+            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+        }
+    }
+    <span class="kw">fn </span>as_number(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;ToyNumber&gt; {
+        <span class="kw">match </span><span class="self">self </span>{
+            ToyValue::Number(number) =&gt; <span class="prelude-val">Some</span>(ToyNumber(<span class="kw-2">*</span>number)),
+            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+        }
+    }
+    <span class="kw">fn </span>as_boolean(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;bool&gt; {
+        <span class="kw">match </span><span class="self">self </span>{
+            ToyValue::Boolean(boolean) =&gt; <span class="prelude-val">Some</span>(<span class="kw-2">*</span>boolean),
+            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+        }
+    }
+    <span class="kw">fn </span>is_null(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+        <span class="macro">matches!</span>(<span class="self">self</span>, ToyValue::Null)
+    }
+    <span class="kw">fn </span>json_type(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; JsonType {
+        <span class="kw">match </span><span class="self">self </span>{
+            ToyValue::Null =&gt; JsonType::Null,
+            ToyValue::Boolean(<span class="kw">_</span>) =&gt; JsonType::Boolean,
+            ToyValue::Number(<span class="kw">_</span>) =&gt; JsonType::Number,
+            ToyValue::String(<span class="kw">_</span>) =&gt; JsonType::String,
+            ToyValue::Array(<span class="kw">_</span>) =&gt; JsonType::Array,
+            ToyValue::Object(<span class="kw">_</span>) =&gt; JsonType::Object,
+        }
+    }
+    <span class="comment">// Cold paths only: error messages, `const`/`enum` comparisons, `uniqueItems`.
+    </span><span class="kw">fn </span>to_value(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Cow&lt;<span class="lifetime">'a</span>, Value&gt; {
+        Cow::Owned(<span class="kw">match </span><span class="self">self </span>{
+            ToyValue::Null =&gt; Value::Null,
+            ToyValue::Boolean(boolean) =&gt; Value::Bool(<span class="kw-2">*</span>boolean),
+            ToyValue::Number(number) =&gt; serde_json::Number::from_f64(<span class="kw-2">*</span>number)
+                .map(Value::Number)
+                .expect(<span class="string">"finite"</span>),
+            ToyValue::String(string) =&gt; Value::String(string.clone()),
+            ToyValue::Array(items) =&gt; Value::Array(
+                items.iter().map(|item| item.to_value().into_owned()).collect(),
+            ),
+            ToyValue::Object(members) =&gt; Value::Object(
+                members
+                    .iter()
+                    .map(|(name, value)| (name.clone(), value.to_value().into_owned()))
+                    .collect(),
+            ),
+        })
+    }
+    <span class="comment">// Stable per live node; see the trait docs for the exact contract.
+    </span><span class="kw">fn </span>identity(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;NodeIdentity&gt; {
+        <span class="prelude-val">Some</span>(NodeIdentity::new(std::ptr::from_ref::&lt;ToyValue&gt;(<span class="kw-2">*</span><span class="self">self</span>) <span class="kw">as </span>usize))
+    }
+}
+
+<span class="kw">impl</span>&lt;<span class="lifetime">'a</span>&gt; Object&lt;<span class="lifetime">'a</span>, ToyJson&gt; <span class="kw">for </span><span class="kw-2">&amp;</span><span class="lifetime">'a </span>[(String, ToyValue)] {
+    <span class="kw">type </span>Node = <span class="kw-2">&amp;</span><span class="lifetime">'a </span>ToyValue;
+    <span class="kw">type </span>MemberName = <span class="kw-2">&amp;</span><span class="lifetime">'a </span>str;
+    <span class="kw">type </span>MembersIter = ToyMembersIter&lt;<span class="lifetime">'a</span>&gt;;
+
+    <span class="kw">fn </span>len(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; usize {
+        &lt;[(String, ToyValue)]&gt;::len(<span class="self">self</span>)
+    }
+    <span class="kw">fn </span>get(<span class="kw-2">&amp;</span><span class="self">self</span>, key: <span class="kw-2">&amp;</span>String) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>ToyValue&gt; {
+        <span class="self">self</span>.iter().find(|(name, <span class="kw">_</span>)| name == key).map(|(<span class="kw">_</span>, value)| value)
+    }
+    <span class="kw">fn </span>members(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; ToyMembersIter&lt;<span class="lifetime">'a</span>&gt; {
+        ToyMembersIter(<span class="self">self</span>.iter())
+    }
+}
+
+<span class="kw">struct </span>ToyMembersIter&lt;<span class="lifetime">'a</span>&gt;(std::slice::Iter&lt;<span class="lifetime">'a</span>, (String, ToyValue)&gt;);
+
+<span class="kw">impl</span>&lt;<span class="lifetime">'a</span>&gt; Iterator <span class="kw">for </span>ToyMembersIter&lt;<span class="lifetime">'a</span>&gt; {
+    <span class="kw">type </span>Item = (<span class="kw-2">&amp;</span><span class="lifetime">'a </span>str, <span class="kw-2">&amp;</span><span class="lifetime">'a </span>ToyValue);
+    <span class="kw">fn </span>next(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>::Item&gt; {
+        <span class="self">self</span>.<span class="number">0</span>.next().map(|(name, value)| (name.as_str(), value))
+    }
+}
+
+<span class="kw">impl</span>&lt;<span class="lifetime">'a</span>&gt; Array&lt;<span class="lifetime">'a</span>, ToyJson&gt; <span class="kw">for </span><span class="kw-2">&amp;</span><span class="lifetime">'a </span>[ToyValue] {
+    <span class="kw">type </span>Node = <span class="kw-2">&amp;</span><span class="lifetime">'a </span>ToyValue;
+    <span class="kw">type </span>ElementsIter = std::slice::Iter&lt;<span class="lifetime">'a</span>, ToyValue&gt;;
+
+    <span class="kw">fn </span>len(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; usize {
+        &lt;[ToyValue]&gt;::len(<span class="self">self</span>)
+    }
+    <span class="kw">fn </span>elements(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; std::slice::Iter&lt;<span class="lifetime">'a</span>, ToyValue&gt; {
+        <span class="self">self</span>.iter()
+    }
+}
+
+<span class="kw">let </span>schema = <span class="macro">serde_json::json!</span>({
+    <span class="string">"type"</span>: <span class="string">"object"</span>,
+    <span class="string">"properties"</span>: {<span class="string">"name"</span>: {<span class="string">"type"</span>: <span class="string">"string"</span>, <span class="string">"minLength"</span>: <span class="number">2</span>}},
+    <span class="string">"required"</span>: [<span class="string">"name"</span>]
+});
+<span class="kw">let </span>validator = jsonschema::options_for::&lt;ToyJson&gt;().build(<span class="kw-2">&amp;</span>schema)<span class="question-mark">?</span>;
+
+<span class="kw">let </span>valid = ToyValue::Object(<span class="macro">vec!</span>[(<span class="string">"name"</span>.into(), ToyValue::String(<span class="string">"bob"</span>.into()))]);
+<span class="kw">let </span>invalid = ToyValue::Object(<span class="macro">vec!</span>[]);
+<span class="macro">assert!</span>(validator.is_valid(<span class="kw-2">&amp;</span>valid));
+<span class="kw">let </span>error = validator.validate(<span class="kw-2">&amp;</span>invalid).expect_err(<span class="string">"missing required"</span>);
+<span class="macro">assert_eq!</span>(error.to_string(), <span class="string">"\"name\" is a required property"</span>);</code></pre></div><h2 id="verifying-an-implementation"><a class="doc-anchor" href="#verifying-an-implementation">§</a>Verifying an implementation</h2>
+<p>Enable the <code>conformance</code> feature, encode the <code>conformance::document()</code> JSON document in your
+representation, and run <code>conformance::assert_conformance</code> on it; it checks the accessor
+contract the validator relies on, including the subtle parts (code-point string lengths,
+mathematical number equality, node identity stability).</p>
+<h2 id="custom-keywords"><a class="doc-anchor" href="#custom-keywords">§</a>Custom keywords</h2>
+<p><a href="../trait.Keyword.html" title="trait jsonschema::Keyword"><code>Keyword</code></a> is generic over the representation and operates on <code>F::Node</code> directly; register
+implementations with <a href="../struct.ValidationOptions.html#method.with_keyword" title="method jsonschema::ValidationOptions::with_keyword"><code>ValidationOptions::with_keyword</code></a>.</p>
+</div></details><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="cmp/index.html" title="mod jsonschema::json::cmp">cmp</a></dt><dt><a class="mod" href="unique/index.html" title="mod jsonschema::json::unique">unique</a></dt></dl><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.NodeIdentity.html" title="struct jsonschema::json::NodeIdentity">Node<wbr>Identity</a></dt><dd>What tells one node from another within a validation call.</dd><dt><a class="struct" href="struct.SerdeJson.html" title="struct jsonschema::json::SerdeJson">Serde<wbr>Json</a></dt></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.Array.html" title="trait jsonschema::json::Array">Array</a></dt><dt><a class="trait" href="trait.Json.html" title="trait jsonschema::json::Json">Json</a></dt><dd>One JSON representation.</dd><dt><a class="trait" href="trait.JsonNumber.html" title="trait jsonschema::json::JsonNumber">Json<wbr>Number</a></dt><dd>A JSON number, readable without constructing a <a href="../../serde_json/number/struct.Number.html" title="struct serde_json::number::Number"><code>::serde_json::Number</code></a>.</dd><dt><a class="trait" href="trait.Node.html" title="trait jsonschema::json::Node">Node</a></dt><dd>One JSON value; <code>Clone</code> must be cheap.</dd><dt><a class="trait" href="trait.Object.html" title="trait jsonschema::json::Object">Object</a></dt></dl></section></div></main></body></html>

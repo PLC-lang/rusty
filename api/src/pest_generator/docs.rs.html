@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `/usr/local/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.8.6/src/docs.rs`."><title>docs.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="pest_generator" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="icon" href="https://raw.githubusercontent.com/pest-parser/pest/master/pest-logo.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">pest_generator/</div>docs.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Type and helper to collect the gramamr and rule documentation.
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `/usr/local/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pest_generator-2.9.7/src/docs.rs`."><title>docs.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="pest_generator" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="icon" href="https://raw.githubusercontent.com/pest-parser/pest/master/pest-logo.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">pest_generator/</div>docs.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Type and helper to collect the gramamr and rule documentation.
 <a href=#2 id=2 data-nosnippet>2</a>
 <a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">use </span>pest::iterators::Pairs;
 <a href=#4 id=4 data-nosnippet>4</a><span class="kw">use </span>pest_meta::parser::Rule;
@@ -61,77 +61,75 @@
 <a href=#61 id=61 data-nosnippet>61</a>                                line_doc.push(<span class="string">'\n'</span>);
 <a href=#62 id=62 data-nosnippet>62</a>                            }
 <a href=#63 id=63 data-nosnippet>63</a>                        }
-<a href=#64 id=64 data-nosnippet>64</a>                        Rule::identifier =&gt; {
-<a href=#65 id=65 data-nosnippet>65</a>                            <span class="kw">if </span>!line_doc.is_empty() {
-<a href=#66 id=66 data-nosnippet>66</a>                                <span class="kw">let </span>rule_name = inner.as_str().to_owned();
-<a href=#67 id=67 data-nosnippet>67</a>
-<a href=#68 id=68 data-nosnippet>68</a>                                <span class="comment">// Remove last \n
-<a href=#69 id=69 data-nosnippet>69</a>                                </span>line_doc.pop();
-<a href=#70 id=70 data-nosnippet>70</a>                                line_docs.insert(rule_name, line_doc.clone());
-<a href=#71 id=71 data-nosnippet>71</a>                                line_doc.clear();
-<a href=#72 id=72 data-nosnippet>72</a>                            }
-<a href=#73 id=73 data-nosnippet>73</a>                        }
-<a href=#74 id=74 data-nosnippet>74</a>                        <span class="kw">_ </span>=&gt; (),
-<a href=#75 id=75 data-nosnippet>75</a>                    }
-<a href=#76 id=76 data-nosnippet>76</a>                }
-<a href=#77 id=77 data-nosnippet>77</a>            }
-<a href=#78 id=78 data-nosnippet>78</a>            <span class="kw">_ </span>=&gt; (),
-<a href=#79 id=79 data-nosnippet>79</a>        }
-<a href=#80 id=80 data-nosnippet>80</a>    }
-<a href=#81 id=81 data-nosnippet>81</a>
-<a href=#82 id=82 data-nosnippet>82</a>    <span class="kw">if </span>!grammar_doc.is_empty() {
-<a href=#83 id=83 data-nosnippet>83</a>        <span class="comment">// Remove last \n
-<a href=#84 id=84 data-nosnippet>84</a>        </span>grammar_doc.pop();
-<a href=#85 id=85 data-nosnippet>85</a>    }
-<a href=#86 id=86 data-nosnippet>86</a>
-<a href=#87 id=87 data-nosnippet>87</a>    DocComment {
-<a href=#88 id=88 data-nosnippet>88</a>        grammar_doc,
-<a href=#89 id=89 data-nosnippet>89</a>        line_docs,
-<a href=#90 id=90 data-nosnippet>90</a>    }
-<a href=#91 id=91 data-nosnippet>91</a>}
-<a href=#92 id=92 data-nosnippet>92</a>
-<a href=#93 id=93 data-nosnippet>93</a><span class="attr">#[cfg(test)]
-<a href=#94 id=94 data-nosnippet>94</a></span><span class="kw">mod </span>tests {
-<a href=#95 id=95 data-nosnippet>95</a>    <span class="kw">use </span>std::collections::HashMap;
-<a href=#96 id=96 data-nosnippet>96</a>
-<a href=#97 id=97 data-nosnippet>97</a>    <span class="kw">use </span>pest_meta::parser;
-<a href=#98 id=98 data-nosnippet>98</a>    <span class="kw">use </span>pest_meta::parser::Rule;
-<a href=#99 id=99 data-nosnippet>99</a>
-<a href=#100 id=100 data-nosnippet>100</a>    <span class="attr">#[test]
-<a href=#101 id=101 data-nosnippet>101</a>    </span><span class="kw">fn </span>test_doc_comment() {
-<a href=#102 id=102 data-nosnippet>102</a>        <span class="kw">let </span>pairs = <span class="kw">match </span>parser::parse(Rule::grammar_rules, <span class="macro">include_str!</span>(<span class="string">"../tests/test.pest"</span>)) {
-<a href=#103 id=103 data-nosnippet>103</a>            <span class="prelude-val">Ok</span>(pairs) =&gt; pairs,
-<a href=#104 id=104 data-nosnippet>104</a>            <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; <span class="macro">panic!</span>(<span class="string">"error parsing tests/test.pest"</span>),
-<a href=#105 id=105 data-nosnippet>105</a>        };
+<a href=#64 id=64 data-nosnippet>64</a>                        Rule::identifier <span class="kw">if </span>!line_doc.is_empty() =&gt; {
+<a href=#65 id=65 data-nosnippet>65</a>                            <span class="kw">let </span>rule_name = inner.as_str().to_owned();
+<a href=#66 id=66 data-nosnippet>66</a>
+<a href=#67 id=67 data-nosnippet>67</a>                            <span class="comment">// Remove last \n
+<a href=#68 id=68 data-nosnippet>68</a>                            </span>line_doc.pop();
+<a href=#69 id=69 data-nosnippet>69</a>                            line_docs.insert(rule_name, line_doc.clone());
+<a href=#70 id=70 data-nosnippet>70</a>                            line_doc.clear();
+<a href=#71 id=71 data-nosnippet>71</a>                        }
+<a href=#72 id=72 data-nosnippet>72</a>                        <span class="kw">_ </span>=&gt; (),
+<a href=#73 id=73 data-nosnippet>73</a>                    }
+<a href=#74 id=74 data-nosnippet>74</a>                }
+<a href=#75 id=75 data-nosnippet>75</a>            }
+<a href=#76 id=76 data-nosnippet>76</a>            <span class="kw">_ </span>=&gt; (),
+<a href=#77 id=77 data-nosnippet>77</a>        }
+<a href=#78 id=78 data-nosnippet>78</a>    }
+<a href=#79 id=79 data-nosnippet>79</a>
+<a href=#80 id=80 data-nosnippet>80</a>    <span class="kw">if </span>!grammar_doc.is_empty() {
+<a href=#81 id=81 data-nosnippet>81</a>        <span class="comment">// Remove last \n
+<a href=#82 id=82 data-nosnippet>82</a>        </span>grammar_doc.pop();
+<a href=#83 id=83 data-nosnippet>83</a>    }
+<a href=#84 id=84 data-nosnippet>84</a>
+<a href=#85 id=85 data-nosnippet>85</a>    DocComment {
+<a href=#86 id=86 data-nosnippet>86</a>        grammar_doc,
+<a href=#87 id=87 data-nosnippet>87</a>        line_docs,
+<a href=#88 id=88 data-nosnippet>88</a>    }
+<a href=#89 id=89 data-nosnippet>89</a>}
+<a href=#90 id=90 data-nosnippet>90</a>
+<a href=#91 id=91 data-nosnippet>91</a><span class="attr">#[cfg(test)]
+<a href=#92 id=92 data-nosnippet>92</a></span><span class="kw">mod </span>tests {
+<a href=#93 id=93 data-nosnippet>93</a>    <span class="kw">use </span>std::collections::HashMap;
+<a href=#94 id=94 data-nosnippet>94</a>
+<a href=#95 id=95 data-nosnippet>95</a>    <span class="kw">use </span>pest_meta::parser;
+<a href=#96 id=96 data-nosnippet>96</a>    <span class="kw">use </span>pest_meta::parser::Rule;
+<a href=#97 id=97 data-nosnippet>97</a>
+<a href=#98 id=98 data-nosnippet>98</a>    <span class="attr">#[test]
+<a href=#99 id=99 data-nosnippet>99</a>    </span><span class="kw">fn </span>test_doc_comment() {
+<a href=#100 id=100 data-nosnippet>100</a>        <span class="kw">let </span>pairs = <span class="kw">match </span>parser::parse(Rule::grammar_rules, <span class="macro">include_str!</span>(<span class="string">"../tests/test.pest"</span>)) {
+<a href=#101 id=101 data-nosnippet>101</a>            <span class="prelude-val">Ok</span>(pairs) =&gt; pairs,
+<a href=#102 id=102 data-nosnippet>102</a>            <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; <span class="macro">panic!</span>(<span class="string">"error parsing tests/test.pest"</span>),
+<a href=#103 id=103 data-nosnippet>103</a>        };
+<a href=#104 id=104 data-nosnippet>104</a>
+<a href=#105 id=105 data-nosnippet>105</a>        <span class="kw">let </span>doc_comment = <span class="kw">super</span>::consume(pairs);
 <a href=#106 id=106 data-nosnippet>106</a>
-<a href=#107 id=107 data-nosnippet>107</a>        <span class="kw">let </span>doc_comment = <span class="kw">super</span>::consume(pairs);
-<a href=#108 id=108 data-nosnippet>108</a>
-<a href=#109 id=109 data-nosnippet>109</a>        <span class="kw">let </span><span class="kw-2">mut </span>expected = HashMap::new();
-<a href=#110 id=110 data-nosnippet>110</a>        expected.insert(<span class="string">"foo"</span>.to_owned(), <span class="string">"Matches foo str, e.g.: `foo`"</span>.to_owned());
-<a href=#111 id=111 data-nosnippet>111</a>        expected.insert(
-<a href=#112 id=112 data-nosnippet>112</a>            <span class="string">"bar"</span>.to_owned(),
-<a href=#113 id=113 data-nosnippet>113</a>            <span class="string">"Matches bar str\n\n  Indent 2, e.g: `bar` or `foobar`"</span>.to_owned(),
-<a href=#114 id=114 data-nosnippet>114</a>        );
-<a href=#115 id=115 data-nosnippet>115</a>        expected.insert(
-<a href=#116 id=116 data-nosnippet>116</a>            <span class="string">"dar"</span>.to_owned(),
-<a href=#117 id=117 data-nosnippet>117</a>            <span class="string">"Matches dar\n\nMatch dar description\n"</span>.to_owned(),
-<a href=#118 id=118 data-nosnippet>118</a>        );
-<a href=#119 id=119 data-nosnippet>119</a>        <span class="macro">assert_eq!</span>(expected, doc_comment.line_docs);
-<a href=#120 id=120 data-nosnippet>120</a>
-<a href=#121 id=121 data-nosnippet>121</a>        <span class="macro">assert_eq!</span>(
-<a href=#122 id=122 data-nosnippet>122</a>            <span class="string">"A parser for JSON file.\nAnd this is a example for JSON parser.\n\n    indent-4-space\n"</span>,
-<a href=#123 id=123 data-nosnippet>123</a>            doc_comment.grammar_doc
-<a href=#124 id=124 data-nosnippet>124</a>        );
-<a href=#125 id=125 data-nosnippet>125</a>    }
-<a href=#126 id=126 data-nosnippet>126</a>
-<a href=#127 id=127 data-nosnippet>127</a>    <span class="attr">#[test]
-<a href=#128 id=128 data-nosnippet>128</a>    </span><span class="kw">fn </span>test_empty_grammar_doc() {
-<a href=#129 id=129 data-nosnippet>129</a>        <span class="macro">assert!</span>(parser::parse(Rule::grammar_rules, <span class="string">"//!"</span>).is_ok());
-<a href=#130 id=130 data-nosnippet>130</a>        <span class="macro">assert!</span>(parser::parse(Rule::grammar_rules, <span class="string">"///"</span>).is_ok());
-<a href=#131 id=131 data-nosnippet>131</a>        <span class="macro">assert!</span>(parser::parse(Rule::grammar_rules, <span class="string">"//"</span>).is_ok());
-<a href=#132 id=132 data-nosnippet>132</a>        <span class="macro">assert!</span>(parser::parse(Rule::grammar_rules, <span class="string">"/// Line Doc"</span>).is_ok());
-<a href=#133 id=133 data-nosnippet>133</a>        <span class="macro">assert!</span>(parser::parse(Rule::grammar_rules, <span class="string">"//! Grammar Doc"</span>).is_ok());
-<a href=#134 id=134 data-nosnippet>134</a>        <span class="macro">assert!</span>(parser::parse(Rule::grammar_rules, <span class="string">"// Comment"</span>).is_ok());
-<a href=#135 id=135 data-nosnippet>135</a>    }
-<a href=#136 id=136 data-nosnippet>136</a>}
+<a href=#107 id=107 data-nosnippet>107</a>        <span class="kw">let </span><span class="kw-2">mut </span>expected = HashMap::new();
+<a href=#108 id=108 data-nosnippet>108</a>        expected.insert(<span class="string">"foo"</span>.to_owned(), <span class="string">"Matches foo str, e.g.: `foo`"</span>.to_owned());
+<a href=#109 id=109 data-nosnippet>109</a>        expected.insert(
+<a href=#110 id=110 data-nosnippet>110</a>            <span class="string">"bar"</span>.to_owned(),
+<a href=#111 id=111 data-nosnippet>111</a>            <span class="string">"Matches bar str\n\n  Indent 2, e.g: `bar` or `foobar`"</span>.to_owned(),
+<a href=#112 id=112 data-nosnippet>112</a>        );
+<a href=#113 id=113 data-nosnippet>113</a>        expected.insert(
+<a href=#114 id=114 data-nosnippet>114</a>            <span class="string">"dar"</span>.to_owned(),
+<a href=#115 id=115 data-nosnippet>115</a>            <span class="string">"Matches dar\n\nMatch dar description\n"</span>.to_owned(),
+<a href=#116 id=116 data-nosnippet>116</a>        );
+<a href=#117 id=117 data-nosnippet>117</a>        <span class="macro">assert_eq!</span>(expected, doc_comment.line_docs);
+<a href=#118 id=118 data-nosnippet>118</a>
+<a href=#119 id=119 data-nosnippet>119</a>        <span class="macro">assert_eq!</span>(
+<a href=#120 id=120 data-nosnippet>120</a>            <span class="string">"A parser for JSON file.\nAnd this is a example for JSON parser.\n\n    indent-4-space\n"</span>,
+<a href=#121 id=121 data-nosnippet>121</a>            doc_comment.grammar_doc
+<a href=#122 id=122 data-nosnippet>122</a>        );
+<a href=#123 id=123 data-nosnippet>123</a>    }
+<a href=#124 id=124 data-nosnippet>124</a>
+<a href=#125 id=125 data-nosnippet>125</a>    <span class="attr">#[test]
+<a href=#126 id=126 data-nosnippet>126</a>    </span><span class="kw">fn </span>test_empty_grammar_doc() {
+<a href=#127 id=127 data-nosnippet>127</a>        <span class="macro">assert!</span>(parser::parse(Rule::grammar_rules, <span class="string">"//!"</span>).is_ok());
+<a href=#128 id=128 data-nosnippet>128</a>        <span class="macro">assert!</span>(parser::parse(Rule::grammar_rules, <span class="string">"///"</span>).is_ok());
+<a href=#129 id=129 data-nosnippet>129</a>        <span class="macro">assert!</span>(parser::parse(Rule::grammar_rules, <span class="string">"//"</span>).is_ok());
+<a href=#130 id=130 data-nosnippet>130</a>        <span class="macro">assert!</span>(parser::parse(Rule::grammar_rules, <span class="string">"/// Line Doc"</span>).is_ok());
+<a href=#131 id=131 data-nosnippet>131</a>        <span class="macro">assert!</span>(parser::parse(Rule::grammar_rules, <span class="string">"//! Grammar Doc"</span>).is_ok());
+<a href=#132 id=132 data-nosnippet>132</a>        <span class="macro">assert!</span>(parser::parse(Rule::grammar_rules, <span class="string">"// Comment"</span>).is_ok());
+<a href=#133 id=133 data-nosnippet>133</a>    }
+<a href=#134 id=134 data-nosnippet>134</a>}
 </code></pre></div></section></main></body></html>

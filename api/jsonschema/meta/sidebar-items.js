@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["is_valid","options","validate","validator_for"],"struct":["MetaSchemaOptions","MetaValidator"]};
+window.SIDEBAR_ITEMS = {"fn":["is_valid","is_valid_for","options","validate","validate_for","validator_for"],"struct":["MetaSchemaOptions","MetaValidator"]};

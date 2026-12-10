@@ -1,0 +1,9 @@
+(function() {
+    const implementors = Object.fromEntries([["jsonschema",[["impl <a class=\"trait\" href=\"strum/trait.VariantArray.html\" title=\"trait strum::VariantArray\">VariantArray</a> for <a class=\"enum\" href=\"jsonschema/canonical/enum.CanonicalKind.html\" title=\"enum jsonschema::canonical::CanonicalKind\">CanonicalKind</a>",0],["impl <a class=\"trait\" href=\"strum/trait.VariantArray.html\" title=\"trait strum::VariantArray\">VariantArray</a> for <a class=\"enum\" href=\"jsonschema/canonical/enum.Containment.html\" title=\"enum jsonschema::canonical::Containment\">Containment</a>",0],["impl <a class=\"trait\" href=\"strum/trait.VariantArray.html\" title=\"trait strum::VariantArray\">VariantArray</a> for <a class=\"enum\" href=\"jsonschema/canonical/enum.Distinctness.html\" title=\"enum jsonschema::canonical::Distinctness\">Distinctness</a>",0],["impl <a class=\"trait\" href=\"strum/trait.VariantArray.html\" title=\"trait strum::VariantArray\">VariantArray</a> for <a class=\"enum\" href=\"jsonschema/canonical/enum.RawReason.html\" title=\"enum jsonschema::canonical::RawReason\">RawReason</a>",0],["impl <a class=\"trait\" href=\"strum/trait.VariantArray.html\" title=\"trait strum::VariantArray\">VariantArray</a> for <a class=\"enum\" href=\"jsonschema/canonical/enum.Satisfiability.html\" title=\"enum jsonschema::canonical::Satisfiability\">Satisfiability</a>",0]]]]);
+    if (window.register_implementors) {
+        window.register_implementors(implementors);
+    } else {
+        window.pending_implementors = implementors;
+    }
+})()
+//{"start":59,"fragment_lengths":[1338]}

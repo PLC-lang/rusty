@@ -1,161 +1,161 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `/usr/local/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/jiff-0.2.28/src/fmt/util.rs`."><title>util.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="jiff" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../static.files/src-script-813739b1.js"></script><script defer src="../../../src-files.js"></script><script defer src="../../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">jiff/fmt/</div>util.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-4"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="kw">use crate</span>::{
-<a href=#2 id=2 data-nosnippet>2</a>    error::{fmt::util::Error <span class="kw">as </span>E, ErrorContext},
-<a href=#3 id=3 data-nosnippet>3</a>    fmt::Parsed,
-<a href=#4 id=4 data-nosnippet>4</a>    util::{
-<a href=#5 id=5 data-nosnippet>5</a>        b::{<span class="self">self</span>, Sign},
-<a href=#6 id=6 data-nosnippet>6</a>        parse,
-<a href=#7 id=7 data-nosnippet>7</a>    },
-<a href=#8 id=8 data-nosnippet>8</a>    Error, SignedDuration, Span, Unit,
-<a href=#9 id=9 data-nosnippet>9</a>};
-<a href=#10 id=10 data-nosnippet>10</a>
-<a href=#11 id=11 data-nosnippet>11</a><span class="doccomment">/// A container for holding a partially parsed duration.
-<a href=#12 id=12 data-nosnippet>12</a>///
-<a href=#13 id=13 data-nosnippet>13</a>/// This is used for parsing into `Span`, `SignedDuration` and (hopefully
-<a href=#14 id=14 data-nosnippet>14</a>/// soon) `std::time::Duration`. It's _also_ used for both the ISO 8601
-<a href=#15 id=15 data-nosnippet>15</a>/// duration and "friendly" format.
-<a href=#16 id=16 data-nosnippet>16</a>///
-<a href=#17 id=17 data-nosnippet>17</a>/// This replaced a significant chunk of code that was bespoke to each
-<a href=#18 id=18 data-nosnippet>18</a>/// combination of duration type _and_ format.
-<a href=#19 id=19 data-nosnippet>19</a>///
-<a href=#20 id=20 data-nosnippet>20</a>/// The idea behind it is that we parse each duration component as an unsigned
-<a href=#21 id=21 data-nosnippet>21</a>/// 64-bit integer and keep track of the sign separately. This is a critical
-<a href=#22 id=22 data-nosnippet>22</a>/// aspect that was motivated by being able to roundtrip all legal values of
-<a href=#23 id=23 data-nosnippet>23</a>/// a 96-bit signed integer number of nanoseconds (i.e., `SignedDuration`).
-<a href=#24 id=24 data-nosnippet>24</a>/// In particular, if we used `i64` to represent each component, then it
-<a href=#25 id=25 data-nosnippet>25</a>/// makes it much more difficult to parse, e.g., `9223372036854775808
-<a href=#26 id=26 data-nosnippet>26</a>/// seconds ago`. Namely, `9223372036854775808` is not a valid `i64` but
-<a href=#27 id=27 data-nosnippet>27</a>/// `-9223372036854775808` is. Notably, the sign is indicated by a suffix,
-<a href=#28 id=28 data-nosnippet>28</a>/// so we don't know it's negative when parsing the integer itself. So we
-<a href=#29 id=29 data-nosnippet>29</a>/// represent all components as their unsigned absolute value and apply the
-<a href=#30 id=30 data-nosnippet>30</a>/// sign at the end.
-<a href=#31 id=31 data-nosnippet>31</a>///
-<a href=#32 id=32 data-nosnippet>32</a>/// This also centralizes a lot of thorny duration math and opens up the
-<a href=#33 id=33 data-nosnippet>33</a>/// opportunity for tighter optimization.
-<a href=#34 id=34 data-nosnippet>34</a></span><span class="attr">#[derive(Debug, Default)]
-<a href=#35 id=35 data-nosnippet>35</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>DurationUnits {
-<a href=#36 id=36 data-nosnippet>36</a>    <span class="doccomment">/// The parsed unit values in descending order. That is, nanoseconds are
-<a href=#37 id=37 data-nosnippet>37</a>    /// at index 0 while years are at index 9.
-<a href=#38 id=38 data-nosnippet>38</a>    </span>values: [u64; <span class="number">10</span>],
-<a href=#39 id=39 data-nosnippet>39</a>    <span class="doccomment">/// Any fractional component parsed. The fraction is necessarily a fraction
-<a href=#40 id=40 data-nosnippet>40</a>    /// of the minimum unit if present.
-<a href=#41 id=41 data-nosnippet>41</a>    </span>fraction: <span class="prelude-ty">Option</span>&lt;u32&gt;,
-<a href=#42 id=42 data-nosnippet>42</a>    <span class="doccomment">/// The sign of the duration. This may be set at any time.
-<a href=#43 id=43 data-nosnippet>43</a>    ///
-<a href=#44 id=44 data-nosnippet>44</a>    /// Note that this defaults to zero! So callers will always want to set
-<a href=#45 id=45 data-nosnippet>45</a>    /// this.
-<a href=#46 id=46 data-nosnippet>46</a>    </span>sign: Sign,
-<a href=#47 id=47 data-nosnippet>47</a>    <span class="doccomment">/// The smallest unit value that was explicitly set.
-<a href=#48 id=48 data-nosnippet>48</a>    </span>min: <span class="prelude-ty">Option</span>&lt;Unit&gt;,
-<a href=#49 id=49 data-nosnippet>49</a>    <span class="doccomment">/// The largest unit value that was explicitly set.
-<a href=#50 id=50 data-nosnippet>50</a>    </span>max: <span class="prelude-ty">Option</span>&lt;Unit&gt;,
-<a href=#51 id=51 data-nosnippet>51</a>    <span class="doccomment">/// Whether there are any non-zero units.
-<a href=#52 id=52 data-nosnippet>52</a>    </span>any_non_zero_units: bool,
-<a href=#53 id=53 data-nosnippet>53</a>}
-<a href=#54 id=54 data-nosnippet>54</a>
-<a href=#55 id=55 data-nosnippet>55</a><span class="kw">impl </span>DurationUnits {
-<a href=#56 id=56 data-nosnippet>56</a>    <span class="doccomment">/// Set the duration component value for the given unit.
-<a href=#57 id=57 data-nosnippet>57</a>    ///
-<a href=#58 id=58 data-nosnippet>58</a>    /// The value here is always unsigned. To deal with negative values, set
-<a href=#59 id=59 data-nosnippet>59</a>    /// the sign independently. It will be accounted for when using one of this
-<a href=#60 id=60 data-nosnippet>60</a>    /// type's methods for converting to a concrete duration type.
-<a href=#61 id=61 data-nosnippet>61</a>    ///
-<a href=#62 id=62 data-nosnippet>62</a>    /// # Panics
-<a href=#63 id=63 data-nosnippet>63</a>    ///
-<a href=#64 id=64 data-nosnippet>64</a>    /// When this is called after `set_fraction`.
-<a href=#65 id=65 data-nosnippet>65</a>    ///
-<a href=#66 id=66 data-nosnippet>66</a>    /// # Errors
-<a href=#67 id=67 data-nosnippet>67</a>    ///
-<a href=#68 id=68 data-nosnippet>68</a>    /// Since this is meant to be used in service of duration parsing and all
-<a href=#69 id=69 data-nosnippet>69</a>    /// duration parsing proceeds from largest to smallest units, this will
-<a href=#70 id=70 data-nosnippet>70</a>    /// return an error if the given unit is bigger than or equal to any
-<a href=#71 id=71 data-nosnippet>71</a>    /// previously set unit. This also implies that this can only be called
-<a href=#72 id=72 data-nosnippet>72</a>    /// at most once for each unit value.
-<a href=#73 id=73 data-nosnippet>73</a>    </span><span class="attr">#[cfg_attr(feature = <span class="string">"perf-inline"</span>, inline(always))]
-<a href=#74 id=74 data-nosnippet>74</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>set_unit_value(
-<a href=#75 id=75 data-nosnippet>75</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#76 id=76 data-nosnippet>76</a>        unit: Unit,
-<a href=#77 id=77 data-nosnippet>77</a>        value: u64,
-<a href=#78 id=78 data-nosnippet>78</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Error&gt; {
-<a href=#79 id=79 data-nosnippet>79</a>        <span class="macro">assert!</span>(<span class="self">self</span>.fraction.is_none());
-<a href=#80 id=80 data-nosnippet>80</a>
-<a href=#81 id=81 data-nosnippet>81</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(min) = <span class="self">self</span>.min {
-<a href=#82 id=82 data-nosnippet>82</a>            <span class="kw">if </span>min &lt;= unit {
-<a href=#83 id=83 data-nosnippet>83</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::OutOfOrderUnits {
-<a href=#84 id=84 data-nosnippet>84</a>                    found: unit,
-<a href=#85 id=85 data-nosnippet>85</a>                    previous: min,
-<a href=#86 id=86 data-nosnippet>86</a>                }));
-<a href=#87 id=87 data-nosnippet>87</a>            }
-<a href=#88 id=88 data-nosnippet>88</a>        }
-<a href=#89 id=89 data-nosnippet>89</a>        <span class="comment">// Given the above check, the given unit must be smaller than any we
-<a href=#90 id=90 data-nosnippet>90</a>        // have seen so far.
-<a href=#91 id=91 data-nosnippet>91</a>        </span><span class="self">self</span>.min = <span class="prelude-val">Some</span>(unit);
-<a href=#92 id=92 data-nosnippet>92</a>        <span class="comment">// The maximum unit is always the first unit set, since we can never
-<a href=#93 id=93 data-nosnippet>93</a>        // see a unit bigger than it without an error occurring.
-<a href=#94 id=94 data-nosnippet>94</a>        </span><span class="kw">if </span><span class="self">self</span>.max.is_none() {
-<a href=#95 id=95 data-nosnippet>95</a>            <span class="self">self</span>.max = <span class="prelude-val">Some</span>(unit);
-<a href=#96 id=96 data-nosnippet>96</a>        }
-<a href=#97 id=97 data-nosnippet>97</a>        <span class="self">self</span>.values[unit.as_usize()] = value;
-<a href=#98 id=98 data-nosnippet>98</a>        <span class="self">self</span>.any_non_zero_units = <span class="self">self</span>.any_non_zero_units || value != <span class="number">0</span>;
-<a href=#99 id=99 data-nosnippet>99</a>        <span class="prelude-val">Ok</span>(())
-<a href=#100 id=100 data-nosnippet>100</a>    }
-<a href=#101 id=101 data-nosnippet>101</a>
-<a href=#102 id=102 data-nosnippet>102</a>    <span class="doccomment">/// A convenience routine for setting values parsed from an `HH:MM:SS`
-<a href=#103 id=103 data-nosnippet>103</a>    /// format (including the fraction).
-<a href=#104 id=104 data-nosnippet>104</a>    ///
-<a href=#105 id=105 data-nosnippet>105</a>    /// # Errors
-<a href=#106 id=106 data-nosnippet>106</a>    ///
-<a href=#107 id=107 data-nosnippet>107</a>    /// This forwards errors from `DurationUnits::set_unit_value`. It will also
-<a href=#108 id=108 data-nosnippet>108</a>    /// return an error is the minimum parsed unit (so far) is smaller than
-<a href=#109 id=109 data-nosnippet>109</a>    /// days. (Since `HH:MM:SS` can only appear after units of years, months,
-<a href=#110 id=110 data-nosnippet>110</a>    /// weeks or days.)
-<a href=#111 id=111 data-nosnippet>111</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>set_hms(
-<a href=#112 id=112 data-nosnippet>112</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#113 id=113 data-nosnippet>113</a>        hours: u64,
-<a href=#114 id=114 data-nosnippet>114</a>        minutes: u64,
-<a href=#115 id=115 data-nosnippet>115</a>        seconds: u64,
-<a href=#116 id=116 data-nosnippet>116</a>        fraction: <span class="prelude-ty">Option</span>&lt;u32&gt;,
-<a href=#117 id=117 data-nosnippet>117</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Error&gt; {
-<a href=#118 id=118 data-nosnippet>118</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(min) = <span class="self">self</span>.min {
-<a href=#119 id=119 data-nosnippet>119</a>            <span class="kw">if </span>min &lt;= Unit::Hour {
-<a href=#120 id=120 data-nosnippet>120</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::OutOfOrderHMS { found: min }));
-<a href=#121 id=121 data-nosnippet>121</a>            }
-<a href=#122 id=122 data-nosnippet>122</a>        }
-<a href=#123 id=123 data-nosnippet>123</a>        <span class="self">self</span>.set_unit_value(Unit::Hour, hours)<span class="question-mark">?</span>;
-<a href=#124 id=124 data-nosnippet>124</a>        <span class="self">self</span>.set_unit_value(Unit::Minute, minutes)<span class="question-mark">?</span>;
-<a href=#125 id=125 data-nosnippet>125</a>        <span class="self">self</span>.set_unit_value(Unit::Second, seconds)<span class="question-mark">?</span>;
-<a href=#126 id=126 data-nosnippet>126</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(fraction) = fraction {
-<a href=#127 id=127 data-nosnippet>127</a>            <span class="self">self</span>.set_fraction(fraction)<span class="question-mark">?</span>;
-<a href=#128 id=128 data-nosnippet>128</a>        }
-<a href=#129 id=129 data-nosnippet>129</a>        <span class="prelude-val">Ok</span>(())
-<a href=#130 id=130 data-nosnippet>130</a>    }
-<a href=#131 id=131 data-nosnippet>131</a>
-<a href=#132 id=132 data-nosnippet>132</a>    <span class="doccomment">/// Set the fractional value.
-<a href=#133 id=133 data-nosnippet>133</a>    ///
-<a href=#134 id=134 data-nosnippet>134</a>    /// This is always interpreted as a fraction of the minimal unit.
-<a href=#135 id=135 data-nosnippet>135</a>    ///
-<a href=#136 id=136 data-nosnippet>136</a>    /// Callers must ensure this is called after the last call to
-<a href=#137 id=137 data-nosnippet>137</a>    /// `DurationUnits::set_unit_value`.
-<a href=#138 id=138 data-nosnippet>138</a>    ///
-<a href=#139 id=139 data-nosnippet>139</a>    /// # Panics
-<a href=#140 id=140 data-nosnippet>140</a>    ///
-<a href=#141 id=141 data-nosnippet>141</a>    /// When `fraction` is not in the range `0..=999_999_999`. Callers are
-<a href=#142 id=142 data-nosnippet>142</a>    /// expected to uphold this invariant.
-<a href=#143 id=143 data-nosnippet>143</a>    ///
-<a href=#144 id=144 data-nosnippet>144</a>    /// # Errors
-<a href=#145 id=145 data-nosnippet>145</a>    ///
-<a href=#146 id=146 data-nosnippet>146</a>    /// This will return an error if the minimum unit is `Unit::Nanosecond`.
-<a href=#147 id=147 data-nosnippet>147</a>    /// (Because fractional nanoseconds are not supported.) This will also
-<a href=#148 id=148 data-nosnippet>148</a>    /// return an error if the minimum unit is bigger than `Unit::Hour`.
-<a href=#149 id=149 data-nosnippet>149</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>set_fraction(<span class="kw-2">&amp;mut </span><span class="self">self</span>, fraction: u32) -&gt; <span class="prelude-ty">Result</span>&lt;(), Error&gt; {
-<a href=#150 id=150 data-nosnippet>150</a>        <span class="macro">assert!</span>(fraction &lt;= <span class="number">999_999_999</span>);
-<a href=#151 id=151 data-nosnippet>151</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(min) = <span class="self">self</span>.min {
-<a href=#152 id=152 data-nosnippet>152</a>            <span class="kw">if </span>min &gt; Unit::Hour || min == Unit::Nanosecond {
-<a href=#153 id=153 data-nosnippet>153</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::NotAllowedFractionalUnit {
-<a href=#154 id=154 data-nosnippet>154</a>                    found: min,
-<a href=#155 id=155 data-nosnippet>155</a>                }));
-<a href=#156 id=156 data-nosnippet>156</a>            }
-<a href=#157 id=157 data-nosnippet>157</a>        }
-<a href=#158 id=158 data-nosnippet>158</a>        <span class="self">self</span>.fraction = <span class="prelude-val">Some</span>(fraction);
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `/usr/local/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/jiff-1.1.1/src/fmt/util.rs`."><title>util.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="jiff" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../static.files/src-script-813739b1.js"></script><script defer src="../../../src-files.js"></script><script defer src="../../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">jiff/fmt/</div>util.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-4"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="kw">use </span>jcore::{bounds::Sign, constants <span class="kw">as </span>c};
+<a href=#2 id=2 data-nosnippet>2</a>
+<a href=#3 id=3 data-nosnippet>3</a><span class="kw">use crate</span>::{
+<a href=#4 id=4 data-nosnippet>4</a>    Error, SignedDuration, Span, Unit,
+<a href=#5 id=5 data-nosnippet>5</a>    error::{ErrorContext, fmt::util::Error <span class="kw">as </span>E},
+<a href=#6 id=6 data-nosnippet>6</a>    fmt::Parsed,
+<a href=#7 id=7 data-nosnippet>7</a>    util::{b, parse},
+<a href=#8 id=8 data-nosnippet>8</a>};
+<a href=#9 id=9 data-nosnippet>9</a>
+<a href=#10 id=10 data-nosnippet>10</a><span class="doccomment">/// A container for holding a partially parsed duration.
+<a href=#11 id=11 data-nosnippet>11</a>///
+<a href=#12 id=12 data-nosnippet>12</a>/// This is used for parsing into `Span`, `SignedDuration` and (hopefully
+<a href=#13 id=13 data-nosnippet>13</a>/// soon) `std::time::Duration`. It's _also_ used for both the ISO 8601
+<a href=#14 id=14 data-nosnippet>14</a>/// duration and "friendly" format.
+<a href=#15 id=15 data-nosnippet>15</a>///
+<a href=#16 id=16 data-nosnippet>16</a>/// This replaced a significant chunk of code that was bespoke to each
+<a href=#17 id=17 data-nosnippet>17</a>/// combination of duration type _and_ format.
+<a href=#18 id=18 data-nosnippet>18</a>///
+<a href=#19 id=19 data-nosnippet>19</a>/// The idea behind it is that we parse each duration component as an unsigned
+<a href=#20 id=20 data-nosnippet>20</a>/// 64-bit integer and keep track of the sign separately. This is a critical
+<a href=#21 id=21 data-nosnippet>21</a>/// aspect that was motivated by being able to roundtrip all legal values of
+<a href=#22 id=22 data-nosnippet>22</a>/// a 96-bit signed integer number of nanoseconds (i.e., `SignedDuration`).
+<a href=#23 id=23 data-nosnippet>23</a>/// In particular, if we used `i64` to represent each component, then it
+<a href=#24 id=24 data-nosnippet>24</a>/// makes it much more difficult to parse, e.g., `9223372036854775808
+<a href=#25 id=25 data-nosnippet>25</a>/// seconds ago`. Namely, `9223372036854775808` is not a valid `i64` but
+<a href=#26 id=26 data-nosnippet>26</a>/// `-9223372036854775808` is. Notably, the sign is indicated by a suffix,
+<a href=#27 id=27 data-nosnippet>27</a>/// so we don't know it's negative when parsing the integer itself. So we
+<a href=#28 id=28 data-nosnippet>28</a>/// represent all components as their unsigned absolute value and apply the
+<a href=#29 id=29 data-nosnippet>29</a>/// sign at the end.
+<a href=#30 id=30 data-nosnippet>30</a>///
+<a href=#31 id=31 data-nosnippet>31</a>/// This also centralizes a lot of thorny duration math and opens up the
+<a href=#32 id=32 data-nosnippet>32</a>/// opportunity for tighter optimization.
+<a href=#33 id=33 data-nosnippet>33</a></span><span class="attr">#[derive(Debug, Default)]
+<a href=#34 id=34 data-nosnippet>34</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>DurationUnits {
+<a href=#35 id=35 data-nosnippet>35</a>    <span class="doccomment">/// The parsed unit values in descending order. That is, nanoseconds are
+<a href=#36 id=36 data-nosnippet>36</a>    /// at index 0 while years are at index 9.
+<a href=#37 id=37 data-nosnippet>37</a>    </span>values: [u64; <span class="number">10</span>],
+<a href=#38 id=38 data-nosnippet>38</a>    <span class="doccomment">/// Any fractional component parsed. The fraction is necessarily a fraction
+<a href=#39 id=39 data-nosnippet>39</a>    /// of the minimum unit if present.
+<a href=#40 id=40 data-nosnippet>40</a>    </span>fraction: <span class="prelude-ty">Option</span>&lt;u32&gt;,
+<a href=#41 id=41 data-nosnippet>41</a>    <span class="doccomment">/// The sign of the duration. This may be set at any time.
+<a href=#42 id=42 data-nosnippet>42</a>    ///
+<a href=#43 id=43 data-nosnippet>43</a>    /// Note that this defaults to zero! So callers will always want to set
+<a href=#44 id=44 data-nosnippet>44</a>    /// this.
+<a href=#45 id=45 data-nosnippet>45</a>    </span>sign: Sign,
+<a href=#46 id=46 data-nosnippet>46</a>    <span class="doccomment">/// The smallest unit value that was explicitly set.
+<a href=#47 id=47 data-nosnippet>47</a>    </span>min: <span class="prelude-ty">Option</span>&lt;Unit&gt;,
+<a href=#48 id=48 data-nosnippet>48</a>    <span class="doccomment">/// The largest unit value that was explicitly set.
+<a href=#49 id=49 data-nosnippet>49</a>    </span>max: <span class="prelude-ty">Option</span>&lt;Unit&gt;,
+<a href=#50 id=50 data-nosnippet>50</a>    <span class="doccomment">/// Whether there are any non-zero units.
+<a href=#51 id=51 data-nosnippet>51</a>    </span>any_non_zero_units: bool,
+<a href=#52 id=52 data-nosnippet>52</a>}
+<a href=#53 id=53 data-nosnippet>53</a>
+<a href=#54 id=54 data-nosnippet>54</a><span class="kw">impl </span>DurationUnits {
+<a href=#55 id=55 data-nosnippet>55</a>    <span class="doccomment">/// Set the duration component value for the given unit.
+<a href=#56 id=56 data-nosnippet>56</a>    ///
+<a href=#57 id=57 data-nosnippet>57</a>    /// The value here is always unsigned. To deal with negative values, set
+<a href=#58 id=58 data-nosnippet>58</a>    /// the sign independently. It will be accounted for when using one of this
+<a href=#59 id=59 data-nosnippet>59</a>    /// type's methods for converting to a concrete duration type.
+<a href=#60 id=60 data-nosnippet>60</a>    ///
+<a href=#61 id=61 data-nosnippet>61</a>    /// # Panics
+<a href=#62 id=62 data-nosnippet>62</a>    ///
+<a href=#63 id=63 data-nosnippet>63</a>    /// When this is called after `set_fraction`.
+<a href=#64 id=64 data-nosnippet>64</a>    ///
+<a href=#65 id=65 data-nosnippet>65</a>    /// # Errors
+<a href=#66 id=66 data-nosnippet>66</a>    ///
+<a href=#67 id=67 data-nosnippet>67</a>    /// Since this is meant to be used in service of duration parsing and all
+<a href=#68 id=68 data-nosnippet>68</a>    /// duration parsing proceeds from largest to smallest units, this will
+<a href=#69 id=69 data-nosnippet>69</a>    /// return an error if the given unit is bigger than or equal to any
+<a href=#70 id=70 data-nosnippet>70</a>    /// previously set unit. This also implies that this can only be called
+<a href=#71 id=71 data-nosnippet>71</a>    /// at most once for each unit value.
+<a href=#72 id=72 data-nosnippet>72</a>    </span><span class="attr">#[cfg_attr(feature = <span class="string">"perf-inline"</span>, inline(always))]
+<a href=#73 id=73 data-nosnippet>73</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>set_unit_value(
+<a href=#74 id=74 data-nosnippet>74</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#75 id=75 data-nosnippet>75</a>        unit: Unit,
+<a href=#76 id=76 data-nosnippet>76</a>        value: u64,
+<a href=#77 id=77 data-nosnippet>77</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Error&gt; {
+<a href=#78 id=78 data-nosnippet>78</a>        <span class="macro">assert!</span>(<span class="self">self</span>.fraction.is_none());
+<a href=#79 id=79 data-nosnippet>79</a>
+<a href=#80 id=80 data-nosnippet>80</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(min) = <span class="self">self</span>.min {
+<a href=#81 id=81 data-nosnippet>81</a>            <span class="kw">if </span>min &lt;= unit {
+<a href=#82 id=82 data-nosnippet>82</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::OutOfOrderUnits {
+<a href=#83 id=83 data-nosnippet>83</a>                    found: unit,
+<a href=#84 id=84 data-nosnippet>84</a>                    previous: min,
+<a href=#85 id=85 data-nosnippet>85</a>                }));
+<a href=#86 id=86 data-nosnippet>86</a>            }
+<a href=#87 id=87 data-nosnippet>87</a>        }
+<a href=#88 id=88 data-nosnippet>88</a>        <span class="comment">// Given the above check, the given unit must be smaller than any we
+<a href=#89 id=89 data-nosnippet>89</a>        // have seen so far.
+<a href=#90 id=90 data-nosnippet>90</a>        </span><span class="self">self</span>.min = <span class="prelude-val">Some</span>(unit);
+<a href=#91 id=91 data-nosnippet>91</a>        <span class="comment">// The maximum unit is always the first unit set, since we can never
+<a href=#92 id=92 data-nosnippet>92</a>        // see a unit bigger than it without an error occurring.
+<a href=#93 id=93 data-nosnippet>93</a>        </span><span class="kw">if </span><span class="self">self</span>.max.is_none() {
+<a href=#94 id=94 data-nosnippet>94</a>            <span class="self">self</span>.max = <span class="prelude-val">Some</span>(unit);
+<a href=#95 id=95 data-nosnippet>95</a>        }
+<a href=#96 id=96 data-nosnippet>96</a>        <span class="self">self</span>.values[unit.as_usize()] = value;
+<a href=#97 id=97 data-nosnippet>97</a>        <span class="self">self</span>.any_non_zero_units = <span class="self">self</span>.any_non_zero_units || value != <span class="number">0</span>;
+<a href=#98 id=98 data-nosnippet>98</a>        <span class="prelude-val">Ok</span>(())
+<a href=#99 id=99 data-nosnippet>99</a>    }
+<a href=#100 id=100 data-nosnippet>100</a>
+<a href=#101 id=101 data-nosnippet>101</a>    <span class="doccomment">/// A convenience routine for setting values parsed from an `HH:MM:SS`
+<a href=#102 id=102 data-nosnippet>102</a>    /// format (including the fraction).
+<a href=#103 id=103 data-nosnippet>103</a>    ///
+<a href=#104 id=104 data-nosnippet>104</a>    /// # Errors
+<a href=#105 id=105 data-nosnippet>105</a>    ///
+<a href=#106 id=106 data-nosnippet>106</a>    /// This forwards errors from `DurationUnits::set_unit_value`. It will also
+<a href=#107 id=107 data-nosnippet>107</a>    /// return an error is the minimum parsed unit (so far) is smaller than
+<a href=#108 id=108 data-nosnippet>108</a>    /// days. (Since `HH:MM:SS` can only appear after units of years, months,
+<a href=#109 id=109 data-nosnippet>109</a>    /// weeks or days.)
+<a href=#110 id=110 data-nosnippet>110</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>set_hms(
+<a href=#111 id=111 data-nosnippet>111</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#112 id=112 data-nosnippet>112</a>        hours: u64,
+<a href=#113 id=113 data-nosnippet>113</a>        minutes: u64,
+<a href=#114 id=114 data-nosnippet>114</a>        seconds: u64,
+<a href=#115 id=115 data-nosnippet>115</a>        fraction: <span class="prelude-ty">Option</span>&lt;u32&gt;,
+<a href=#116 id=116 data-nosnippet>116</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Error&gt; {
+<a href=#117 id=117 data-nosnippet>117</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(min) = <span class="self">self</span>.min {
+<a href=#118 id=118 data-nosnippet>118</a>            <span class="kw">if </span>min &lt;= Unit::Hour {
+<a href=#119 id=119 data-nosnippet>119</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::OutOfOrderHMS { found: min }));
+<a href=#120 id=120 data-nosnippet>120</a>            }
+<a href=#121 id=121 data-nosnippet>121</a>        }
+<a href=#122 id=122 data-nosnippet>122</a>        <span class="self">self</span>.set_unit_value(Unit::Hour, hours)<span class="question-mark">?</span>;
+<a href=#123 id=123 data-nosnippet>123</a>        <span class="self">self</span>.set_unit_value(Unit::Minute, minutes)<span class="question-mark">?</span>;
+<a href=#124 id=124 data-nosnippet>124</a>        <span class="self">self</span>.set_unit_value(Unit::Second, seconds)<span class="question-mark">?</span>;
+<a href=#125 id=125 data-nosnippet>125</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(fraction) = fraction {
+<a href=#126 id=126 data-nosnippet>126</a>            <span class="self">self</span>.set_fraction(fraction)<span class="question-mark">?</span>;
+<a href=#127 id=127 data-nosnippet>127</a>        }
+<a href=#128 id=128 data-nosnippet>128</a>        <span class="prelude-val">Ok</span>(())
+<a href=#129 id=129 data-nosnippet>129</a>    }
+<a href=#130 id=130 data-nosnippet>130</a>
+<a href=#131 id=131 data-nosnippet>131</a>    <span class="doccomment">/// Set the fractional value.
+<a href=#132 id=132 data-nosnippet>132</a>    ///
+<a href=#133 id=133 data-nosnippet>133</a>    /// This is always interpreted as a fraction of the minimal unit.
+<a href=#134 id=134 data-nosnippet>134</a>    ///
+<a href=#135 id=135 data-nosnippet>135</a>    /// Callers must ensure this is called after the last call to
+<a href=#136 id=136 data-nosnippet>136</a>    /// `DurationUnits::set_unit_value`.
+<a href=#137 id=137 data-nosnippet>137</a>    ///
+<a href=#138 id=138 data-nosnippet>138</a>    /// # Panics
+<a href=#139 id=139 data-nosnippet>139</a>    ///
+<a href=#140 id=140 data-nosnippet>140</a>    /// When `fraction` is not in the range `0..=999_999_999`. Callers are
+<a href=#141 id=141 data-nosnippet>141</a>    /// expected to uphold this invariant.
+<a href=#142 id=142 data-nosnippet>142</a>    ///
+<a href=#143 id=143 data-nosnippet>143</a>    /// # Errors
+<a href=#144 id=144 data-nosnippet>144</a>    ///
+<a href=#145 id=145 data-nosnippet>145</a>    /// This will return an error if the minimum unit is `Unit::Nanosecond`.
+<a href=#146 id=146 data-nosnippet>146</a>    /// (Because fractional nanoseconds are not supported.) This will also
+<a href=#147 id=147 data-nosnippet>147</a>    /// return an error if the minimum unit is bigger than `Unit::Hour`.
+<a href=#148 id=148 data-nosnippet>148</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>set_fraction(<span class="kw-2">&amp;mut </span><span class="self">self</span>, fraction: u32) -&gt; <span class="prelude-ty">Result</span>&lt;(), Error&gt; {
+<a href=#149 id=149 data-nosnippet>149</a>        <span class="macro">assert!</span>(fraction &lt;= <span class="number">999_999_999</span>);
+<a href=#150 id=150 data-nosnippet>150</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(min) = <span class="self">self</span>.min {
+<a href=#151 id=151 data-nosnippet>151</a>            <span class="kw">if </span>min &gt; Unit::Hour || min == Unit::Nanosecond {
+<a href=#152 id=152 data-nosnippet>152</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::NotAllowedFractionalUnit {
+<a href=#153 id=153 data-nosnippet>153</a>                    found: min,
+<a href=#154 id=154 data-nosnippet>154</a>                }));
+<a href=#155 id=155 data-nosnippet>155</a>            }
+<a href=#156 id=156 data-nosnippet>156</a>        }
+<a href=#157 id=157 data-nosnippet>157</a>        <span class="self">self</span>.fraction = <span class="prelude-val">Some</span>(fraction);
+<a href=#158 id=158 data-nosnippet>158</a>        <span class="self">self</span>.any_non_zero_units = <span class="self">self</span>.any_non_zero_units || fraction != <span class="number">0</span>;
 <a href=#159 id=159 data-nosnippet>159</a>        <span class="prelude-val">Ok</span>(())
 <a href=#160 id=160 data-nosnippet>160</a>    }
 <a href=#161 id=161 data-nosnippet>161</a>
@@ -208,16 +208,16 @@
 <a href=#208 id=208 data-nosnippet>208</a>
 <a href=#209 id=209 data-nosnippet>209</a>        <span class="kw">let </span><span class="kw-2">mut </span>span = Span::new();
 <a href=#210 id=210 data-nosnippet>210</a>
-<a href=#211 id=211 data-nosnippet>211</a>        <span class="kw">let </span>years = <span class="self">self</span>.values[Unit::Year.as_usize()] <span class="kw">as </span>i16;
-<a href=#212 id=212 data-nosnippet>212</a>        <span class="kw">let </span>months = <span class="self">self</span>.values[Unit::Month.as_usize()] <span class="kw">as </span>i32;
-<a href=#213 id=213 data-nosnippet>213</a>        <span class="kw">let </span>weeks = <span class="self">self</span>.values[Unit::Week.as_usize()] <span class="kw">as </span>i32;
-<a href=#214 id=214 data-nosnippet>214</a>        <span class="kw">let </span>days = <span class="self">self</span>.values[Unit::Day.as_usize()] <span class="kw">as </span>i32;
-<a href=#215 id=215 data-nosnippet>215</a>        <span class="kw">let </span>hours = <span class="self">self</span>.values[Unit::Hour.as_usize()] <span class="kw">as </span>i32;
-<a href=#216 id=216 data-nosnippet>216</a>        <span class="kw">let </span>mins = <span class="self">self</span>.values[Unit::Minute.as_usize()] <span class="kw">as </span>i64;
-<a href=#217 id=217 data-nosnippet>217</a>        <span class="kw">let </span>secs = <span class="self">self</span>.values[Unit::Second.as_usize()] <span class="kw">as </span>i64;
-<a href=#218 id=218 data-nosnippet>218</a>        <span class="kw">let </span>millis = <span class="self">self</span>.values[Unit::Millisecond.as_usize()] <span class="kw">as </span>i64;
-<a href=#219 id=219 data-nosnippet>219</a>        <span class="kw">let </span>micros = <span class="self">self</span>.values[Unit::Microsecond.as_usize()] <span class="kw">as </span>i64;
-<a href=#220 id=220 data-nosnippet>220</a>        <span class="kw">let </span>nanos = <span class="self">self</span>.values[Unit::Nanosecond.as_usize()] <span class="kw">as </span>i64;
+<a href=#211 id=211 data-nosnippet>211</a>        <span class="kw">let </span>years = <span class="self">self</span>.values[Unit::Year.as_usize()] <span class="kw">as </span>u16;
+<a href=#212 id=212 data-nosnippet>212</a>        <span class="kw">let </span>months = <span class="self">self</span>.values[Unit::Month.as_usize()] <span class="kw">as </span>u32;
+<a href=#213 id=213 data-nosnippet>213</a>        <span class="kw">let </span>weeks = <span class="self">self</span>.values[Unit::Week.as_usize()] <span class="kw">as </span>u32;
+<a href=#214 id=214 data-nosnippet>214</a>        <span class="kw">let </span>days = <span class="self">self</span>.values[Unit::Day.as_usize()] <span class="kw">as </span>u32;
+<a href=#215 id=215 data-nosnippet>215</a>        <span class="kw">let </span>hours = <span class="self">self</span>.values[Unit::Hour.as_usize()] <span class="kw">as </span>u32;
+<a href=#216 id=216 data-nosnippet>216</a>        <span class="kw">let </span>mins = <span class="self">self</span>.values[Unit::Minute.as_usize()];
+<a href=#217 id=217 data-nosnippet>217</a>        <span class="kw">let </span>secs = <span class="self">self</span>.values[Unit::Second.as_usize()];
+<a href=#218 id=218 data-nosnippet>218</a>        <span class="kw">let </span>millis = <span class="self">self</span>.values[Unit::Millisecond.as_usize()];
+<a href=#219 id=219 data-nosnippet>219</a>        <span class="kw">let </span>micros = <span class="self">self</span>.values[Unit::Microsecond.as_usize()];
+<a href=#220 id=220 data-nosnippet>220</a>        <span class="kw">let </span>nanos = <span class="self">self</span>.values[Unit::Nanosecond.as_usize()];
 <a href=#221 id=221 data-nosnippet>221</a>
 <a href=#222 id=222 data-nosnippet>222</a>        span = span.years_unchecked(years);
 <a href=#223 id=223 data-nosnippet>223</a>        span = span.months_unchecked(months);
@@ -316,694 +316,721 @@
 <a href=#316 id=316 data-nosnippet>316</a>                span.try_hours(value)
 <a href=#317 id=317 data-nosnippet>317</a>            })<span class="question-mark">?</span>;
 <a href=#318 id=318 data-nosnippet>318</a>        }
-<a href=#319 id=319 data-nosnippet>319</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Minute.as_usize()] != <span class="number">0 </span>{
-<a href=#320 id=320 data-nosnippet>320</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Minute)<span class="question-mark">?</span>;
-<a href=#321 id=321 data-nosnippet>321</a>            span = set_time_unit(Unit::Minute, value, span, |span| {
-<a href=#322 id=322 data-nosnippet>322</a>                span.try_minutes(value)
-<a href=#323 id=323 data-nosnippet>323</a>            })<span class="question-mark">?</span>;
-<a href=#324 id=324 data-nosnippet>324</a>        }
-<a href=#325 id=325 data-nosnippet>325</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Second.as_usize()] != <span class="number">0 </span>{
-<a href=#326 id=326 data-nosnippet>326</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Second)<span class="question-mark">?</span>;
-<a href=#327 id=327 data-nosnippet>327</a>            span = set_time_unit(Unit::Second, value, span, |span| {
-<a href=#328 id=328 data-nosnippet>328</a>                span.try_seconds(value)
-<a href=#329 id=329 data-nosnippet>329</a>            })<span class="question-mark">?</span>;
-<a href=#330 id=330 data-nosnippet>330</a>        }
-<a href=#331 id=331 data-nosnippet>331</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Millisecond.as_usize()] != <span class="number">0 </span>{
-<a href=#332 id=332 data-nosnippet>332</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Millisecond)<span class="question-mark">?</span>;
-<a href=#333 id=333 data-nosnippet>333</a>            span = set_time_unit(Unit::Millisecond, value, span, |span| {
-<a href=#334 id=334 data-nosnippet>334</a>                span.try_milliseconds(value)
-<a href=#335 id=335 data-nosnippet>335</a>            })<span class="question-mark">?</span>;
-<a href=#336 id=336 data-nosnippet>336</a>        }
-<a href=#337 id=337 data-nosnippet>337</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Microsecond.as_usize()] != <span class="number">0 </span>{
-<a href=#338 id=338 data-nosnippet>338</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Microsecond)<span class="question-mark">?</span>;
-<a href=#339 id=339 data-nosnippet>339</a>            span = set_time_unit(Unit::Microsecond, value, span, |span| {
-<a href=#340 id=340 data-nosnippet>340</a>                span.try_microseconds(value)
-<a href=#341 id=341 data-nosnippet>341</a>            })<span class="question-mark">?</span>;
-<a href=#342 id=342 data-nosnippet>342</a>        }
-<a href=#343 id=343 data-nosnippet>343</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Nanosecond.as_usize()] != <span class="number">0 </span>{
-<a href=#344 id=344 data-nosnippet>344</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Nanosecond)<span class="question-mark">?</span>;
-<a href=#345 id=345 data-nosnippet>345</a>            span = set_time_unit(Unit::Nanosecond, value, span, |span| {
-<a href=#346 id=346 data-nosnippet>346</a>                span.try_nanoseconds(value)
-<a href=#347 id=347 data-nosnippet>347</a>            })<span class="question-mark">?</span>;
-<a href=#348 id=348 data-nosnippet>348</a>        }
-<a href=#349 id=349 data-nosnippet>349</a>
-<a href=#350 id=350 data-nosnippet>350</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(fraction) = <span class="self">self</span>.get_fraction()<span class="question-mark">? </span>{
-<a href=#351 id=351 data-nosnippet>351</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(min)<span class="question-mark">?</span>;
-<a href=#352 id=352 data-nosnippet>352</a>            span = fractional_time_to_span(min, value, fraction, span)<span class="question-mark">?</span>;
-<a href=#353 id=353 data-nosnippet>353</a>        }
-<a href=#354 id=354 data-nosnippet>354</a>
-<a href=#355 id=355 data-nosnippet>355</a>        <span class="prelude-val">Ok</span>(span)
-<a href=#356 id=356 data-nosnippet>356</a>    }
-<a href=#357 id=357 data-nosnippet>357</a>
-<a href=#358 id=358 data-nosnippet>358</a>    <span class="doccomment">/// Convert these duration components to a `SignedDuration`.
-<a href=#359 id=359 data-nosnippet>359</a>    ///
-<a href=#360 id=360 data-nosnippet>360</a>    /// # Errors
-<a href=#361 id=361 data-nosnippet>361</a>    ///
-<a href=#362 id=362 data-nosnippet>362</a>    /// If the total number of nanoseconds represented by all units combined
-<a href=#363 id=363 data-nosnippet>363</a>    /// exceeds what can bit in a 96-bit signed integer, then an error is
-<a href=#364 id=364 data-nosnippet>364</a>    /// returned.
-<a href=#365 id=365 data-nosnippet>365</a>    ///
-<a href=#366 id=366 data-nosnippet>366</a>    /// An error is also returned if any calendar units (days or greater) were
-<a href=#367 id=367 data-nosnippet>367</a>    /// set or if no units were set.
-<a href=#368 id=368 data-nosnippet>368</a>    </span><span class="attr">#[cfg_attr(feature = <span class="string">"perf-inline"</span>, inline(always))]
-<a href=#369 id=369 data-nosnippet>369</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>to_signed_duration(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;SignedDuration, Error&gt; {
-<a href=#370 id=370 data-nosnippet>370</a>        <span class="comment">// When every unit value is less than this, *and* there is
-<a href=#371 id=371 data-nosnippet>371</a>        // no fractional component, then we trigger a fast path that
-<a href=#372 id=372 data-nosnippet>372</a>        // doesn't need to bother with error handling and careful
-<a href=#373 id=373 data-nosnippet>373</a>        // handling of the sign.
-<a href=#374 id=374 data-nosnippet>374</a>        //
-<a href=#375 id=375 data-nosnippet>375</a>        // Why `999`? Well, I think it's nice to use one limit for all
-<a href=#376 id=376 data-nosnippet>376</a>        // units to make the comparisons simpler (although we could
-<a href=#377 id=377 data-nosnippet>377</a>        // use more targeted values to admit more cases, I didn't try
-<a href=#378 id=378 data-nosnippet>378</a>        // that). But specifically, this means we can have `999ms 999us
-<a href=#379 id=379 data-nosnippet>379</a>        // 999ns` as a maximal subsecond value without overflowing
-<a href=#380 id=380 data-nosnippet>380</a>        // the nanosecond component of a `SignedDuration`. This lets
-<a href=#381 id=381 data-nosnippet>381</a>        // us "just do math" without needing to check each result and
-<a href=#382 id=382 data-nosnippet>382</a>        // handle errors.
-<a href=#383 id=383 data-nosnippet>383</a>        </span><span class="kw">const </span>LIMIT: u64 = <span class="number">999</span>;
-<a href=#384 id=384 data-nosnippet>384</a>
-<a href=#385 id=385 data-nosnippet>385</a>        <span class="kw">if </span><span class="self">self</span>.fraction.is_some()
-<a href=#386 id=386 data-nosnippet>386</a>            || <span class="self">self</span>.values[..Unit::Day.as_usize()]
-<a href=#387 id=387 data-nosnippet>387</a>                .iter()
-<a href=#388 id=388 data-nosnippet>388</a>                .any(|<span class="kw-2">&amp;</span>value| value &gt; LIMIT)
-<a href=#389 id=389 data-nosnippet>389</a>            || <span class="self">self</span>.max.map_or(<span class="bool-val">true</span>, |max| max &gt; Unit::Hour)
-<a href=#390 id=390 data-nosnippet>390</a>        {
-<a href=#391 id=391 data-nosnippet>391</a>            <span class="kw">return </span><span class="self">self</span>.to_signed_duration_general();
-<a href=#392 id=392 data-nosnippet>392</a>        }
-<a href=#393 id=393 data-nosnippet>393</a>
-<a href=#394 id=394 data-nosnippet>394</a>        <span class="kw">let </span>hours = <span class="self">self</span>.values[Unit::Hour.as_usize()] <span class="kw">as </span>i64;
-<a href=#395 id=395 data-nosnippet>395</a>        <span class="kw">let </span>mins = <span class="self">self</span>.values[Unit::Minute.as_usize()] <span class="kw">as </span>i64;
-<a href=#396 id=396 data-nosnippet>396</a>        <span class="kw">let </span>secs = <span class="self">self</span>.values[Unit::Second.as_usize()] <span class="kw">as </span>i64;
-<a href=#397 id=397 data-nosnippet>397</a>        <span class="kw">let </span>millis = <span class="self">self</span>.values[Unit::Millisecond.as_usize()] <span class="kw">as </span>i32;
-<a href=#398 id=398 data-nosnippet>398</a>        <span class="kw">let </span>micros = <span class="self">self</span>.values[Unit::Microsecond.as_usize()] <span class="kw">as </span>i32;
-<a href=#399 id=399 data-nosnippet>399</a>        <span class="kw">let </span>nanos = <span class="self">self</span>.values[Unit::Nanosecond.as_usize()] <span class="kw">as </span>i32;
-<a href=#400 id=400 data-nosnippet>400</a>
-<a href=#401 id=401 data-nosnippet>401</a>        <span class="kw">let </span>total_secs = (hours * <span class="number">3600</span>) + (mins * <span class="number">60</span>) + secs;
-<a href=#402 id=402 data-nosnippet>402</a>        <span class="kw">let </span>total_nanos = (millis * <span class="number">1_000_000</span>) + (micros * <span class="number">1_000</span>) + nanos;
-<a href=#403 id=403 data-nosnippet>403</a>        <span class="kw">let </span><span class="kw-2">mut </span>sdur =
-<a href=#404 id=404 data-nosnippet>404</a>            SignedDuration::new_without_nano_overflow(total_secs, total_nanos);
-<a href=#405 id=405 data-nosnippet>405</a>        <span class="kw">if </span><span class="self">self</span>.get_sign().is_negative() {
-<a href=#406 id=406 data-nosnippet>406</a>            sdur = -sdur;
-<a href=#407 id=407 data-nosnippet>407</a>        }
-<a href=#408 id=408 data-nosnippet>408</a>
-<a href=#409 id=409 data-nosnippet>409</a>        <span class="prelude-val">Ok</span>(sdur)
-<a href=#410 id=410 data-nosnippet>410</a>    }
-<a href=#411 id=411 data-nosnippet>411</a>
-<a href=#412 id=412 data-nosnippet>412</a>    <span class="doccomment">/// The "general" implementation of `DurationUnits::to_signed_duration`.
-<a href=#413 id=413 data-nosnippet>413</a>    ///
-<a href=#414 id=414 data-nosnippet>414</a>    /// This handles all possible cases, including fractional units, with good
-<a href=#415 id=415 data-nosnippet>415</a>    /// error handling. Basically, we take this path when we think an error
-<a href=#416 id=416 data-nosnippet>416</a>    /// _could_ occur. But this function is more bloaty and does more work, so
-<a href=#417 id=417 data-nosnippet>417</a>    /// the more it can be avoided, the better.
-<a href=#418 id=418 data-nosnippet>418</a>    </span><span class="attr">#[cold]
-<a href=#419 id=419 data-nosnippet>419</a>    #[inline(never)]
-<a href=#420 id=420 data-nosnippet>420</a>    </span><span class="kw">fn </span>to_signed_duration_general(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;SignedDuration, Error&gt; {
-<a href=#421 id=421 data-nosnippet>421</a>        <span class="kw">let </span>(min, max) = <span class="self">self</span>.get_min_max_units()<span class="question-mark">?</span>;
-<a href=#422 id=422 data-nosnippet>422</a>        <span class="kw">if </span>max &gt; Unit::Hour {
-<a href=#423 id=423 data-nosnippet>423</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::NotAllowedCalendarUnit { unit: max }));
-<a href=#424 id=424 data-nosnippet>424</a>        }
-<a href=#425 id=425 data-nosnippet>425</a>
-<a href=#426 id=426 data-nosnippet>426</a>        <span class="kw">let </span><span class="kw-2">mut </span>sdur = SignedDuration::ZERO;
-<a href=#427 id=427 data-nosnippet>427</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Hour.as_usize()] != <span class="number">0 </span>{
-<a href=#428 id=428 data-nosnippet>428</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Hour)<span class="question-mark">?</span>;
-<a href=#429 id=429 data-nosnippet>429</a>            sdur = SignedDuration::try_from_hours(value)
-<a href=#430 id=430 data-nosnippet>430</a>                .and_then(|nanos| sdur.checked_add(nanos))
-<a href=#431 id=431 data-nosnippet>431</a>                .ok_or(E::OverflowForUnit { unit: Unit::Hour })<span class="question-mark">?</span>;
-<a href=#432 id=432 data-nosnippet>432</a>        }
-<a href=#433 id=433 data-nosnippet>433</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Minute.as_usize()] != <span class="number">0 </span>{
-<a href=#434 id=434 data-nosnippet>434</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Minute)<span class="question-mark">?</span>;
-<a href=#435 id=435 data-nosnippet>435</a>            sdur = SignedDuration::try_from_mins(value)
-<a href=#436 id=436 data-nosnippet>436</a>                .and_then(|nanos| sdur.checked_add(nanos))
-<a href=#437 id=437 data-nosnippet>437</a>                .ok_or(E::OverflowForUnit { unit: Unit::Minute })<span class="question-mark">?</span>;
-<a href=#438 id=438 data-nosnippet>438</a>        }
-<a href=#439 id=439 data-nosnippet>439</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Second.as_usize()] != <span class="number">0 </span>{
-<a href=#440 id=440 data-nosnippet>440</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Second)<span class="question-mark">?</span>;
-<a href=#441 id=441 data-nosnippet>441</a>            sdur = SignedDuration::from_secs(value)
-<a href=#442 id=442 data-nosnippet>442</a>                .checked_add(sdur)
-<a href=#443 id=443 data-nosnippet>443</a>                .ok_or(E::OverflowForUnit { unit: Unit::Second })<span class="question-mark">?</span>;
-<a href=#444 id=444 data-nosnippet>444</a>        }
-<a href=#445 id=445 data-nosnippet>445</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Millisecond.as_usize()] != <span class="number">0 </span>{
-<a href=#446 id=446 data-nosnippet>446</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Millisecond)<span class="question-mark">?</span>;
-<a href=#447 id=447 data-nosnippet>447</a>            sdur = SignedDuration::from_millis(value)
-<a href=#448 id=448 data-nosnippet>448</a>                .checked_add(sdur)
-<a href=#449 id=449 data-nosnippet>449</a>                .ok_or(E::OverflowForUnit { unit: Unit::Millisecond })<span class="question-mark">?</span>;
+<a href=#319 id=319 data-nosnippet>319</a>        <span class="comment">// For the units below, a bigger unit may have exceeded its limit and
+<a href=#320 id=320 data-nosnippet>320</a>        // overflowed into them. So we need to add to whatever is already on
+<a href=#321 id=321 data-nosnippet>321</a>        // the span. Otherwise, we'd clobber the excess from the bigger unit.
+<a href=#322 id=322 data-nosnippet>322</a>        </span><span class="kw">if </span><span class="self">self</span>.values[Unit::Minute.as_usize()] != <span class="number">0 </span>{
+<a href=#323 id=323 data-nosnippet>323</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Minute)<span class="question-mark">?</span>;
+<a href=#324 id=324 data-nosnippet>324</a>            span = set_time_unit(Unit::Minute, value, span, |span| {
+<a href=#325 id=325 data-nosnippet>325</a>                <span class="kw">let </span>value =
+<a href=#326 id=326 data-nosnippet>326</a>                    b::SpanMinutes::checked_add(value, span.get_minutes())<span class="question-mark">?</span>;
+<a href=#327 id=327 data-nosnippet>327</a>                span.try_minutes(value)
+<a href=#328 id=328 data-nosnippet>328</a>            })<span class="question-mark">?</span>;
+<a href=#329 id=329 data-nosnippet>329</a>        }
+<a href=#330 id=330 data-nosnippet>330</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Second.as_usize()] != <span class="number">0 </span>{
+<a href=#331 id=331 data-nosnippet>331</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Second)<span class="question-mark">?</span>;
+<a href=#332 id=332 data-nosnippet>332</a>            span = set_time_unit(Unit::Second, value, span, |span| {
+<a href=#333 id=333 data-nosnippet>333</a>                <span class="kw">let </span>value =
+<a href=#334 id=334 data-nosnippet>334</a>                    b::SpanSeconds::checked_add(value, span.get_seconds())<span class="question-mark">?</span>;
+<a href=#335 id=335 data-nosnippet>335</a>                span.try_seconds(value)
+<a href=#336 id=336 data-nosnippet>336</a>            })<span class="question-mark">?</span>;
+<a href=#337 id=337 data-nosnippet>337</a>        }
+<a href=#338 id=338 data-nosnippet>338</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Millisecond.as_usize()] != <span class="number">0 </span>{
+<a href=#339 id=339 data-nosnippet>339</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Millisecond)<span class="question-mark">?</span>;
+<a href=#340 id=340 data-nosnippet>340</a>            span = set_time_unit(Unit::Millisecond, value, span, |span| {
+<a href=#341 id=341 data-nosnippet>341</a>                <span class="kw">let </span>value = b::SpanMilliseconds::checked_add(
+<a href=#342 id=342 data-nosnippet>342</a>                    value,
+<a href=#343 id=343 data-nosnippet>343</a>                    span.get_milliseconds(),
+<a href=#344 id=344 data-nosnippet>344</a>                )<span class="question-mark">?</span>;
+<a href=#345 id=345 data-nosnippet>345</a>                span.try_milliseconds(value)
+<a href=#346 id=346 data-nosnippet>346</a>            })<span class="question-mark">?</span>;
+<a href=#347 id=347 data-nosnippet>347</a>        }
+<a href=#348 id=348 data-nosnippet>348</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Microsecond.as_usize()] != <span class="number">0 </span>{
+<a href=#349 id=349 data-nosnippet>349</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Microsecond)<span class="question-mark">?</span>;
+<a href=#350 id=350 data-nosnippet>350</a>            span = set_time_unit(Unit::Microsecond, value, span, |span| {
+<a href=#351 id=351 data-nosnippet>351</a>                <span class="kw">let </span>value = b::SpanMicroseconds::checked_add(
+<a href=#352 id=352 data-nosnippet>352</a>                    value,
+<a href=#353 id=353 data-nosnippet>353</a>                    span.get_microseconds(),
+<a href=#354 id=354 data-nosnippet>354</a>                )<span class="question-mark">?</span>;
+<a href=#355 id=355 data-nosnippet>355</a>                span.try_microseconds(value)
+<a href=#356 id=356 data-nosnippet>356</a>            })<span class="question-mark">?</span>;
+<a href=#357 id=357 data-nosnippet>357</a>        }
+<a href=#358 id=358 data-nosnippet>358</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Nanosecond.as_usize()] != <span class="number">0 </span>{
+<a href=#359 id=359 data-nosnippet>359</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Nanosecond)<span class="question-mark">?</span>;
+<a href=#360 id=360 data-nosnippet>360</a>            span = set_time_unit(Unit::Nanosecond, value, span, |span| {
+<a href=#361 id=361 data-nosnippet>361</a>                <span class="kw">let </span>value = b::SpanNanoseconds::checked_add(
+<a href=#362 id=362 data-nosnippet>362</a>                    value,
+<a href=#363 id=363 data-nosnippet>363</a>                    span.get_nanoseconds(),
+<a href=#364 id=364 data-nosnippet>364</a>                )<span class="question-mark">?</span>;
+<a href=#365 id=365 data-nosnippet>365</a>                span.try_nanoseconds(value)
+<a href=#366 id=366 data-nosnippet>366</a>            })<span class="question-mark">?</span>;
+<a href=#367 id=367 data-nosnippet>367</a>        }
+<a href=#368 id=368 data-nosnippet>368</a>
+<a href=#369 id=369 data-nosnippet>369</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(fraction) = <span class="self">self</span>.get_fraction()<span class="question-mark">? </span>{
+<a href=#370 id=370 data-nosnippet>370</a>            <span class="comment">// The whole number part of `min` was already set above.
+<a href=#371 id=371 data-nosnippet>371</a>            </span>span = fractional_time_to_span(min, <span class="number">0</span>, fraction, span)<span class="question-mark">?</span>;
+<a href=#372 id=372 data-nosnippet>372</a>        }
+<a href=#373 id=373 data-nosnippet>373</a>
+<a href=#374 id=374 data-nosnippet>374</a>        <span class="prelude-val">Ok</span>(span)
+<a href=#375 id=375 data-nosnippet>375</a>    }
+<a href=#376 id=376 data-nosnippet>376</a>
+<a href=#377 id=377 data-nosnippet>377</a>    <span class="doccomment">/// Convert these duration components to a `SignedDuration`.
+<a href=#378 id=378 data-nosnippet>378</a>    ///
+<a href=#379 id=379 data-nosnippet>379</a>    /// # Errors
+<a href=#380 id=380 data-nosnippet>380</a>    ///
+<a href=#381 id=381 data-nosnippet>381</a>    /// If the total number of nanoseconds represented by all units combined
+<a href=#382 id=382 data-nosnippet>382</a>    /// exceeds what can bit in a 96-bit signed integer, then an error is
+<a href=#383 id=383 data-nosnippet>383</a>    /// returned.
+<a href=#384 id=384 data-nosnippet>384</a>    ///
+<a href=#385 id=385 data-nosnippet>385</a>    /// An error is also returned if any calendar units (days or greater) were
+<a href=#386 id=386 data-nosnippet>386</a>    /// set or if no units were set.
+<a href=#387 id=387 data-nosnippet>387</a>    </span><span class="attr">#[cfg_attr(feature = <span class="string">"perf-inline"</span>, inline(always))]
+<a href=#388 id=388 data-nosnippet>388</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>to_signed_duration(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;SignedDuration, Error&gt; {
+<a href=#389 id=389 data-nosnippet>389</a>        <span class="comment">// When every unit value is less than this, *and* there is
+<a href=#390 id=390 data-nosnippet>390</a>        // no fractional component, then we trigger a fast path that
+<a href=#391 id=391 data-nosnippet>391</a>        // doesn't need to bother with error handling and careful
+<a href=#392 id=392 data-nosnippet>392</a>        // handling of the sign.
+<a href=#393 id=393 data-nosnippet>393</a>        //
+<a href=#394 id=394 data-nosnippet>394</a>        // Why `999`? Well, I think it's nice to use one limit for all
+<a href=#395 id=395 data-nosnippet>395</a>        // units to make the comparisons simpler (although we could
+<a href=#396 id=396 data-nosnippet>396</a>        // use more targeted values to admit more cases, I didn't try
+<a href=#397 id=397 data-nosnippet>397</a>        // that). But specifically, this means we can have `999ms 999us
+<a href=#398 id=398 data-nosnippet>398</a>        // 999ns` as a maximal subsecond value without overflowing
+<a href=#399 id=399 data-nosnippet>399</a>        // the nanosecond component of a `SignedDuration`. This lets
+<a href=#400 id=400 data-nosnippet>400</a>        // us "just do math" without needing to check each result and
+<a href=#401 id=401 data-nosnippet>401</a>        // handle errors.
+<a href=#402 id=402 data-nosnippet>402</a>        </span><span class="kw">const </span>LIMIT: u64 = <span class="number">999</span>;
+<a href=#403 id=403 data-nosnippet>403</a>
+<a href=#404 id=404 data-nosnippet>404</a>        <span class="kw">if </span><span class="self">self</span>.fraction.is_some()
+<a href=#405 id=405 data-nosnippet>405</a>            || <span class="self">self</span>.values[..Unit::Day.as_usize()]
+<a href=#406 id=406 data-nosnippet>406</a>                .iter()
+<a href=#407 id=407 data-nosnippet>407</a>                .any(|<span class="kw-2">&amp;</span>value| value &gt; LIMIT)
+<a href=#408 id=408 data-nosnippet>408</a>            || <span class="self">self</span>.max.map_or(<span class="bool-val">true</span>, |max| max &gt; Unit::Hour)
+<a href=#409 id=409 data-nosnippet>409</a>        {
+<a href=#410 id=410 data-nosnippet>410</a>            <span class="kw">return </span><span class="self">self</span>.to_signed_duration_general();
+<a href=#411 id=411 data-nosnippet>411</a>        }
+<a href=#412 id=412 data-nosnippet>412</a>
+<a href=#413 id=413 data-nosnippet>413</a>        <span class="kw">let </span>hours = <span class="self">self</span>.values[Unit::Hour.as_usize()] <span class="kw">as </span>i64;
+<a href=#414 id=414 data-nosnippet>414</a>        <span class="kw">let </span>mins = <span class="self">self</span>.values[Unit::Minute.as_usize()] <span class="kw">as </span>i64;
+<a href=#415 id=415 data-nosnippet>415</a>        <span class="kw">let </span>secs = <span class="self">self</span>.values[Unit::Second.as_usize()] <span class="kw">as </span>i64;
+<a href=#416 id=416 data-nosnippet>416</a>        <span class="kw">let </span>millis = <span class="self">self</span>.values[Unit::Millisecond.as_usize()] <span class="kw">as </span>i32;
+<a href=#417 id=417 data-nosnippet>417</a>        <span class="kw">let </span>micros = <span class="self">self</span>.values[Unit::Microsecond.as_usize()] <span class="kw">as </span>i32;
+<a href=#418 id=418 data-nosnippet>418</a>        <span class="kw">let </span>nanos = <span class="self">self</span>.values[Unit::Nanosecond.as_usize()] <span class="kw">as </span>i32;
+<a href=#419 id=419 data-nosnippet>419</a>
+<a href=#420 id=420 data-nosnippet>420</a>        <span class="kw">let </span>total_secs = (hours * <span class="number">3600</span>) + (mins * <span class="number">60</span>) + secs;
+<a href=#421 id=421 data-nosnippet>421</a>        <span class="kw">let </span>total_nanos = (millis * <span class="number">1_000_000</span>) + (micros * <span class="number">1_000</span>) + nanos;
+<a href=#422 id=422 data-nosnippet>422</a>        <span class="kw">let </span><span class="kw-2">mut </span>sdur = SignedDuration::new_unchecked(total_secs, total_nanos);
+<a href=#423 id=423 data-nosnippet>423</a>        <span class="kw">if </span><span class="self">self</span>.get_sign().is_negative() {
+<a href=#424 id=424 data-nosnippet>424</a>            sdur = -sdur;
+<a href=#425 id=425 data-nosnippet>425</a>        }
+<a href=#426 id=426 data-nosnippet>426</a>
+<a href=#427 id=427 data-nosnippet>427</a>        <span class="prelude-val">Ok</span>(sdur)
+<a href=#428 id=428 data-nosnippet>428</a>    }
+<a href=#429 id=429 data-nosnippet>429</a>
+<a href=#430 id=430 data-nosnippet>430</a>    <span class="doccomment">/// The "general" implementation of `DurationUnits::to_signed_duration`.
+<a href=#431 id=431 data-nosnippet>431</a>    ///
+<a href=#432 id=432 data-nosnippet>432</a>    /// This handles all possible cases, including fractional units, with good
+<a href=#433 id=433 data-nosnippet>433</a>    /// error handling. Basically, we take this path when we think an error
+<a href=#434 id=434 data-nosnippet>434</a>    /// _could_ occur. But this function is more bloaty and does more work, so
+<a href=#435 id=435 data-nosnippet>435</a>    /// the more it can be avoided, the better.
+<a href=#436 id=436 data-nosnippet>436</a>    </span><span class="attr">#[cold]
+<a href=#437 id=437 data-nosnippet>437</a>    #[inline(never)]
+<a href=#438 id=438 data-nosnippet>438</a>    </span><span class="kw">fn </span>to_signed_duration_general(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;SignedDuration, Error&gt; {
+<a href=#439 id=439 data-nosnippet>439</a>        <span class="kw">let </span>(min, max) = <span class="self">self</span>.get_min_max_units()<span class="question-mark">?</span>;
+<a href=#440 id=440 data-nosnippet>440</a>        <span class="kw">if </span>max &gt; Unit::Hour {
+<a href=#441 id=441 data-nosnippet>441</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::NotAllowedCalendarUnit { unit: max }));
+<a href=#442 id=442 data-nosnippet>442</a>        }
+<a href=#443 id=443 data-nosnippet>443</a>
+<a href=#444 id=444 data-nosnippet>444</a>        <span class="kw">let </span><span class="kw-2">mut </span>sdur = SignedDuration::ZERO;
+<a href=#445 id=445 data-nosnippet>445</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Hour.as_usize()] != <span class="number">0 </span>{
+<a href=#446 id=446 data-nosnippet>446</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Hour)<span class="question-mark">?</span>;
+<a href=#447 id=447 data-nosnippet>447</a>            sdur = SignedDuration::try_from_hours(value)
+<a href=#448 id=448 data-nosnippet>448</a>                .and_then(|nanos| sdur.checked_add(nanos))
+<a href=#449 id=449 data-nosnippet>449</a>                .ok_or(E::OverflowForUnit { unit: Unit::Hour })<span class="question-mark">?</span>;
 <a href=#450 id=450 data-nosnippet>450</a>        }
-<a href=#451 id=451 data-nosnippet>451</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Microsecond.as_usize()] != <span class="number">0 </span>{
-<a href=#452 id=452 data-nosnippet>452</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Microsecond)<span class="question-mark">?</span>;
-<a href=#453 id=453 data-nosnippet>453</a>            sdur = SignedDuration::from_micros(value)
-<a href=#454 id=454 data-nosnippet>454</a>                .checked_add(sdur)
-<a href=#455 id=455 data-nosnippet>455</a>                .ok_or(E::OverflowForUnit { unit: Unit::Microsecond })<span class="question-mark">?</span>;
+<a href=#451 id=451 data-nosnippet>451</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Minute.as_usize()] != <span class="number">0 </span>{
+<a href=#452 id=452 data-nosnippet>452</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Minute)<span class="question-mark">?</span>;
+<a href=#453 id=453 data-nosnippet>453</a>            sdur = SignedDuration::try_from_mins(value)
+<a href=#454 id=454 data-nosnippet>454</a>                .and_then(|nanos| sdur.checked_add(nanos))
+<a href=#455 id=455 data-nosnippet>455</a>                .ok_or(E::OverflowForUnit { unit: Unit::Minute })<span class="question-mark">?</span>;
 <a href=#456 id=456 data-nosnippet>456</a>        }
-<a href=#457 id=457 data-nosnippet>457</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Nanosecond.as_usize()] != <span class="number">0 </span>{
-<a href=#458 id=458 data-nosnippet>458</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Nanosecond)<span class="question-mark">?</span>;
-<a href=#459 id=459 data-nosnippet>459</a>            sdur = SignedDuration::from_nanos(value)
+<a href=#457 id=457 data-nosnippet>457</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Second.as_usize()] != <span class="number">0 </span>{
+<a href=#458 id=458 data-nosnippet>458</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Second)<span class="question-mark">?</span>;
+<a href=#459 id=459 data-nosnippet>459</a>            sdur = SignedDuration::from_secs(value)
 <a href=#460 id=460 data-nosnippet>460</a>                .checked_add(sdur)
-<a href=#461 id=461 data-nosnippet>461</a>                .ok_or(E::OverflowForUnit { unit: Unit::Nanosecond })<span class="question-mark">?</span>;
+<a href=#461 id=461 data-nosnippet>461</a>                .ok_or(E::OverflowForUnit { unit: Unit::Second })<span class="question-mark">?</span>;
 <a href=#462 id=462 data-nosnippet>462</a>        }
-<a href=#463 id=463 data-nosnippet>463</a>
-<a href=#464 id=464 data-nosnippet>464</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(fraction) = <span class="self">self</span>.get_fraction()<span class="question-mark">? </span>{
-<a href=#465 id=465 data-nosnippet>465</a>            sdur = sdur
-<a href=#466 id=466 data-nosnippet>466</a>                .checked_add(fractional_duration(min, fraction)<span class="question-mark">?</span>)
-<a href=#467 id=467 data-nosnippet>467</a>                .ok_or(E::OverflowForUnitFractional { unit: min })<span class="question-mark">?</span>;
+<a href=#463 id=463 data-nosnippet>463</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Millisecond.as_usize()] != <span class="number">0 </span>{
+<a href=#464 id=464 data-nosnippet>464</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Millisecond)<span class="question-mark">?</span>;
+<a href=#465 id=465 data-nosnippet>465</a>            sdur = SignedDuration::from_millis(value)
+<a href=#466 id=466 data-nosnippet>466</a>                .checked_add(sdur)
+<a href=#467 id=467 data-nosnippet>467</a>                .ok_or(E::OverflowForUnit { unit: Unit::Millisecond })<span class="question-mark">?</span>;
 <a href=#468 id=468 data-nosnippet>468</a>        }
-<a href=#469 id=469 data-nosnippet>469</a>
-<a href=#470 id=470 data-nosnippet>470</a>        <span class="prelude-val">Ok</span>(sdur)
-<a href=#471 id=471 data-nosnippet>471</a>    }
-<a href=#472 id=472 data-nosnippet>472</a>
-<a href=#473 id=473 data-nosnippet>473</a>    <span class="doccomment">/// Convert these duration components to a `core::time::Duration`.
-<a href=#474 id=474 data-nosnippet>474</a>    ///
-<a href=#475 id=475 data-nosnippet>475</a>    /// # Errors
-<a href=#476 id=476 data-nosnippet>476</a>    ///
-<a href=#477 id=477 data-nosnippet>477</a>    /// If the total number of nanoseconds represented by all units combined
-<a href=#478 id=478 data-nosnippet>478</a>    /// exceeds what can bit in a 96-bit signed integer, then an error is
-<a href=#479 id=479 data-nosnippet>479</a>    /// returned.
-<a href=#480 id=480 data-nosnippet>480</a>    ///
-<a href=#481 id=481 data-nosnippet>481</a>    /// An error is also returned if any calendar units (days or greater) were
-<a href=#482 id=482 data-nosnippet>482</a>    /// set or if no units were set.
-<a href=#483 id=483 data-nosnippet>483</a>    </span><span class="attr">#[cfg_attr(feature = <span class="string">"perf-inline"</span>, inline(always))]
-<a href=#484 id=484 data-nosnippet>484</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>to_unsigned_duration(
-<a href=#485 id=485 data-nosnippet>485</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#486 id=486 data-nosnippet>486</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;core::time::Duration, Error&gt; {
-<a href=#487 id=487 data-nosnippet>487</a>        <span class="comment">// When every unit value is less than this, *and* there is
-<a href=#488 id=488 data-nosnippet>488</a>        // no fractional component, then we trigger a fast path that
-<a href=#489 id=489 data-nosnippet>489</a>        // doesn't need to bother with error handling and careful
-<a href=#490 id=490 data-nosnippet>490</a>        // handling of the sign.
-<a href=#491 id=491 data-nosnippet>491</a>        //
-<a href=#492 id=492 data-nosnippet>492</a>        // Why `999`? Well, I think it's nice to use one limit for all
-<a href=#493 id=493 data-nosnippet>493</a>        // units to make the comparisons simpler (although we could
-<a href=#494 id=494 data-nosnippet>494</a>        // use more targeted values to admit more cases, I didn't try
-<a href=#495 id=495 data-nosnippet>495</a>        // that). But specifically, this means we can have `999ms 999us
-<a href=#496 id=496 data-nosnippet>496</a>        // 999ns` as a maximal subsecond value without overflowing
-<a href=#497 id=497 data-nosnippet>497</a>        // the nanosecond component of a `core::time::Duration`. This lets
-<a href=#498 id=498 data-nosnippet>498</a>        // us "just do math" without needing to check each result and
-<a href=#499 id=499 data-nosnippet>499</a>        // handle errors.
-<a href=#500 id=500 data-nosnippet>500</a>        </span><span class="kw">const </span>LIMIT: u64 = <span class="number">999</span>;
-<a href=#501 id=501 data-nosnippet>501</a>
-<a href=#502 id=502 data-nosnippet>502</a>        <span class="kw">if </span><span class="self">self</span>.fraction.is_some()
-<a href=#503 id=503 data-nosnippet>503</a>            || <span class="self">self</span>.values[..Unit::Day.as_usize()]
-<a href=#504 id=504 data-nosnippet>504</a>                .iter()
-<a href=#505 id=505 data-nosnippet>505</a>                .any(|<span class="kw-2">&amp;</span>value| value &gt; LIMIT)
-<a href=#506 id=506 data-nosnippet>506</a>            || <span class="self">self</span>.max.map_or(<span class="bool-val">true</span>, |max| max &gt; Unit::Hour)
-<a href=#507 id=507 data-nosnippet>507</a>            || <span class="self">self</span>.sign.is_negative()
-<a href=#508 id=508 data-nosnippet>508</a>        {
-<a href=#509 id=509 data-nosnippet>509</a>            <span class="kw">return </span><span class="self">self</span>.to_unsigned_duration_general();
-<a href=#510 id=510 data-nosnippet>510</a>        }
-<a href=#511 id=511 data-nosnippet>511</a>
-<a href=#512 id=512 data-nosnippet>512</a>        <span class="kw">let </span>hours = <span class="self">self</span>.values[Unit::Hour.as_usize()];
-<a href=#513 id=513 data-nosnippet>513</a>        <span class="kw">let </span>mins = <span class="self">self</span>.values[Unit::Minute.as_usize()];
-<a href=#514 id=514 data-nosnippet>514</a>        <span class="kw">let </span>secs = <span class="self">self</span>.values[Unit::Second.as_usize()];
-<a href=#515 id=515 data-nosnippet>515</a>        <span class="kw">let </span>millis = <span class="self">self</span>.values[Unit::Millisecond.as_usize()] <span class="kw">as </span>u32;
-<a href=#516 id=516 data-nosnippet>516</a>        <span class="kw">let </span>micros = <span class="self">self</span>.values[Unit::Microsecond.as_usize()] <span class="kw">as </span>u32;
-<a href=#517 id=517 data-nosnippet>517</a>        <span class="kw">let </span>nanos = <span class="self">self</span>.values[Unit::Nanosecond.as_usize()] <span class="kw">as </span>u32;
-<a href=#518 id=518 data-nosnippet>518</a>
-<a href=#519 id=519 data-nosnippet>519</a>        <span class="kw">let </span>total_secs = (hours * <span class="number">3600</span>) + (mins * <span class="number">60</span>) + secs;
-<a href=#520 id=520 data-nosnippet>520</a>        <span class="kw">let </span>total_nanos = (millis * <span class="number">1_000_000</span>) + (micros * <span class="number">1_000</span>) + nanos;
-<a href=#521 id=521 data-nosnippet>521</a>        <span class="kw">let </span>sdur = core::time::Duration::new(total_secs, total_nanos);
-<a href=#522 id=522 data-nosnippet>522</a>
-<a href=#523 id=523 data-nosnippet>523</a>        <span class="prelude-val">Ok</span>(sdur)
-<a href=#524 id=524 data-nosnippet>524</a>    }
-<a href=#525 id=525 data-nosnippet>525</a>
-<a href=#526 id=526 data-nosnippet>526</a>    <span class="doccomment">/// The "general" implementation of `DurationUnits::to_unsigned_duration`.
-<a href=#527 id=527 data-nosnippet>527</a>    ///
-<a href=#528 id=528 data-nosnippet>528</a>    /// This handles all possible cases, including fractional units, with good
-<a href=#529 id=529 data-nosnippet>529</a>    /// error handling. Basically, we take this path when we think an error
-<a href=#530 id=530 data-nosnippet>530</a>    /// _could_ occur. But this function is more bloaty and does more work, so
-<a href=#531 id=531 data-nosnippet>531</a>    /// the more it can be avoided, the better.
-<a href=#532 id=532 data-nosnippet>532</a>    </span><span class="attr">#[cold]
-<a href=#533 id=533 data-nosnippet>533</a>    #[inline(never)]
-<a href=#534 id=534 data-nosnippet>534</a>    </span><span class="kw">fn </span>to_unsigned_duration_general(
-<a href=#535 id=535 data-nosnippet>535</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#536 id=536 data-nosnippet>536</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;core::time::Duration, Error&gt; {
-<a href=#537 id=537 data-nosnippet>537</a>        <span class="attr">#[inline]
-<a href=#538 id=538 data-nosnippet>538</a>        </span><span class="kw">const fn </span>try_from_hours(hours: u64) -&gt; <span class="prelude-ty">Option</span>&lt;core::time::Duration&gt; {
-<a href=#539 id=539 data-nosnippet>539</a>            <span class="comment">// OK because (SECS_PER_MINUTE*MINS_PER_HOUR)!={-1,0}.
-<a href=#540 id=540 data-nosnippet>540</a>            </span><span class="kw">const </span>MAX_HOUR: u64 = u64::MAX / (<span class="number">60 </span>* <span class="number">60</span>);
-<a href=#541 id=541 data-nosnippet>541</a>            <span class="kw">if </span>hours &gt; MAX_HOUR {
-<a href=#542 id=542 data-nosnippet>542</a>                <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#543 id=543 data-nosnippet>543</a>            }
-<a href=#544 id=544 data-nosnippet>544</a>            <span class="prelude-val">Some</span>(core::time::Duration::from_secs(hours * <span class="number">60 </span>* <span class="number">60</span>))
-<a href=#545 id=545 data-nosnippet>545</a>        }
-<a href=#546 id=546 data-nosnippet>546</a>
-<a href=#547 id=547 data-nosnippet>547</a>        <span class="attr">#[inline]
-<a href=#548 id=548 data-nosnippet>548</a>        </span><span class="kw">const fn </span>try_from_mins(mins: u64) -&gt; <span class="prelude-ty">Option</span>&lt;core::time::Duration&gt; {
-<a href=#549 id=549 data-nosnippet>549</a>            <span class="comment">// OK because SECS_PER_MINUTE!={-1,0}.
-<a href=#550 id=550 data-nosnippet>550</a>            </span><span class="kw">const </span>MAX_MINUTE: u64 = u64::MAX / <span class="number">60</span>;
-<a href=#551 id=551 data-nosnippet>551</a>            <span class="kw">if </span>mins &gt; MAX_MINUTE {
-<a href=#552 id=552 data-nosnippet>552</a>                <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#553 id=553 data-nosnippet>553</a>            }
-<a href=#554 id=554 data-nosnippet>554</a>            <span class="prelude-val">Some</span>(core::time::Duration::from_secs(mins * <span class="number">60</span>))
-<a href=#555 id=555 data-nosnippet>555</a>        }
-<a href=#556 id=556 data-nosnippet>556</a>
-<a href=#557 id=557 data-nosnippet>557</a>        <span class="kw">if </span><span class="self">self</span>.sign.is_negative() {
-<a href=#558 id=558 data-nosnippet>558</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::NotAllowedNegative));
-<a href=#559 id=559 data-nosnippet>559</a>        }
-<a href=#560 id=560 data-nosnippet>560</a>
-<a href=#561 id=561 data-nosnippet>561</a>        <span class="kw">let </span>(min, max) = <span class="self">self</span>.get_min_max_units()<span class="question-mark">?</span>;
-<a href=#562 id=562 data-nosnippet>562</a>        <span class="kw">if </span>max &gt; Unit::Hour {
-<a href=#563 id=563 data-nosnippet>563</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::NotAllowedCalendarUnit { unit: max }));
-<a href=#564 id=564 data-nosnippet>564</a>        }
-<a href=#565 id=565 data-nosnippet>565</a>
-<a href=#566 id=566 data-nosnippet>566</a>        <span class="kw">let </span><span class="kw-2">mut </span>sdur = core::time::Duration::ZERO;
-<a href=#567 id=567 data-nosnippet>567</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Hour.as_usize()] != <span class="number">0 </span>{
-<a href=#568 id=568 data-nosnippet>568</a>            <span class="kw">let </span>value = <span class="self">self</span>.values[Unit::Hour.as_usize()];
-<a href=#569 id=569 data-nosnippet>569</a>            sdur = try_from_hours(value)
-<a href=#570 id=570 data-nosnippet>570</a>                .and_then(|nanos| sdur.checked_add(nanos))
-<a href=#571 id=571 data-nosnippet>571</a>                .ok_or(E::OverflowForUnit { unit: Unit::Hour })<span class="question-mark">?</span>;
-<a href=#572 id=572 data-nosnippet>572</a>        }
-<a href=#573 id=573 data-nosnippet>573</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Minute.as_usize()] != <span class="number">0 </span>{
-<a href=#574 id=574 data-nosnippet>574</a>            <span class="kw">let </span>value = <span class="self">self</span>.values[Unit::Minute.as_usize()];
-<a href=#575 id=575 data-nosnippet>575</a>            sdur = try_from_mins(value)
-<a href=#576 id=576 data-nosnippet>576</a>                .and_then(|nanos| sdur.checked_add(nanos))
-<a href=#577 id=577 data-nosnippet>577</a>                .ok_or(E::OverflowForUnit { unit: Unit::Minute })<span class="question-mark">?</span>;
-<a href=#578 id=578 data-nosnippet>578</a>        }
-<a href=#579 id=579 data-nosnippet>579</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Second.as_usize()] != <span class="number">0 </span>{
-<a href=#580 id=580 data-nosnippet>580</a>            <span class="kw">let </span>value = <span class="self">self</span>.values[Unit::Second.as_usize()];
-<a href=#581 id=581 data-nosnippet>581</a>            sdur = core::time::Duration::from_secs(value)
-<a href=#582 id=582 data-nosnippet>582</a>                .checked_add(sdur)
-<a href=#583 id=583 data-nosnippet>583</a>                .ok_or(E::OverflowForUnit { unit: Unit::Second })<span class="question-mark">?</span>;
-<a href=#584 id=584 data-nosnippet>584</a>        }
-<a href=#585 id=585 data-nosnippet>585</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Millisecond.as_usize()] != <span class="number">0 </span>{
-<a href=#586 id=586 data-nosnippet>586</a>            <span class="kw">let </span>value = <span class="self">self</span>.values[Unit::Millisecond.as_usize()];
-<a href=#587 id=587 data-nosnippet>587</a>            sdur = core::time::Duration::from_millis(value)
-<a href=#588 id=588 data-nosnippet>588</a>                .checked_add(sdur)
-<a href=#589 id=589 data-nosnippet>589</a>                .ok_or(E::OverflowForUnit { unit: Unit::Millisecond })<span class="question-mark">?</span>;
+<a href=#469 id=469 data-nosnippet>469</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Microsecond.as_usize()] != <span class="number">0 </span>{
+<a href=#470 id=470 data-nosnippet>470</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Microsecond)<span class="question-mark">?</span>;
+<a href=#471 id=471 data-nosnippet>471</a>            sdur = SignedDuration::from_micros(value)
+<a href=#472 id=472 data-nosnippet>472</a>                .checked_add(sdur)
+<a href=#473 id=473 data-nosnippet>473</a>                .ok_or(E::OverflowForUnit { unit: Unit::Microsecond })<span class="question-mark">?</span>;
+<a href=#474 id=474 data-nosnippet>474</a>        }
+<a href=#475 id=475 data-nosnippet>475</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Nanosecond.as_usize()] != <span class="number">0 </span>{
+<a href=#476 id=476 data-nosnippet>476</a>            <span class="kw">let </span>value = <span class="self">self</span>.get_unit_value(Unit::Nanosecond)<span class="question-mark">?</span>;
+<a href=#477 id=477 data-nosnippet>477</a>            sdur = SignedDuration::from_nanos(value)
+<a href=#478 id=478 data-nosnippet>478</a>                .checked_add(sdur)
+<a href=#479 id=479 data-nosnippet>479</a>                .ok_or(E::OverflowForUnit { unit: Unit::Nanosecond })<span class="question-mark">?</span>;
+<a href=#480 id=480 data-nosnippet>480</a>        }
+<a href=#481 id=481 data-nosnippet>481</a>
+<a href=#482 id=482 data-nosnippet>482</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(fraction) = <span class="self">self</span>.get_fraction()<span class="question-mark">? </span>{
+<a href=#483 id=483 data-nosnippet>483</a>            sdur = sdur
+<a href=#484 id=484 data-nosnippet>484</a>                .checked_add(fractional_duration(min, fraction)<span class="question-mark">?</span>)
+<a href=#485 id=485 data-nosnippet>485</a>                .ok_or(E::OverflowForUnitFractional { unit: min })<span class="question-mark">?</span>;
+<a href=#486 id=486 data-nosnippet>486</a>        }
+<a href=#487 id=487 data-nosnippet>487</a>
+<a href=#488 id=488 data-nosnippet>488</a>        <span class="prelude-val">Ok</span>(sdur)
+<a href=#489 id=489 data-nosnippet>489</a>    }
+<a href=#490 id=490 data-nosnippet>490</a>
+<a href=#491 id=491 data-nosnippet>491</a>    <span class="doccomment">/// Convert these duration components to a `core::time::Duration`.
+<a href=#492 id=492 data-nosnippet>492</a>    ///
+<a href=#493 id=493 data-nosnippet>493</a>    /// # Errors
+<a href=#494 id=494 data-nosnippet>494</a>    ///
+<a href=#495 id=495 data-nosnippet>495</a>    /// If the total number of nanoseconds represented by all units combined
+<a href=#496 id=496 data-nosnippet>496</a>    /// exceeds what can bit in a 96-bit signed integer, then an error is
+<a href=#497 id=497 data-nosnippet>497</a>    /// returned.
+<a href=#498 id=498 data-nosnippet>498</a>    ///
+<a href=#499 id=499 data-nosnippet>499</a>    /// An error is also returned if any calendar units (days or greater) were
+<a href=#500 id=500 data-nosnippet>500</a>    /// set or if no units were set.
+<a href=#501 id=501 data-nosnippet>501</a>    </span><span class="attr">#[cfg_attr(feature = <span class="string">"perf-inline"</span>, inline(always))]
+<a href=#502 id=502 data-nosnippet>502</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>to_unsigned_duration(
+<a href=#503 id=503 data-nosnippet>503</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#504 id=504 data-nosnippet>504</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;core::time::Duration, Error&gt; {
+<a href=#505 id=505 data-nosnippet>505</a>        <span class="comment">// When every unit value is less than this, *and* there is
+<a href=#506 id=506 data-nosnippet>506</a>        // no fractional component, then we trigger a fast path that
+<a href=#507 id=507 data-nosnippet>507</a>        // doesn't need to bother with error handling and careful
+<a href=#508 id=508 data-nosnippet>508</a>        // handling of the sign.
+<a href=#509 id=509 data-nosnippet>509</a>        //
+<a href=#510 id=510 data-nosnippet>510</a>        // Why `999`? Well, I think it's nice to use one limit for all
+<a href=#511 id=511 data-nosnippet>511</a>        // units to make the comparisons simpler (although we could
+<a href=#512 id=512 data-nosnippet>512</a>        // use more targeted values to admit more cases, I didn't try
+<a href=#513 id=513 data-nosnippet>513</a>        // that). But specifically, this means we can have `999ms 999us
+<a href=#514 id=514 data-nosnippet>514</a>        // 999ns` as a maximal subsecond value without overflowing
+<a href=#515 id=515 data-nosnippet>515</a>        // the nanosecond component of a `core::time::Duration`. This lets
+<a href=#516 id=516 data-nosnippet>516</a>        // us "just do math" without needing to check each result and
+<a href=#517 id=517 data-nosnippet>517</a>        // handle errors.
+<a href=#518 id=518 data-nosnippet>518</a>        </span><span class="kw">const </span>LIMIT: u64 = <span class="number">999</span>;
+<a href=#519 id=519 data-nosnippet>519</a>
+<a href=#520 id=520 data-nosnippet>520</a>        <span class="kw">if </span><span class="self">self</span>.fraction.is_some()
+<a href=#521 id=521 data-nosnippet>521</a>            || <span class="self">self</span>.values[..Unit::Day.as_usize()]
+<a href=#522 id=522 data-nosnippet>522</a>                .iter()
+<a href=#523 id=523 data-nosnippet>523</a>                .any(|<span class="kw-2">&amp;</span>value| value &gt; LIMIT)
+<a href=#524 id=524 data-nosnippet>524</a>            || <span class="self">self</span>.max.map_or(<span class="bool-val">true</span>, |max| max &gt; Unit::Hour)
+<a href=#525 id=525 data-nosnippet>525</a>            || <span class="self">self</span>.sign.is_negative()
+<a href=#526 id=526 data-nosnippet>526</a>        {
+<a href=#527 id=527 data-nosnippet>527</a>            <span class="kw">return </span><span class="self">self</span>.to_unsigned_duration_general();
+<a href=#528 id=528 data-nosnippet>528</a>        }
+<a href=#529 id=529 data-nosnippet>529</a>
+<a href=#530 id=530 data-nosnippet>530</a>        <span class="kw">let </span>hours = <span class="self">self</span>.values[Unit::Hour.as_usize()];
+<a href=#531 id=531 data-nosnippet>531</a>        <span class="kw">let </span>mins = <span class="self">self</span>.values[Unit::Minute.as_usize()];
+<a href=#532 id=532 data-nosnippet>532</a>        <span class="kw">let </span>secs = <span class="self">self</span>.values[Unit::Second.as_usize()];
+<a href=#533 id=533 data-nosnippet>533</a>        <span class="kw">let </span>millis = <span class="self">self</span>.values[Unit::Millisecond.as_usize()] <span class="kw">as </span>u32;
+<a href=#534 id=534 data-nosnippet>534</a>        <span class="kw">let </span>micros = <span class="self">self</span>.values[Unit::Microsecond.as_usize()] <span class="kw">as </span>u32;
+<a href=#535 id=535 data-nosnippet>535</a>        <span class="kw">let </span>nanos = <span class="self">self</span>.values[Unit::Nanosecond.as_usize()] <span class="kw">as </span>u32;
+<a href=#536 id=536 data-nosnippet>536</a>
+<a href=#537 id=537 data-nosnippet>537</a>        <span class="kw">let </span>total_secs = (hours * <span class="number">3600</span>) + (mins * <span class="number">60</span>) + secs;
+<a href=#538 id=538 data-nosnippet>538</a>        <span class="kw">let </span>total_nanos = (millis * <span class="number">1_000_000</span>) + (micros * <span class="number">1_000</span>) + nanos;
+<a href=#539 id=539 data-nosnippet>539</a>        <span class="kw">let </span>sdur = core::time::Duration::new(total_secs, total_nanos);
+<a href=#540 id=540 data-nosnippet>540</a>
+<a href=#541 id=541 data-nosnippet>541</a>        <span class="prelude-val">Ok</span>(sdur)
+<a href=#542 id=542 data-nosnippet>542</a>    }
+<a href=#543 id=543 data-nosnippet>543</a>
+<a href=#544 id=544 data-nosnippet>544</a>    <span class="doccomment">/// The "general" implementation of `DurationUnits::to_unsigned_duration`.
+<a href=#545 id=545 data-nosnippet>545</a>    ///
+<a href=#546 id=546 data-nosnippet>546</a>    /// This handles all possible cases, including fractional units, with good
+<a href=#547 id=547 data-nosnippet>547</a>    /// error handling. Basically, we take this path when we think an error
+<a href=#548 id=548 data-nosnippet>548</a>    /// _could_ occur. But this function is more bloaty and does more work, so
+<a href=#549 id=549 data-nosnippet>549</a>    /// the more it can be avoided, the better.
+<a href=#550 id=550 data-nosnippet>550</a>    </span><span class="attr">#[cold]
+<a href=#551 id=551 data-nosnippet>551</a>    #[inline(never)]
+<a href=#552 id=552 data-nosnippet>552</a>    </span><span class="kw">fn </span>to_unsigned_duration_general(
+<a href=#553 id=553 data-nosnippet>553</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#554 id=554 data-nosnippet>554</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;core::time::Duration, Error&gt; {
+<a href=#555 id=555 data-nosnippet>555</a>        <span class="attr">#[inline]
+<a href=#556 id=556 data-nosnippet>556</a>        </span><span class="kw">const fn </span>try_from_hours(hours: u64) -&gt; <span class="prelude-ty">Option</span>&lt;core::time::Duration&gt; {
+<a href=#557 id=557 data-nosnippet>557</a>            <span class="comment">// OK because (SECS_PER_MINUTE*MINS_PER_HOUR)!={-1,0}.
+<a href=#558 id=558 data-nosnippet>558</a>            </span><span class="kw">const </span>MAX_HOUR: u64 = u64::MAX / (<span class="number">60 </span>* <span class="number">60</span>);
+<a href=#559 id=559 data-nosnippet>559</a>            <span class="kw">if </span>hours &gt; MAX_HOUR {
+<a href=#560 id=560 data-nosnippet>560</a>                <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#561 id=561 data-nosnippet>561</a>            }
+<a href=#562 id=562 data-nosnippet>562</a>            <span class="prelude-val">Some</span>(core::time::Duration::from_secs(hours * <span class="number">60 </span>* <span class="number">60</span>))
+<a href=#563 id=563 data-nosnippet>563</a>        }
+<a href=#564 id=564 data-nosnippet>564</a>
+<a href=#565 id=565 data-nosnippet>565</a>        <span class="attr">#[inline]
+<a href=#566 id=566 data-nosnippet>566</a>        </span><span class="kw">const fn </span>try_from_mins(mins: u64) -&gt; <span class="prelude-ty">Option</span>&lt;core::time::Duration&gt; {
+<a href=#567 id=567 data-nosnippet>567</a>            <span class="comment">// OK because SECS_PER_MINUTE!={-1,0}.
+<a href=#568 id=568 data-nosnippet>568</a>            </span><span class="kw">const </span>MAX_MINUTE: u64 = u64::MAX / <span class="number">60</span>;
+<a href=#569 id=569 data-nosnippet>569</a>            <span class="kw">if </span>mins &gt; MAX_MINUTE {
+<a href=#570 id=570 data-nosnippet>570</a>                <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#571 id=571 data-nosnippet>571</a>            }
+<a href=#572 id=572 data-nosnippet>572</a>            <span class="prelude-val">Some</span>(core::time::Duration::from_secs(mins * <span class="number">60</span>))
+<a href=#573 id=573 data-nosnippet>573</a>        }
+<a href=#574 id=574 data-nosnippet>574</a>
+<a href=#575 id=575 data-nosnippet>575</a>        <span class="kw">if </span><span class="self">self</span>.sign.is_negative() {
+<a href=#576 id=576 data-nosnippet>576</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::NotAllowedNegative));
+<a href=#577 id=577 data-nosnippet>577</a>        }
+<a href=#578 id=578 data-nosnippet>578</a>
+<a href=#579 id=579 data-nosnippet>579</a>        <span class="kw">let </span>(min, max) = <span class="self">self</span>.get_min_max_units()<span class="question-mark">?</span>;
+<a href=#580 id=580 data-nosnippet>580</a>        <span class="kw">if </span>max &gt; Unit::Hour {
+<a href=#581 id=581 data-nosnippet>581</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::NotAllowedCalendarUnit { unit: max }));
+<a href=#582 id=582 data-nosnippet>582</a>        }
+<a href=#583 id=583 data-nosnippet>583</a>
+<a href=#584 id=584 data-nosnippet>584</a>        <span class="kw">let </span><span class="kw-2">mut </span>sdur = core::time::Duration::ZERO;
+<a href=#585 id=585 data-nosnippet>585</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Hour.as_usize()] != <span class="number">0 </span>{
+<a href=#586 id=586 data-nosnippet>586</a>            <span class="kw">let </span>value = <span class="self">self</span>.values[Unit::Hour.as_usize()];
+<a href=#587 id=587 data-nosnippet>587</a>            sdur = try_from_hours(value)
+<a href=#588 id=588 data-nosnippet>588</a>                .and_then(|nanos| sdur.checked_add(nanos))
+<a href=#589 id=589 data-nosnippet>589</a>                .ok_or(E::OverflowForUnit { unit: Unit::Hour })<span class="question-mark">?</span>;
 <a href=#590 id=590 data-nosnippet>590</a>        }
-<a href=#591 id=591 data-nosnippet>591</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Microsecond.as_usize()] != <span class="number">0 </span>{
-<a href=#592 id=592 data-nosnippet>592</a>            <span class="kw">let </span>value = <span class="self">self</span>.values[Unit::Microsecond.as_usize()];
-<a href=#593 id=593 data-nosnippet>593</a>            sdur = core::time::Duration::from_micros(value)
-<a href=#594 id=594 data-nosnippet>594</a>                .checked_add(sdur)
-<a href=#595 id=595 data-nosnippet>595</a>                .ok_or(E::OverflowForUnit { unit: Unit::Microsecond })<span class="question-mark">?</span>;
+<a href=#591 id=591 data-nosnippet>591</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Minute.as_usize()] != <span class="number">0 </span>{
+<a href=#592 id=592 data-nosnippet>592</a>            <span class="kw">let </span>value = <span class="self">self</span>.values[Unit::Minute.as_usize()];
+<a href=#593 id=593 data-nosnippet>593</a>            sdur = try_from_mins(value)
+<a href=#594 id=594 data-nosnippet>594</a>                .and_then(|nanos| sdur.checked_add(nanos))
+<a href=#595 id=595 data-nosnippet>595</a>                .ok_or(E::OverflowForUnit { unit: Unit::Minute })<span class="question-mark">?</span>;
 <a href=#596 id=596 data-nosnippet>596</a>        }
-<a href=#597 id=597 data-nosnippet>597</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Nanosecond.as_usize()] != <span class="number">0 </span>{
-<a href=#598 id=598 data-nosnippet>598</a>            <span class="kw">let </span>value = <span class="self">self</span>.values[Unit::Nanosecond.as_usize()];
-<a href=#599 id=599 data-nosnippet>599</a>            sdur = core::time::Duration::from_nanos(value)
+<a href=#597 id=597 data-nosnippet>597</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Second.as_usize()] != <span class="number">0 </span>{
+<a href=#598 id=598 data-nosnippet>598</a>            <span class="kw">let </span>value = <span class="self">self</span>.values[Unit::Second.as_usize()];
+<a href=#599 id=599 data-nosnippet>599</a>            sdur = core::time::Duration::from_secs(value)
 <a href=#600 id=600 data-nosnippet>600</a>                .checked_add(sdur)
-<a href=#601 id=601 data-nosnippet>601</a>                .ok_or(E::OverflowForUnit { unit: Unit::Nanosecond })<span class="question-mark">?</span>;
+<a href=#601 id=601 data-nosnippet>601</a>                .ok_or(E::OverflowForUnit { unit: Unit::Second })<span class="question-mark">?</span>;
 <a href=#602 id=602 data-nosnippet>602</a>        }
-<a href=#603 id=603 data-nosnippet>603</a>
-<a href=#604 id=604 data-nosnippet>604</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(fraction) = <span class="self">self</span>.get_fraction()<span class="question-mark">? </span>{
-<a href=#605 id=605 data-nosnippet>605</a>            sdur = sdur
-<a href=#606 id=606 data-nosnippet>606</a>                .checked_add(
-<a href=#607 id=607 data-nosnippet>607</a>                    fractional_duration(min, fraction)<span class="question-mark">?</span>.unsigned_abs(),
-<a href=#608 id=608 data-nosnippet>608</a>                )
-<a href=#609 id=609 data-nosnippet>609</a>                .ok_or(E::OverflowForUnitFractional { unit: Unit::Hour })<span class="question-mark">?</span>;
-<a href=#610 id=610 data-nosnippet>610</a>        }
-<a href=#611 id=611 data-nosnippet>611</a>
-<a href=#612 id=612 data-nosnippet>612</a>        <span class="prelude-val">Ok</span>(sdur)
-<a href=#613 id=613 data-nosnippet>613</a>    }
-<a href=#614 id=614 data-nosnippet>614</a>
-<a href=#615 id=615 data-nosnippet>615</a>    <span class="doccomment">/// Returns the minimum unit set.
-<a href=#616 id=616 data-nosnippet>616</a>    ///
-<a href=#617 id=617 data-nosnippet>617</a>    /// This only returns `None` when no units have been set.
-<a href=#618 id=618 data-nosnippet>618</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>get_min(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;Unit&gt; {
-<a href=#619 id=619 data-nosnippet>619</a>        <span class="self">self</span>.min
-<a href=#620 id=620 data-nosnippet>620</a>    }
+<a href=#603 id=603 data-nosnippet>603</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Millisecond.as_usize()] != <span class="number">0 </span>{
+<a href=#604 id=604 data-nosnippet>604</a>            <span class="kw">let </span>value = <span class="self">self</span>.values[Unit::Millisecond.as_usize()];
+<a href=#605 id=605 data-nosnippet>605</a>            sdur = core::time::Duration::from_millis(value)
+<a href=#606 id=606 data-nosnippet>606</a>                .checked_add(sdur)
+<a href=#607 id=607 data-nosnippet>607</a>                .ok_or(E::OverflowForUnit { unit: Unit::Millisecond })<span class="question-mark">?</span>;
+<a href=#608 id=608 data-nosnippet>608</a>        }
+<a href=#609 id=609 data-nosnippet>609</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Microsecond.as_usize()] != <span class="number">0 </span>{
+<a href=#610 id=610 data-nosnippet>610</a>            <span class="kw">let </span>value = <span class="self">self</span>.values[Unit::Microsecond.as_usize()];
+<a href=#611 id=611 data-nosnippet>611</a>            sdur = core::time::Duration::from_micros(value)
+<a href=#612 id=612 data-nosnippet>612</a>                .checked_add(sdur)
+<a href=#613 id=613 data-nosnippet>613</a>                .ok_or(E::OverflowForUnit { unit: Unit::Microsecond })<span class="question-mark">?</span>;
+<a href=#614 id=614 data-nosnippet>614</a>        }
+<a href=#615 id=615 data-nosnippet>615</a>        <span class="kw">if </span><span class="self">self</span>.values[Unit::Nanosecond.as_usize()] != <span class="number">0 </span>{
+<a href=#616 id=616 data-nosnippet>616</a>            <span class="kw">let </span>value = <span class="self">self</span>.values[Unit::Nanosecond.as_usize()];
+<a href=#617 id=617 data-nosnippet>617</a>            sdur = core::time::Duration::from_nanos(value)
+<a href=#618 id=618 data-nosnippet>618</a>                .checked_add(sdur)
+<a href=#619 id=619 data-nosnippet>619</a>                .ok_or(E::OverflowForUnit { unit: Unit::Nanosecond })<span class="question-mark">?</span>;
+<a href=#620 id=620 data-nosnippet>620</a>        }
 <a href=#621 id=621 data-nosnippet>621</a>
-<a href=#622 id=622 data-nosnippet>622</a>    <span class="doccomment">/// Returns the minimum and maximum units set.
-<a href=#623 id=623 data-nosnippet>623</a>    ///
-<a href=#624 id=624 data-nosnippet>624</a>    /// This returns an error if no units were set. (Since this means there
-<a href=#625 id=625 data-nosnippet>625</a>    /// were no parsed duration components.)
-<a href=#626 id=626 data-nosnippet>626</a>    </span><span class="kw">fn </span>get_min_max_units(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(Unit, Unit), Error&gt; {
-<a href=#627 id=627 data-nosnippet>627</a>        <span class="kw">let </span>(<span class="prelude-val">Some</span>(min), <span class="prelude-val">Some</span>(max)) = (<span class="self">self</span>.min, <span class="self">self</span>.max) <span class="kw">else </span>{
-<a href=#628 id=628 data-nosnippet>628</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::EmptyDuration));
-<a href=#629 id=629 data-nosnippet>629</a>        };
-<a href=#630 id=630 data-nosnippet>630</a>        <span class="prelude-val">Ok</span>((min, max))
+<a href=#622 id=622 data-nosnippet>622</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(fraction) = <span class="self">self</span>.get_fraction()<span class="question-mark">? </span>{
+<a href=#623 id=623 data-nosnippet>623</a>            sdur = sdur
+<a href=#624 id=624 data-nosnippet>624</a>                .checked_add(
+<a href=#625 id=625 data-nosnippet>625</a>                    fractional_duration(min, fraction)<span class="question-mark">?</span>.unsigned_abs(),
+<a href=#626 id=626 data-nosnippet>626</a>                )
+<a href=#627 id=627 data-nosnippet>627</a>                .ok_or(E::OverflowForUnitFractional { unit: Unit::Hour })<span class="question-mark">?</span>;
+<a href=#628 id=628 data-nosnippet>628</a>        }
+<a href=#629 id=629 data-nosnippet>629</a>
+<a href=#630 id=630 data-nosnippet>630</a>        <span class="prelude-val">Ok</span>(sdur)
 <a href=#631 id=631 data-nosnippet>631</a>    }
 <a href=#632 id=632 data-nosnippet>632</a>
-<a href=#633 id=633 data-nosnippet>633</a>    <span class="doccomment">/// Returns the corresponding unit value using the set signed-ness.
-<a href=#634 id=634 data-nosnippet>634</a>    </span><span class="attr">#[cfg_attr(feature = <span class="string">"perf-inline"</span>, inline(always))]
-<a href=#635 id=635 data-nosnippet>635</a>    </span><span class="kw">fn </span>get_unit_value(<span class="kw-2">&amp;</span><span class="self">self</span>, unit: Unit) -&gt; <span class="prelude-ty">Result</span>&lt;i64, Error&gt; {
-<a href=#636 id=636 data-nosnippet>636</a>        <span class="kw">const </span>I64_MIN_ABS: u64 = i64::MIN.unsigned_abs();
-<a href=#637 id=637 data-nosnippet>637</a>
-<a href=#638 id=638 data-nosnippet>638</a>        <span class="attr">#[cold]
-<a href=#639 id=639 data-nosnippet>639</a>        #[inline(never)]
-<a href=#640 id=640 data-nosnippet>640</a>        </span><span class="kw">fn </span>general(unit: Unit, value: u64, sign: Sign) -&gt; <span class="prelude-ty">Result</span>&lt;i64, Error&gt; {
-<a href=#641 id=641 data-nosnippet>641</a>            <span class="comment">// As a weird special case, when we need to represent i64::MIN,
-<a href=#642 id=642 data-nosnippet>642</a>            // we'll have a unit value of `|i64::MIN|` as a `u64`. We can't
-<a href=#643 id=643 data-nosnippet>643</a>            // convert that to a positive `i64` first, since it will overflow.
-<a href=#644 id=644 data-nosnippet>644</a>            </span><span class="kw">if </span>sign.is_negative() &amp;&amp; value == I64_MIN_ABS {
-<a href=#645 id=645 data-nosnippet>645</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(i64::MIN);
-<a href=#646 id=646 data-nosnippet>646</a>            }
-<a href=#647 id=647 data-nosnippet>647</a>            <span class="comment">// Otherwise, if a conversion to `i64` fails, then that failure
-<a href=#648 id=648 data-nosnippet>648</a>            // is correct.
-<a href=#649 id=649 data-nosnippet>649</a>            </span><span class="kw">let </span><span class="kw-2">mut </span>value = i64::try_from(value)
-<a href=#650 id=650 data-nosnippet>650</a>                .map_err(|<span class="kw">_</span>| E::SignedOverflowForUnit { unit })<span class="question-mark">?</span>;
-<a href=#651 id=651 data-nosnippet>651</a>            <span class="kw">if </span>sign.is_negative() {
-<a href=#652 id=652 data-nosnippet>652</a>                value = value
-<a href=#653 id=653 data-nosnippet>653</a>                    .checked_neg()
-<a href=#654 id=654 data-nosnippet>654</a>                    .ok_or(E::SignedOverflowForUnit { unit })<span class="question-mark">?</span>;
-<a href=#655 id=655 data-nosnippet>655</a>            }
-<a href=#656 id=656 data-nosnippet>656</a>            <span class="prelude-val">Ok</span>(value)
-<a href=#657 id=657 data-nosnippet>657</a>        }
-<a href=#658 id=658 data-nosnippet>658</a>
-<a href=#659 id=659 data-nosnippet>659</a>        <span class="kw">let </span>sign = <span class="self">self</span>.get_sign();
-<a href=#660 id=660 data-nosnippet>660</a>        <span class="kw">let </span>value = <span class="self">self</span>.values[unit.as_usize()];
-<a href=#661 id=661 data-nosnippet>661</a>        <span class="kw">if </span>value &gt;= I64_MIN_ABS {
-<a href=#662 id=662 data-nosnippet>662</a>            <span class="kw">return </span>general(unit, value, sign);
-<a href=#663 id=663 data-nosnippet>663</a>        }
-<a href=#664 id=664 data-nosnippet>664</a>        <span class="kw">let </span><span class="kw-2">mut </span>value = value <span class="kw">as </span>i64;
-<a href=#665 id=665 data-nosnippet>665</a>        <span class="kw">if </span>sign.is_negative() {
-<a href=#666 id=666 data-nosnippet>666</a>            value = -value;
-<a href=#667 id=667 data-nosnippet>667</a>        }
-<a href=#668 id=668 data-nosnippet>668</a>        <span class="prelude-val">Ok</span>(value)
-<a href=#669 id=669 data-nosnippet>669</a>    }
-<a href=#670 id=670 data-nosnippet>670</a>
-<a href=#671 id=671 data-nosnippet>671</a>    <span class="doccomment">/// Returns the fraction using the set signed-ness.
-<a href=#672 id=672 data-nosnippet>672</a>    ///
-<a href=#673 id=673 data-nosnippet>673</a>    /// This returns `None` when no fraction has been set.
-<a href=#674 id=674 data-nosnippet>674</a>    </span><span class="kw">fn </span>get_fraction(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;i32&gt;, Error&gt; {
-<a href=#675 id=675 data-nosnippet>675</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(fraction) = <span class="self">self</span>.fraction <span class="kw">else </span>{
-<a href=#676 id=676 data-nosnippet>676</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
-<a href=#677 id=677 data-nosnippet>677</a>        };
-<a href=#678 id=678 data-nosnippet>678</a>        <span class="comment">// OK because `set_fraction` guarantees `0..=999_999_999`.
-<a href=#679 id=679 data-nosnippet>679</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>fraction = fraction <span class="kw">as </span>i32;
-<a href=#680 id=680 data-nosnippet>680</a>        <span class="kw">if </span><span class="self">self</span>.get_sign().is_negative() {
-<a href=#681 id=681 data-nosnippet>681</a>            <span class="comment">// OK because `set_fraction` guarantees `0..=999_999_999`.
-<a href=#682 id=682 data-nosnippet>682</a>            </span>fraction = -fraction;
-<a href=#683 id=683 data-nosnippet>683</a>        }
-<a href=#684 id=684 data-nosnippet>684</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(fraction))
-<a href=#685 id=685 data-nosnippet>685</a>    }
-<a href=#686 id=686 data-nosnippet>686</a>
-<a href=#687 id=687 data-nosnippet>687</a>    <span class="doccomment">/// Returns the sign that should be applied to each individual unit.
-<a href=#688 id=688 data-nosnippet>688</a>    </span><span class="kw">fn </span>get_sign(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Sign {
-<a href=#689 id=689 data-nosnippet>689</a>        <span class="kw">if </span><span class="self">self</span>.any_non_zero_units {
-<a href=#690 id=690 data-nosnippet>690</a>            <span class="self">self</span>.sign
-<a href=#691 id=691 data-nosnippet>691</a>        } <span class="kw">else </span>{
-<a href=#692 id=692 data-nosnippet>692</a>            Sign::Zero
-<a href=#693 id=693 data-nosnippet>693</a>        }
-<a href=#694 id=694 data-nosnippet>694</a>    }
-<a href=#695 id=695 data-nosnippet>695</a>}
-<a href=#696 id=696 data-nosnippet>696</a>
-<a href=#697 id=697 data-nosnippet>697</a><span class="doccomment">/// Parses an optional fractional number from the start of `input`.
-<a href=#698 id=698 data-nosnippet>698</a>///
-<a href=#699 id=699 data-nosnippet>699</a>/// If `input` does not begin with a `.` (or a `,`), then this returns `None`
-<a href=#700 id=700 data-nosnippet>700</a>/// and no input is consumed. Otherwise, up to 9 ASCII digits are parsed after
-<a href=#701 id=701 data-nosnippet>701</a>/// the decimal separator.
-<a href=#702 id=702 data-nosnippet>702</a>///
-<a href=#703 id=703 data-nosnippet>703</a>/// While this is most typically used to parse the fractional component of
-<a href=#704 id=704 data-nosnippet>704</a>/// second units, it is also used to parse the fractional component of hours or
-<a href=#705 id=705 data-nosnippet>705</a>/// minutes in ISO 8601 duration parsing, and milliseconds and microseconds in
-<a href=#706 id=706 data-nosnippet>706</a>/// the "friendly" duration format. The return type in that case is obviously a
-<a href=#707 id=707 data-nosnippet>707</a>/// misnomer, but the range of possible values is still correct. (That is, the
-<a href=#708 id=708 data-nosnippet>708</a>/// fractional component of an hour is still limited to 9 decimal places per
-<a href=#709 id=709 data-nosnippet>709</a>/// the Temporal spec.)
-<a href=#710 id=710 data-nosnippet>710</a>///
-<a href=#711 id=711 data-nosnippet>711</a>/// The number returned is guaranteed to be in the range `0..=999_999_999`.
-<a href=#712 id=712 data-nosnippet>712</a></span><span class="attr">#[cfg_attr(feature = <span class="string">"perf-inline"</span>, inline(always))]
-<a href=#713 id=713 data-nosnippet>713</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>parse_temporal_fraction&lt;<span class="lifetime">'i</span>&gt;(
-<a href=#714 id=714 data-nosnippet>714</a>    input: <span class="kw-2">&amp;</span><span class="lifetime">'i </span>[u8],
-<a href=#715 id=715 data-nosnippet>715</a>) -&gt; <span class="prelude-ty">Result</span>&lt;Parsed&lt;<span class="lifetime">'i</span>, <span class="prelude-ty">Option</span>&lt;u32&gt;&gt;, Error&gt; {
-<a href=#716 id=716 data-nosnippet>716</a>    <span class="comment">// TimeFraction :::
-<a href=#717 id=717 data-nosnippet>717</a>    //   TemporalDecimalFraction
-<a href=#718 id=718 data-nosnippet>718</a>    //
-<a href=#719 id=719 data-nosnippet>719</a>    // TemporalDecimalFraction :::
-<a href=#720 id=720 data-nosnippet>720</a>    //   TemporalDecimalSeparator DecimalDigit
-<a href=#721 id=721 data-nosnippet>721</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit
-<a href=#722 id=722 data-nosnippet>722</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
-<a href=#723 id=723 data-nosnippet>723</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
-<a href=#724 id=724 data-nosnippet>724</a>    //                            DecimalDigit
-<a href=#725 id=725 data-nosnippet>725</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
-<a href=#726 id=726 data-nosnippet>726</a>    //                            DecimalDigit DecimalDigit
-<a href=#727 id=727 data-nosnippet>727</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
-<a href=#728 id=728 data-nosnippet>728</a>    //                            DecimalDigit DecimalDigit DecimalDigit
-<a href=#729 id=729 data-nosnippet>729</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
-<a href=#730 id=730 data-nosnippet>730</a>    //                            DecimalDigit DecimalDigit DecimalDigit
-<a href=#731 id=731 data-nosnippet>731</a>    //                            DecimalDigit
-<a href=#732 id=732 data-nosnippet>732</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
-<a href=#733 id=733 data-nosnippet>733</a>    //                            DecimalDigit DecimalDigit DecimalDigit
-<a href=#734 id=734 data-nosnippet>734</a>    //                            DecimalDigit DecimalDigit
-<a href=#735 id=735 data-nosnippet>735</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
-<a href=#736 id=736 data-nosnippet>736</a>    //                            DecimalDigit DecimalDigit DecimalDigit
-<a href=#737 id=737 data-nosnippet>737</a>    //                            DecimalDigit DecimalDigit DecimalDigit
-<a href=#738 id=738 data-nosnippet>738</a>    //
-<a href=#739 id=739 data-nosnippet>739</a>    // TemporalDecimalSeparator ::: one of
-<a href=#740 id=740 data-nosnippet>740</a>    //   . ,
-<a href=#741 id=741 data-nosnippet>741</a>    //
-<a href=#742 id=742 data-nosnippet>742</a>    // DecimalDigit :: one of
-<a href=#743 id=743 data-nosnippet>743</a>    //   0 1 2 3 4 5 6 7 8 9
-<a href=#744 id=744 data-nosnippet>744</a>
-<a href=#745 id=745 data-nosnippet>745</a>    </span><span class="attr">#[inline(never)]
-<a href=#746 id=746 data-nosnippet>746</a>    </span><span class="kw">fn </span>imp&lt;<span class="lifetime">'i</span>&gt;(<span class="kw-2">mut </span>input: <span class="kw-2">&amp;</span><span class="lifetime">'i </span>[u8]) -&gt; <span class="prelude-ty">Result</span>&lt;Parsed&lt;<span class="lifetime">'i</span>, <span class="prelude-ty">Option</span>&lt;u32&gt;&gt;, Error&gt; {
-<a href=#747 id=747 data-nosnippet>747</a>        <span class="kw">let </span>mkdigits = parse::slicer(input);
-<a href=#748 id=748 data-nosnippet>748</a>        <span class="kw">while </span>mkdigits(input).len() &lt;= <span class="number">8
-<a href=#749 id=749 data-nosnippet>749</a>            </span>&amp;&amp; input.first().map_or(<span class="bool-val">false</span>, u8::is_ascii_digit)
-<a href=#750 id=750 data-nosnippet>750</a>        {
-<a href=#751 id=751 data-nosnippet>751</a>            input = <span class="kw-2">&amp;</span>input[<span class="number">1</span>..];
-<a href=#752 id=752 data-nosnippet>752</a>        }
-<a href=#753 id=753 data-nosnippet>753</a>        <span class="kw">let </span>digits = mkdigits(input);
-<a href=#754 id=754 data-nosnippet>754</a>        <span class="kw">if </span>digits.is_empty() {
-<a href=#755 id=755 data-nosnippet>755</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::MissingFractionalDigits));
-<a href=#756 id=756 data-nosnippet>756</a>        }
-<a href=#757 id=757 data-nosnippet>757</a>        <span class="comment">// I believe this error can never happen, since we know we have no more
-<a href=#758 id=758 data-nosnippet>758</a>        // than 9 ASCII digits. Any sequence of 9 ASCII digits can be parsed
-<a href=#759 id=759 data-nosnippet>759</a>        // into an `i64`.
-<a href=#760 id=760 data-nosnippet>760</a>        </span><span class="kw">let </span>nanoseconds =
-<a href=#761 id=761 data-nosnippet>761</a>            parse::fraction(digits).context(E::InvalidFraction)<span class="question-mark">?</span>;
-<a href=#762 id=762 data-nosnippet>762</a>        <span class="comment">// OK because parsing is forcefully limited to 9 digits,
-<a href=#763 id=763 data-nosnippet>763</a>        // which can never be greater than `999_999_99`,
-<a href=#764 id=764 data-nosnippet>764</a>        // which is less than `u32::MAX`.
-<a href=#765 id=765 data-nosnippet>765</a>        </span><span class="kw">let </span>nanoseconds = nanoseconds <span class="kw">as </span>u32;
-<a href=#766 id=766 data-nosnippet>766</a>        <span class="prelude-val">Ok</span>(Parsed { value: <span class="prelude-val">Some</span>(nanoseconds), input })
-<a href=#767 id=767 data-nosnippet>767</a>    }
-<a href=#768 id=768 data-nosnippet>768</a>
-<a href=#769 id=769 data-nosnippet>769</a>    <span class="kw">if </span>input.is_empty() || (input[<span class="number">0</span>] != <span class="string">b'.' </span>&amp;&amp; input[<span class="number">0</span>] != <span class="string">b','</span>) {
-<a href=#770 id=770 data-nosnippet>770</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(Parsed { value: <span class="prelude-val">None</span>, input });
-<a href=#771 id=771 data-nosnippet>771</a>    }
-<a href=#772 id=772 data-nosnippet>772</a>    imp(<span class="kw-2">&amp;</span>input[<span class="number">1</span>..])
-<a href=#773 id=773 data-nosnippet>773</a>}
-<a href=#774 id=774 data-nosnippet>774</a>
-<a href=#775 id=775 data-nosnippet>775</a><span class="doccomment">/// This routine returns a span based on the given unit and value with
-<a href=#776 id=776 data-nosnippet>776</a>/// fractional time applied to it.
-<a href=#777 id=777 data-nosnippet>777</a>///
-<a href=#778 id=778 data-nosnippet>778</a>/// For example, given a span like `P1dT1.5h`, the `unit` would be
-<a href=#779 id=779 data-nosnippet>779</a>/// `Unit::Hour`, the `value` would be `1` and the `fraction` would be
-<a href=#780 id=780 data-nosnippet>780</a>/// `500_000_000`. The span given would just be `1d`. The span returned would
-<a href=#781 id=781 data-nosnippet>781</a>/// be `P1dT1h30m`.
-<a href=#782 id=782 data-nosnippet>782</a>///
-<a href=#783 id=783 data-nosnippet>783</a>/// Note that `fraction` can be a fractional hour, minute, second, millisecond
-<a href=#784 id=784 data-nosnippet>784</a>/// or microsecond (even though its type suggests its only a fraction of a
-<a href=#785 id=785 data-nosnippet>785</a>/// second). When milliseconds or microseconds, the given fraction has any
-<a href=#786 id=786 data-nosnippet>786</a>/// sub-nanosecond precision truncated.
-<a href=#787 id=787 data-nosnippet>787</a>///
-<a href=#788 id=788 data-nosnippet>788</a>/// # Errors
-<a href=#789 id=789 data-nosnippet>789</a>///
-<a href=#790 id=790 data-nosnippet>790</a>/// This can error if the resulting units would be too large for the limits on
-<a href=#791 id=791 data-nosnippet>791</a>/// a `span`. This also errors if `unit` is not `Hour`, `Minute`, `Second`,
-<a href=#792 id=792 data-nosnippet>792</a>/// `Millisecond` or `Microsecond`.
-<a href=#793 id=793 data-nosnippet>793</a></span><span class="attr">#[inline(never)]
-<a href=#794 id=794 data-nosnippet>794</a></span><span class="kw">fn </span>fractional_time_to_span(
-<a href=#795 id=795 data-nosnippet>795</a>    unit: Unit,
-<a href=#796 id=796 data-nosnippet>796</a>    value: i64,
-<a href=#797 id=797 data-nosnippet>797</a>    fraction: i32,
-<a href=#798 id=798 data-nosnippet>798</a>    <span class="kw-2">mut </span>span: Span,
-<a href=#799 id=799 data-nosnippet>799</a>) -&gt; <span class="prelude-ty">Result</span>&lt;Span, Error&gt; {
-<a href=#800 id=800 data-nosnippet>800</a>    <span class="kw">const </span>MAX_HOURS: i64 = b::SpanHours::MAX <span class="kw">as </span>i64;
-<a href=#801 id=801 data-nosnippet>801</a>    <span class="kw">const </span>MAX_MINS: i64 = b::SpanMinutes::MAX;
-<a href=#802 id=802 data-nosnippet>802</a>    <span class="kw">const </span>MAX_SECS: i64 = b::SpanSeconds::MAX;
-<a href=#803 id=803 data-nosnippet>803</a>    <span class="kw">const </span>MAX_MILLIS: i128 = b::SpanMilliseconds::MAX <span class="kw">as </span>i128;
-<a href=#804 id=804 data-nosnippet>804</a>    <span class="kw">const </span>MAX_MICROS: i128 = b::SpanMicroseconds::MAX <span class="kw">as </span>i128;
-<a href=#805 id=805 data-nosnippet>805</a>    <span class="kw">const </span>MIN_HOURS: i64 = b::SpanHours::MIN <span class="kw">as </span>i64;
-<a href=#806 id=806 data-nosnippet>806</a>    <span class="kw">const </span>MIN_MINS: i64 = b::SpanMinutes::MIN;
-<a href=#807 id=807 data-nosnippet>807</a>    <span class="kw">const </span>MIN_SECS: i64 = b::SpanSeconds::MIN;
-<a href=#808 id=808 data-nosnippet>808</a>    <span class="kw">const </span>MIN_MILLIS: i128 = b::SpanMilliseconds::MIN <span class="kw">as </span>i128;
-<a href=#809 id=809 data-nosnippet>809</a>    <span class="kw">const </span>MIN_MICROS: i128 = b::SpanMicroseconds::MIN <span class="kw">as </span>i128;
-<a href=#810 id=810 data-nosnippet>810</a>
-<a href=#811 id=811 data-nosnippet>811</a>    <span class="comment">// We switch everything over to nanoseconds and then divy that up as
-<a href=#812 id=812 data-nosnippet>812</a>    // appropriate. In general, we always create a balanced span, but there
-<a href=#813 id=813 data-nosnippet>813</a>    // are some cases where we can't. For example, if one serializes a span
-<a href=#814 id=814 data-nosnippet>814</a>    // with both the maximum number of seconds and the maximum number of
-<a href=#815 id=815 data-nosnippet>815</a>    // milliseconds, then this just can't be balanced due to the limits on
-<a href=#816 id=816 data-nosnippet>816</a>    // each of the units. When this kind of span is serialized to a string,
-<a href=#817 id=817 data-nosnippet>817</a>    // it results in a second value that is actually bigger than the maximum
-<a href=#818 id=818 data-nosnippet>818</a>    // allowed number of seconds in a span. So here, we have to reverse that
-<a href=#819 id=819 data-nosnippet>819</a>    // operation and spread the seconds over smaller units. This in turn
-<a href=#820 id=820 data-nosnippet>820</a>    // creates an unbalanced span. Annoying.
-<a href=#821 id=821 data-nosnippet>821</a>    //
-<a href=#822 id=822 data-nosnippet>822</a>    // The above is why we have `if unit_value &gt; MAX { &lt;do adjustments&gt; }` in
-<a href=#823 id=823 data-nosnippet>823</a>    // the balancing code below. Basically, if we overshoot our limit, we back
-<a href=#824 id=824 data-nosnippet>824</a>    // out anything over the limit and carry it over to the lesser units. If
-<a href=#825 id=825 data-nosnippet>825</a>    // our value is truly too big, then the final call to set nanoseconds will
-<a href=#826 id=826 data-nosnippet>826</a>    // fail.
-<a href=#827 id=827 data-nosnippet>827</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>sdur = fractional_time_to_duration(unit, value, fraction)<span class="question-mark">?</span>;
-<a href=#828 id=828 data-nosnippet>828</a>
-<a href=#829 id=829 data-nosnippet>829</a>    <span class="kw">if </span>unit &gt;= Unit::Hour &amp;&amp; !sdur.is_zero() {
-<a href=#830 id=830 data-nosnippet>830</a>        <span class="kw">let </span>(<span class="kw-2">mut </span>hours, rem) = sdur.as_hours_with_remainder();
-<a href=#831 id=831 data-nosnippet>831</a>        sdur = rem;
-<a href=#832 id=832 data-nosnippet>832</a>        <span class="kw">if </span>hours &gt; MAX_HOURS {
-<a href=#833 id=833 data-nosnippet>833</a>            sdur += SignedDuration::from_hours(hours - MAX_HOURS);
-<a href=#834 id=834 data-nosnippet>834</a>            hours = MAX_HOURS;
-<a href=#835 id=835 data-nosnippet>835</a>        } <span class="kw">else if </span>hours &lt; MIN_HOURS {
-<a href=#836 id=836 data-nosnippet>836</a>            sdur += SignedDuration::from_hours(hours - MIN_HOURS);
-<a href=#837 id=837 data-nosnippet>837</a>            hours = MIN_HOURS;
-<a href=#838 id=838 data-nosnippet>838</a>        }
-<a href=#839 id=839 data-nosnippet>839</a>        <span class="comment">// OK because we just checked that our units are in range.
-<a href=#840 id=840 data-nosnippet>840</a>        </span>span = span.hours(hours);
-<a href=#841 id=841 data-nosnippet>841</a>    }
-<a href=#842 id=842 data-nosnippet>842</a>    <span class="kw">if </span>unit &gt;= Unit::Minute &amp;&amp; !sdur.is_zero() {
-<a href=#843 id=843 data-nosnippet>843</a>        <span class="kw">let </span>(<span class="kw-2">mut </span>mins, rem) = sdur.as_mins_with_remainder();
-<a href=#844 id=844 data-nosnippet>844</a>        sdur = rem;
-<a href=#845 id=845 data-nosnippet>845</a>        <span class="kw">if </span>mins &gt; MAX_MINS {
-<a href=#846 id=846 data-nosnippet>846</a>            sdur += SignedDuration::from_mins(mins - MAX_MINS);
-<a href=#847 id=847 data-nosnippet>847</a>            mins = MAX_MINS;
-<a href=#848 id=848 data-nosnippet>848</a>        } <span class="kw">else if </span>mins &lt; MIN_MINS {
-<a href=#849 id=849 data-nosnippet>849</a>            sdur += SignedDuration::from_mins(mins - MIN_MINS);
-<a href=#850 id=850 data-nosnippet>850</a>            mins = MIN_MINS;
-<a href=#851 id=851 data-nosnippet>851</a>        }
-<a href=#852 id=852 data-nosnippet>852</a>        <span class="comment">// OK because we just checked that our units are in range.
-<a href=#853 id=853 data-nosnippet>853</a>        </span>span = span.minutes(mins);
-<a href=#854 id=854 data-nosnippet>854</a>    }
-<a href=#855 id=855 data-nosnippet>855</a>    <span class="kw">if </span>unit &gt;= Unit::Second &amp;&amp; !sdur.is_zero() {
-<a href=#856 id=856 data-nosnippet>856</a>        <span class="kw">let </span>(<span class="kw-2">mut </span>secs, rem) = sdur.as_secs_with_remainder();
-<a href=#857 id=857 data-nosnippet>857</a>        sdur = rem;
-<a href=#858 id=858 data-nosnippet>858</a>        <span class="kw">if </span>secs &gt; MAX_SECS {
-<a href=#859 id=859 data-nosnippet>859</a>            sdur += SignedDuration::from_secs(secs - MAX_SECS);
-<a href=#860 id=860 data-nosnippet>860</a>            secs = MAX_SECS;
-<a href=#861 id=861 data-nosnippet>861</a>        } <span class="kw">else if </span>secs &lt; MIN_SECS {
-<a href=#862 id=862 data-nosnippet>862</a>            sdur += SignedDuration::from_secs(secs - MIN_SECS);
-<a href=#863 id=863 data-nosnippet>863</a>            secs = MIN_SECS;
-<a href=#864 id=864 data-nosnippet>864</a>        }
-<a href=#865 id=865 data-nosnippet>865</a>        <span class="comment">// OK because we just checked that our units are in range.
-<a href=#866 id=866 data-nosnippet>866</a>        </span>span = span.seconds(secs);
-<a href=#867 id=867 data-nosnippet>867</a>    }
-<a href=#868 id=868 data-nosnippet>868</a>    <span class="kw">if </span>unit &gt;= Unit::Millisecond &amp;&amp; !sdur.is_zero() {
-<a href=#869 id=869 data-nosnippet>869</a>        <span class="kw">let </span>(<span class="kw-2">mut </span>millis, rem) = sdur.as_millis_with_remainder();
-<a href=#870 id=870 data-nosnippet>870</a>        sdur = rem;
-<a href=#871 id=871 data-nosnippet>871</a>        <span class="kw">if </span>millis &gt; MAX_MILLIS {
-<a href=#872 id=872 data-nosnippet>872</a>            sdur += SignedDuration::from_millis_i128(millis - MAX_MILLIS);
-<a href=#873 id=873 data-nosnippet>873</a>            millis = MAX_MILLIS;
-<a href=#874 id=874 data-nosnippet>874</a>        } <span class="kw">else if </span>millis &lt; MIN_MILLIS {
-<a href=#875 id=875 data-nosnippet>875</a>            sdur += SignedDuration::from_millis_i128(millis - MIN_MILLIS);
-<a href=#876 id=876 data-nosnippet>876</a>            millis = MIN_MILLIS;
-<a href=#877 id=877 data-nosnippet>877</a>        }
-<a href=#878 id=878 data-nosnippet>878</a>        <span class="comment">// OK because we just checked that our units are in range.
-<a href=#879 id=879 data-nosnippet>879</a>        </span>span = span.milliseconds(i64::try_from(millis).unwrap());
-<a href=#880 id=880 data-nosnippet>880</a>    }
-<a href=#881 id=881 data-nosnippet>881</a>    <span class="kw">if </span>unit &gt;= Unit::Microsecond &amp;&amp; !sdur.is_zero() {
-<a href=#882 id=882 data-nosnippet>882</a>        <span class="kw">let </span>(<span class="kw-2">mut </span>micros, rem) = sdur.as_micros_with_remainder();
-<a href=#883 id=883 data-nosnippet>883</a>        sdur = rem;
-<a href=#884 id=884 data-nosnippet>884</a>        <span class="kw">if </span>micros &gt; MAX_MICROS {
-<a href=#885 id=885 data-nosnippet>885</a>            sdur += SignedDuration::from_micros_i128(micros - MAX_MICROS);
-<a href=#886 id=886 data-nosnippet>886</a>            micros = MAX_MICROS;
-<a href=#887 id=887 data-nosnippet>887</a>        } <span class="kw">else if </span>micros &lt; MIN_MICROS {
-<a href=#888 id=888 data-nosnippet>888</a>            sdur += SignedDuration::from_micros_i128(micros - MIN_MICROS);
-<a href=#889 id=889 data-nosnippet>889</a>            micros = MIN_MICROS;
-<a href=#890 id=890 data-nosnippet>890</a>        }
-<a href=#891 id=891 data-nosnippet>891</a>        <span class="comment">// OK because we just checked that our units are in range.
-<a href=#892 id=892 data-nosnippet>892</a>        </span>span = span.microseconds(i64::try_from(micros).unwrap());
-<a href=#893 id=893 data-nosnippet>893</a>    }
-<a href=#894 id=894 data-nosnippet>894</a>    <span class="kw">if </span>!sdur.is_zero() {
-<a href=#895 id=895 data-nosnippet>895</a>        <span class="kw">let </span>nanos = sdur.as_nanos();
-<a href=#896 id=896 data-nosnippet>896</a>        <span class="kw">let </span>nanos64 =
-<a href=#897 id=897 data-nosnippet>897</a>            i64::try_from(nanos).map_err(|<span class="kw">_</span>| E::InvalidFractionNanos)<span class="question-mark">?</span>;
-<a href=#898 id=898 data-nosnippet>898</a>        span =
-<a href=#899 id=899 data-nosnippet>899</a>            span.try_nanoseconds(nanos64).context(E::InvalidFractionNanos)<span class="question-mark">?</span>;
-<a href=#900 id=900 data-nosnippet>900</a>    }
-<a href=#901 id=901 data-nosnippet>901</a>
-<a href=#902 id=902 data-nosnippet>902</a>    <span class="prelude-val">Ok</span>(span)
-<a href=#903 id=903 data-nosnippet>903</a>}
-<a href=#904 id=904 data-nosnippet>904</a>
-<a href=#905 id=905 data-nosnippet>905</a><span class="doccomment">/// Like `fractional_time_to_span`, but just converts the fraction of the given
-<a href=#906 id=906 data-nosnippet>906</a>/// unit to a signed duration.
-<a href=#907 id=907 data-nosnippet>907</a>///
-<a href=#908 id=908 data-nosnippet>908</a>/// Since a signed duration doesn't keep track of individual units, there is
-<a href=#909 id=909 data-nosnippet>909</a>/// no loss of fidelity between it and ISO 8601 durations like there is for
-<a href=#910 id=910 data-nosnippet>910</a>/// `Span`.
-<a href=#911 id=911 data-nosnippet>911</a>///
-<a href=#912 id=912 data-nosnippet>912</a>/// Note that `fraction` can be a fractional hour, minute, second, millisecond
-<a href=#913 id=913 data-nosnippet>913</a>/// or microsecond (even though its type suggests it's only a fraction of a
-<a href=#914 id=914 data-nosnippet>914</a>/// second). When milliseconds or microseconds, the given fraction has any
-<a href=#915 id=915 data-nosnippet>915</a>/// sub-nanosecond precision truncated.
-<a href=#916 id=916 data-nosnippet>916</a>///
-<a href=#917 id=917 data-nosnippet>917</a>/// # Errors
-<a href=#918 id=918 data-nosnippet>918</a>///
-<a href=#919 id=919 data-nosnippet>919</a>/// This returns an error if `unit` is not `Hour`, `Minute`, `Second`,
-<a href=#920 id=920 data-nosnippet>920</a>/// `Millisecond` or `Microsecond`.
-<a href=#921 id=921 data-nosnippet>921</a></span><span class="attr">#[inline(never)]
-<a href=#922 id=922 data-nosnippet>922</a></span><span class="kw">fn </span>fractional_time_to_duration(
-<a href=#923 id=923 data-nosnippet>923</a>    unit: Unit,
-<a href=#924 id=924 data-nosnippet>924</a>    value: i64,
-<a href=#925 id=925 data-nosnippet>925</a>    fraction: i32,
-<a href=#926 id=926 data-nosnippet>926</a>) -&gt; <span class="prelude-ty">Result</span>&lt;SignedDuration, Error&gt; {
-<a href=#927 id=927 data-nosnippet>927</a>    <span class="kw">let </span>sdur = duration_unit_value(unit, value)<span class="question-mark">?</span>;
-<a href=#928 id=928 data-nosnippet>928</a>    <span class="kw">let </span>fraction_dur = fractional_duration(unit, fraction)<span class="question-mark">?</span>;
-<a href=#929 id=929 data-nosnippet>929</a>    <span class="prelude-val">Ok</span>(sdur
-<a href=#930 id=930 data-nosnippet>930</a>        .checked_add(fraction_dur)
-<a href=#931 id=931 data-nosnippet>931</a>        .ok_or(E::OverflowForUnitFractional { unit })<span class="question-mark">?</span>)
-<a href=#932 id=932 data-nosnippet>932</a>}
-<a href=#933 id=933 data-nosnippet>933</a>
-<a href=#934 id=934 data-nosnippet>934</a><span class="doccomment">/// Converts the fraction of the given unit to a signed duration.
-<a href=#935 id=935 data-nosnippet>935</a>///
-<a href=#936 id=936 data-nosnippet>936</a>/// Since a signed duration doesn't keep track of individual units, there is
-<a href=#937 id=937 data-nosnippet>937</a>/// no loss of fidelity between it and ISO 8601 durations like there is for
-<a href=#938 id=938 data-nosnippet>938</a>/// `Span`. Thus, we can do something far less complicated.
-<a href=#939 id=939 data-nosnippet>939</a>///
-<a href=#940 id=940 data-nosnippet>940</a>/// # Panics
-<a href=#941 id=941 data-nosnippet>941</a>///
-<a href=#942 id=942 data-nosnippet>942</a>/// When `fraction` isn't in the range `-999_999_999..=999_999_999`.
+<a href=#633 id=633 data-nosnippet>633</a>    <span class="doccomment">/// Returns the minimum unit set.
+<a href=#634 id=634 data-nosnippet>634</a>    ///
+<a href=#635 id=635 data-nosnippet>635</a>    /// This only returns `None` when no units have been set.
+<a href=#636 id=636 data-nosnippet>636</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>get_min(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;Unit&gt; {
+<a href=#637 id=637 data-nosnippet>637</a>        <span class="self">self</span>.min
+<a href=#638 id=638 data-nosnippet>638</a>    }
+<a href=#639 id=639 data-nosnippet>639</a>
+<a href=#640 id=640 data-nosnippet>640</a>    <span class="doccomment">/// Returns the minimum and maximum units set.
+<a href=#641 id=641 data-nosnippet>641</a>    ///
+<a href=#642 id=642 data-nosnippet>642</a>    /// This returns an error if no units were set. (Since this means there
+<a href=#643 id=643 data-nosnippet>643</a>    /// were no parsed duration components.)
+<a href=#644 id=644 data-nosnippet>644</a>    </span><span class="kw">fn </span>get_min_max_units(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(Unit, Unit), Error&gt; {
+<a href=#645 id=645 data-nosnippet>645</a>        <span class="kw">let </span>(<span class="prelude-val">Some</span>(min), <span class="prelude-val">Some</span>(max)) = (<span class="self">self</span>.min, <span class="self">self</span>.max) <span class="kw">else </span>{
+<a href=#646 id=646 data-nosnippet>646</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::EmptyDuration));
+<a href=#647 id=647 data-nosnippet>647</a>        };
+<a href=#648 id=648 data-nosnippet>648</a>        <span class="prelude-val">Ok</span>((min, max))
+<a href=#649 id=649 data-nosnippet>649</a>    }
+<a href=#650 id=650 data-nosnippet>650</a>
+<a href=#651 id=651 data-nosnippet>651</a>    <span class="doccomment">/// Returns the corresponding unit value using the set signed-ness.
+<a href=#652 id=652 data-nosnippet>652</a>    </span><span class="attr">#[cfg_attr(feature = <span class="string">"perf-inline"</span>, inline(always))]
+<a href=#653 id=653 data-nosnippet>653</a>    </span><span class="kw">fn </span>get_unit_value(<span class="kw-2">&amp;</span><span class="self">self</span>, unit: Unit) -&gt; <span class="prelude-ty">Result</span>&lt;i64, Error&gt; {
+<a href=#654 id=654 data-nosnippet>654</a>        <span class="kw">const </span>I64_MIN_ABS: u64 = i64::MIN.unsigned_abs();
+<a href=#655 id=655 data-nosnippet>655</a>
+<a href=#656 id=656 data-nosnippet>656</a>        <span class="attr">#[cold]
+<a href=#657 id=657 data-nosnippet>657</a>        #[inline(never)]
+<a href=#658 id=658 data-nosnippet>658</a>        </span><span class="kw">fn </span>general(unit: Unit, value: u64, sign: Sign) -&gt; <span class="prelude-ty">Result</span>&lt;i64, Error&gt; {
+<a href=#659 id=659 data-nosnippet>659</a>            <span class="comment">// As a weird special case, when we need to represent i64::MIN,
+<a href=#660 id=660 data-nosnippet>660</a>            // we'll have a unit value of `|i64::MIN|` as a `u64`. We can't
+<a href=#661 id=661 data-nosnippet>661</a>            // convert that to a positive `i64` first, since it will overflow.
+<a href=#662 id=662 data-nosnippet>662</a>            </span><span class="kw">if </span>sign.is_negative() &amp;&amp; value == I64_MIN_ABS {
+<a href=#663 id=663 data-nosnippet>663</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(i64::MIN);
+<a href=#664 id=664 data-nosnippet>664</a>            }
+<a href=#665 id=665 data-nosnippet>665</a>            <span class="comment">// Otherwise, if a conversion to `i64` fails, then that failure
+<a href=#666 id=666 data-nosnippet>666</a>            // is correct.
+<a href=#667 id=667 data-nosnippet>667</a>            </span><span class="kw">let </span><span class="kw-2">mut </span>value = i64::try_from(value)
+<a href=#668 id=668 data-nosnippet>668</a>                .map_err(|<span class="kw">_</span>| E::SignedOverflowForUnit { unit })<span class="question-mark">?</span>;
+<a href=#669 id=669 data-nosnippet>669</a>            <span class="kw">if </span>sign.is_negative() {
+<a href=#670 id=670 data-nosnippet>670</a>                value = value
+<a href=#671 id=671 data-nosnippet>671</a>                    .checked_neg()
+<a href=#672 id=672 data-nosnippet>672</a>                    .ok_or(E::SignedOverflowForUnit { unit })<span class="question-mark">?</span>;
+<a href=#673 id=673 data-nosnippet>673</a>            }
+<a href=#674 id=674 data-nosnippet>674</a>            <span class="prelude-val">Ok</span>(value)
+<a href=#675 id=675 data-nosnippet>675</a>        }
+<a href=#676 id=676 data-nosnippet>676</a>
+<a href=#677 id=677 data-nosnippet>677</a>        <span class="kw">let </span>sign = <span class="self">self</span>.get_sign();
+<a href=#678 id=678 data-nosnippet>678</a>        <span class="kw">let </span>value = <span class="self">self</span>.values[unit.as_usize()];
+<a href=#679 id=679 data-nosnippet>679</a>        <span class="kw">if </span>value &gt;= I64_MIN_ABS {
+<a href=#680 id=680 data-nosnippet>680</a>            <span class="kw">return </span>general(unit, value, sign);
+<a href=#681 id=681 data-nosnippet>681</a>        }
+<a href=#682 id=682 data-nosnippet>682</a>        <span class="kw">let </span><span class="kw-2">mut </span>value = value <span class="kw">as </span>i64;
+<a href=#683 id=683 data-nosnippet>683</a>        <span class="kw">if </span>sign.is_negative() {
+<a href=#684 id=684 data-nosnippet>684</a>            value = -value;
+<a href=#685 id=685 data-nosnippet>685</a>        }
+<a href=#686 id=686 data-nosnippet>686</a>        <span class="prelude-val">Ok</span>(value)
+<a href=#687 id=687 data-nosnippet>687</a>    }
+<a href=#688 id=688 data-nosnippet>688</a>
+<a href=#689 id=689 data-nosnippet>689</a>    <span class="doccomment">/// Returns the fraction using the set signed-ness.
+<a href=#690 id=690 data-nosnippet>690</a>    ///
+<a href=#691 id=691 data-nosnippet>691</a>    /// This returns `None` when no fraction has been set.
+<a href=#692 id=692 data-nosnippet>692</a>    </span><span class="kw">fn </span>get_fraction(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;i32&gt;, Error&gt; {
+<a href=#693 id=693 data-nosnippet>693</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(fraction) = <span class="self">self</span>.fraction <span class="kw">else </span>{
+<a href=#694 id=694 data-nosnippet>694</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
+<a href=#695 id=695 data-nosnippet>695</a>        };
+<a href=#696 id=696 data-nosnippet>696</a>        <span class="comment">// OK because `set_fraction` guarantees `0..=999_999_999`.
+<a href=#697 id=697 data-nosnippet>697</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>fraction = fraction <span class="kw">as </span>i32;
+<a href=#698 id=698 data-nosnippet>698</a>        <span class="kw">if </span><span class="self">self</span>.get_sign().is_negative() {
+<a href=#699 id=699 data-nosnippet>699</a>            <span class="comment">// OK because `set_fraction` guarantees `0..=999_999_999`.
+<a href=#700 id=700 data-nosnippet>700</a>            </span>fraction = -fraction;
+<a href=#701 id=701 data-nosnippet>701</a>        }
+<a href=#702 id=702 data-nosnippet>702</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(fraction))
+<a href=#703 id=703 data-nosnippet>703</a>    }
+<a href=#704 id=704 data-nosnippet>704</a>
+<a href=#705 id=705 data-nosnippet>705</a>    <span class="doccomment">/// Returns the sign that should be applied to each individual unit.
+<a href=#706 id=706 data-nosnippet>706</a>    </span><span class="kw">fn </span>get_sign(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; Sign {
+<a href=#707 id=707 data-nosnippet>707</a>        <span class="kw">if </span><span class="self">self</span>.any_non_zero_units { <span class="self">self</span>.sign } <span class="kw">else </span>{ Sign::Zero }
+<a href=#708 id=708 data-nosnippet>708</a>    }
+<a href=#709 id=709 data-nosnippet>709</a>}
+<a href=#710 id=710 data-nosnippet>710</a>
+<a href=#711 id=711 data-nosnippet>711</a><span class="doccomment">/// Parses an optional fractional number from the start of `input`.
+<a href=#712 id=712 data-nosnippet>712</a>///
+<a href=#713 id=713 data-nosnippet>713</a>/// If `input` does not begin with a `.` (or a `,`), then this returns `None`
+<a href=#714 id=714 data-nosnippet>714</a>/// and no input is consumed. Otherwise, up to 9 ASCII digits are parsed after
+<a href=#715 id=715 data-nosnippet>715</a>/// the decimal separator.
+<a href=#716 id=716 data-nosnippet>716</a>///
+<a href=#717 id=717 data-nosnippet>717</a>/// While this is most typically used to parse the fractional component of
+<a href=#718 id=718 data-nosnippet>718</a>/// second units, it is also used to parse the fractional component of hours or
+<a href=#719 id=719 data-nosnippet>719</a>/// minutes in ISO 8601 duration parsing, and milliseconds and microseconds in
+<a href=#720 id=720 data-nosnippet>720</a>/// the "friendly" duration format. The return type in that case is obviously a
+<a href=#721 id=721 data-nosnippet>721</a>/// misnomer, but the range of possible values is still correct. (That is, the
+<a href=#722 id=722 data-nosnippet>722</a>/// fractional component of an hour is still limited to 9 decimal places per
+<a href=#723 id=723 data-nosnippet>723</a>/// the Temporal spec.)
+<a href=#724 id=724 data-nosnippet>724</a>///
+<a href=#725 id=725 data-nosnippet>725</a>/// The number returned is guaranteed to be in the range `0..=999_999_999`.
+<a href=#726 id=726 data-nosnippet>726</a></span><span class="attr">#[cfg_attr(feature = <span class="string">"perf-inline"</span>, inline(always))]
+<a href=#727 id=727 data-nosnippet>727</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>parse_temporal_fraction&lt;<span class="lifetime">'i</span>&gt;(
+<a href=#728 id=728 data-nosnippet>728</a>    input: <span class="kw-2">&amp;</span><span class="lifetime">'i </span>[u8],
+<a href=#729 id=729 data-nosnippet>729</a>) -&gt; <span class="prelude-ty">Result</span>&lt;Parsed&lt;<span class="lifetime">'i</span>, <span class="prelude-ty">Option</span>&lt;u32&gt;&gt;, Error&gt; {
+<a href=#730 id=730 data-nosnippet>730</a>    <span class="comment">// TimeFraction :::
+<a href=#731 id=731 data-nosnippet>731</a>    //   TemporalDecimalFraction
+<a href=#732 id=732 data-nosnippet>732</a>    //
+<a href=#733 id=733 data-nosnippet>733</a>    // TemporalDecimalFraction :::
+<a href=#734 id=734 data-nosnippet>734</a>    //   TemporalDecimalSeparator DecimalDigit
+<a href=#735 id=735 data-nosnippet>735</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit
+<a href=#736 id=736 data-nosnippet>736</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
+<a href=#737 id=737 data-nosnippet>737</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
+<a href=#738 id=738 data-nosnippet>738</a>    //                            DecimalDigit
+<a href=#739 id=739 data-nosnippet>739</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
+<a href=#740 id=740 data-nosnippet>740</a>    //                            DecimalDigit DecimalDigit
+<a href=#741 id=741 data-nosnippet>741</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
+<a href=#742 id=742 data-nosnippet>742</a>    //                            DecimalDigit DecimalDigit DecimalDigit
+<a href=#743 id=743 data-nosnippet>743</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
+<a href=#744 id=744 data-nosnippet>744</a>    //                            DecimalDigit DecimalDigit DecimalDigit
+<a href=#745 id=745 data-nosnippet>745</a>    //                            DecimalDigit
+<a href=#746 id=746 data-nosnippet>746</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
+<a href=#747 id=747 data-nosnippet>747</a>    //                            DecimalDigit DecimalDigit DecimalDigit
+<a href=#748 id=748 data-nosnippet>748</a>    //                            DecimalDigit DecimalDigit
+<a href=#749 id=749 data-nosnippet>749</a>    //   TemporalDecimalSeparator DecimalDigit DecimalDigit DecimalDigit
+<a href=#750 id=750 data-nosnippet>750</a>    //                            DecimalDigit DecimalDigit DecimalDigit
+<a href=#751 id=751 data-nosnippet>751</a>    //                            DecimalDigit DecimalDigit DecimalDigit
+<a href=#752 id=752 data-nosnippet>752</a>    //
+<a href=#753 id=753 data-nosnippet>753</a>    // TemporalDecimalSeparator ::: one of
+<a href=#754 id=754 data-nosnippet>754</a>    //   . ,
+<a href=#755 id=755 data-nosnippet>755</a>    //
+<a href=#756 id=756 data-nosnippet>756</a>    // DecimalDigit :: one of
+<a href=#757 id=757 data-nosnippet>757</a>    //   0 1 2 3 4 5 6 7 8 9
+<a href=#758 id=758 data-nosnippet>758</a>
+<a href=#759 id=759 data-nosnippet>759</a>    </span><span class="attr">#[inline(never)]
+<a href=#760 id=760 data-nosnippet>760</a>    </span><span class="kw">fn </span>imp&lt;<span class="lifetime">'i</span>&gt;(<span class="kw-2">mut </span>input: <span class="kw-2">&amp;</span><span class="lifetime">'i </span>[u8]) -&gt; <span class="prelude-ty">Result</span>&lt;Parsed&lt;<span class="lifetime">'i</span>, <span class="prelude-ty">Option</span>&lt;u32&gt;&gt;, Error&gt; {
+<a href=#761 id=761 data-nosnippet>761</a>        <span class="kw">let </span>mkdigits = parse::slicer(input);
+<a href=#762 id=762 data-nosnippet>762</a>        <span class="kw">while </span>mkdigits(input).len() &lt;= <span class="number">8
+<a href=#763 id=763 data-nosnippet>763</a>            </span>&amp;&amp; input.first().map_or(<span class="bool-val">false</span>, u8::is_ascii_digit)
+<a href=#764 id=764 data-nosnippet>764</a>        {
+<a href=#765 id=765 data-nosnippet>765</a>            input = <span class="kw-2">&amp;</span>input[<span class="number">1</span>..];
+<a href=#766 id=766 data-nosnippet>766</a>        }
+<a href=#767 id=767 data-nosnippet>767</a>        <span class="kw">let </span>digits = mkdigits(input);
+<a href=#768 id=768 data-nosnippet>768</a>        <span class="kw">if </span>digits.is_empty() {
+<a href=#769 id=769 data-nosnippet>769</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::MissingFractionalDigits));
+<a href=#770 id=770 data-nosnippet>770</a>        }
+<a href=#771 id=771 data-nosnippet>771</a>        <span class="comment">// I believe this error can never happen, since we know we have no more
+<a href=#772 id=772 data-nosnippet>772</a>        // than 9 ASCII digits. Any sequence of 9 ASCII digits can be parsed
+<a href=#773 id=773 data-nosnippet>773</a>        // into an `i64`.
+<a href=#774 id=774 data-nosnippet>774</a>        </span><span class="kw">let </span>nanoseconds =
+<a href=#775 id=775 data-nosnippet>775</a>            parse::fraction(digits).context(E::InvalidFraction)<span class="question-mark">?</span>;
+<a href=#776 id=776 data-nosnippet>776</a>        <span class="comment">// OK because parsing is forcefully limited to 9 digits,
+<a href=#777 id=777 data-nosnippet>777</a>        // which can never be greater than `999_999_99`,
+<a href=#778 id=778 data-nosnippet>778</a>        // which is less than `u32::MAX`.
+<a href=#779 id=779 data-nosnippet>779</a>        </span><span class="prelude-val">Ok</span>(Parsed { value: <span class="prelude-val">Some</span>(nanoseconds), input })
+<a href=#780 id=780 data-nosnippet>780</a>    }
+<a href=#781 id=781 data-nosnippet>781</a>
+<a href=#782 id=782 data-nosnippet>782</a>    <span class="kw">if </span>input.is_empty() || (input[<span class="number">0</span>] != <span class="string">b'.' </span>&amp;&amp; input[<span class="number">0</span>] != <span class="string">b','</span>) {
+<a href=#783 id=783 data-nosnippet>783</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(Parsed { value: <span class="prelude-val">None</span>, input });
+<a href=#784 id=784 data-nosnippet>784</a>    }
+<a href=#785 id=785 data-nosnippet>785</a>    imp(<span class="kw-2">&amp;</span>input[<span class="number">1</span>..])
+<a href=#786 id=786 data-nosnippet>786</a>}
+<a href=#787 id=787 data-nosnippet>787</a>
+<a href=#788 id=788 data-nosnippet>788</a><span class="doccomment">/// This routine returns a span based on the given unit and value with
+<a href=#789 id=789 data-nosnippet>789</a>/// fractional time applied to it.
+<a href=#790 id=790 data-nosnippet>790</a>///
+<a href=#791 id=791 data-nosnippet>791</a>/// For example, given a span like `P1dT1.5h`, the `unit` would be
+<a href=#792 id=792 data-nosnippet>792</a>/// `Unit::Hour`, the `value` would be `1` and the `fraction` would be
+<a href=#793 id=793 data-nosnippet>793</a>/// `500_000_000`. The span given would just be `1d`. The span returned would
+<a href=#794 id=794 data-nosnippet>794</a>/// be `P1dT1h30m`.
+<a href=#795 id=795 data-nosnippet>795</a>///
+<a href=#796 id=796 data-nosnippet>796</a>/// The time is added to whatever is already in the span given. For example,
+<a href=#797 id=797 data-nosnippet>797</a>/// if the span given above were `P1dT5m`, then the span returned would be
+<a href=#798 id=798 data-nosnippet>798</a>/// `P1dT1h35m`.
+<a href=#799 id=799 data-nosnippet>799</a>///
+<a href=#800 id=800 data-nosnippet>800</a>/// Note that `fraction` can be a fractional hour, minute, second, millisecond
+<a href=#801 id=801 data-nosnippet>801</a>/// or microsecond (even though its type suggests its only a fraction of a
+<a href=#802 id=802 data-nosnippet>802</a>/// second). When milliseconds or microseconds, the given fraction has any
+<a href=#803 id=803 data-nosnippet>803</a>/// sub-nanosecond precision truncated.
+<a href=#804 id=804 data-nosnippet>804</a>///
+<a href=#805 id=805 data-nosnippet>805</a>/// # Errors
+<a href=#806 id=806 data-nosnippet>806</a>///
+<a href=#807 id=807 data-nosnippet>807</a>/// This can error if the resulting units would be too large for the limits on
+<a href=#808 id=808 data-nosnippet>808</a>/// a `span`. This also errors if `unit` is not `Hour`, `Minute`, `Second`,
+<a href=#809 id=809 data-nosnippet>809</a>/// `Millisecond` or `Microsecond`.
+<a href=#810 id=810 data-nosnippet>810</a></span><span class="attr">#[inline(never)]
+<a href=#811 id=811 data-nosnippet>811</a></span><span class="kw">fn </span>fractional_time_to_span(
+<a href=#812 id=812 data-nosnippet>812</a>    unit: Unit,
+<a href=#813 id=813 data-nosnippet>813</a>    value: i64,
+<a href=#814 id=814 data-nosnippet>814</a>    fraction: i32,
+<a href=#815 id=815 data-nosnippet>815</a>    <span class="kw-2">mut </span>span: Span,
+<a href=#816 id=816 data-nosnippet>816</a>) -&gt; <span class="prelude-ty">Result</span>&lt;Span, Error&gt; {
+<a href=#817 id=817 data-nosnippet>817</a>    <span class="kw">const </span>MAX_HOURS: i64 = b::SpanHours::MAX <span class="kw">as </span>i64;
+<a href=#818 id=818 data-nosnippet>818</a>    <span class="kw">const </span>MAX_MINS: i64 = b::SpanMinutes::MAX;
+<a href=#819 id=819 data-nosnippet>819</a>    <span class="kw">const </span>MAX_SECS: i64 = b::SpanSeconds::MAX;
+<a href=#820 id=820 data-nosnippet>820</a>    <span class="kw">const </span>MAX_MILLIS: i128 = b::SpanMilliseconds::MAX <span class="kw">as </span>i128;
+<a href=#821 id=821 data-nosnippet>821</a>    <span class="kw">const </span>MAX_MICROS: i128 = b::SpanMicroseconds::MAX <span class="kw">as </span>i128;
+<a href=#822 id=822 data-nosnippet>822</a>    <span class="kw">const </span>MIN_HOURS: i64 = b::SpanHours::MIN <span class="kw">as </span>i64;
+<a href=#823 id=823 data-nosnippet>823</a>    <span class="kw">const </span>MIN_MINS: i64 = b::SpanMinutes::MIN;
+<a href=#824 id=824 data-nosnippet>824</a>    <span class="kw">const </span>MIN_SECS: i64 = b::SpanSeconds::MIN;
+<a href=#825 id=825 data-nosnippet>825</a>    <span class="kw">const </span>MIN_MILLIS: i128 = b::SpanMilliseconds::MIN <span class="kw">as </span>i128;
+<a href=#826 id=826 data-nosnippet>826</a>    <span class="kw">const </span>MIN_MICROS: i128 = b::SpanMicroseconds::MIN <span class="kw">as </span>i128;
+<a href=#827 id=827 data-nosnippet>827</a>
+<a href=#828 id=828 data-nosnippet>828</a>    <span class="comment">// We switch everything over to nanoseconds and then divy that up as
+<a href=#829 id=829 data-nosnippet>829</a>    // appropriate. In general, we always create a balanced span, but there
+<a href=#830 id=830 data-nosnippet>830</a>    // are some cases where we can't. For example, if one serializes a span
+<a href=#831 id=831 data-nosnippet>831</a>    // with both the maximum number of seconds and the maximum number of
+<a href=#832 id=832 data-nosnippet>832</a>    // milliseconds, then this just can't be balanced due to the limits on
+<a href=#833 id=833 data-nosnippet>833</a>    // each of the units. When this kind of span is serialized to a string,
+<a href=#834 id=834 data-nosnippet>834</a>    // it results in a second value that is actually bigger than the maximum
+<a href=#835 id=835 data-nosnippet>835</a>    // allowed number of seconds in a span. So here, we have to reverse that
+<a href=#836 id=836 data-nosnippet>836</a>    // operation and spread the seconds over smaller units. This in turn
+<a href=#837 id=837 data-nosnippet>837</a>    // creates an unbalanced span. Annoying.
+<a href=#838 id=838 data-nosnippet>838</a>    //
+<a href=#839 id=839 data-nosnippet>839</a>    // The above is why we have `if unit_value &gt; MAX { &lt;do adjustments&gt; }` in
+<a href=#840 id=840 data-nosnippet>840</a>    // the balancing code below. Basically, if we overshoot our limit, we back
+<a href=#841 id=841 data-nosnippet>841</a>    // out anything over the limit and carry it over to the lesser units. If
+<a href=#842 id=842 data-nosnippet>842</a>    // our value is truly too big, then the final call to set nanoseconds will
+<a href=#843 id=843 data-nosnippet>843</a>    // fail.
+<a href=#844 id=844 data-nosnippet>844</a>    //
+<a href=#845 id=845 data-nosnippet>845</a>    // Each unit is added to whatever is already in the span. We use saturating
+<a href=#846 id=846 data-nosnippet>846</a>    // arithmetic for this so that overflow is never a concern. In practice,
+<a href=#847 id=847 data-nosnippet>847</a>    // only seconds can saturate, and when they do, our value is truly too big.
+<a href=#848 id=848 data-nosnippet>848</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>sdur = fractional_time_to_duration(unit, value, fraction)<span class="question-mark">?</span>;
+<a href=#849 id=849 data-nosnippet>849</a>
+<a href=#850 id=850 data-nosnippet>850</a>    <span class="kw">if </span>unit &gt;= Unit::Hour &amp;&amp; !sdur.is_zero() {
+<a href=#851 id=851 data-nosnippet>851</a>        <span class="kw">let </span>(<span class="kw-2">mut </span>hours, rem) = sdur.as_hours_with_remainder();
+<a href=#852 id=852 data-nosnippet>852</a>        sdur = rem;
+<a href=#853 id=853 data-nosnippet>853</a>        hours = hours.saturating_add(i64::from(span.get_hours()));
+<a href=#854 id=854 data-nosnippet>854</a>        <span class="kw">if </span>hours &gt; MAX_HOURS {
+<a href=#855 id=855 data-nosnippet>855</a>            sdur += SignedDuration::from_hours(hours - MAX_HOURS);
+<a href=#856 id=856 data-nosnippet>856</a>            hours = MAX_HOURS;
+<a href=#857 id=857 data-nosnippet>857</a>        } <span class="kw">else if </span>hours &lt; MIN_HOURS {
+<a href=#858 id=858 data-nosnippet>858</a>            sdur += SignedDuration::from_hours(hours - MIN_HOURS);
+<a href=#859 id=859 data-nosnippet>859</a>            hours = MIN_HOURS;
+<a href=#860 id=860 data-nosnippet>860</a>        }
+<a href=#861 id=861 data-nosnippet>861</a>        <span class="comment">// OK because we just checked that our units are in range.
+<a href=#862 id=862 data-nosnippet>862</a>        </span>span = span.hours(hours);
+<a href=#863 id=863 data-nosnippet>863</a>    }
+<a href=#864 id=864 data-nosnippet>864</a>    <span class="kw">if </span>unit &gt;= Unit::Minute &amp;&amp; !sdur.is_zero() {
+<a href=#865 id=865 data-nosnippet>865</a>        <span class="kw">let </span>(<span class="kw-2">mut </span>mins, rem) = sdur.as_mins_with_remainder();
+<a href=#866 id=866 data-nosnippet>866</a>        sdur = rem;
+<a href=#867 id=867 data-nosnippet>867</a>        mins = mins.saturating_add(span.get_minutes());
+<a href=#868 id=868 data-nosnippet>868</a>        <span class="kw">if </span>mins &gt; MAX_MINS {
+<a href=#869 id=869 data-nosnippet>869</a>            sdur += SignedDuration::from_mins(mins - MAX_MINS);
+<a href=#870 id=870 data-nosnippet>870</a>            mins = MAX_MINS;
+<a href=#871 id=871 data-nosnippet>871</a>        } <span class="kw">else if </span>mins &lt; MIN_MINS {
+<a href=#872 id=872 data-nosnippet>872</a>            sdur += SignedDuration::from_mins(mins - MIN_MINS);
+<a href=#873 id=873 data-nosnippet>873</a>            mins = MIN_MINS;
+<a href=#874 id=874 data-nosnippet>874</a>        }
+<a href=#875 id=875 data-nosnippet>875</a>        <span class="comment">// OK because we just checked that our units are in range.
+<a href=#876 id=876 data-nosnippet>876</a>        </span>span = span.minutes(mins);
+<a href=#877 id=877 data-nosnippet>877</a>    }
+<a href=#878 id=878 data-nosnippet>878</a>    <span class="kw">if </span>unit &gt;= Unit::Second &amp;&amp; !sdur.is_zero() {
+<a href=#879 id=879 data-nosnippet>879</a>        <span class="kw">let </span>(<span class="kw-2">mut </span>secs, rem) = sdur.as_secs_with_remainder();
+<a href=#880 id=880 data-nosnippet>880</a>        sdur = rem;
+<a href=#881 id=881 data-nosnippet>881</a>        secs = secs.saturating_add(span.get_seconds());
+<a href=#882 id=882 data-nosnippet>882</a>        <span class="kw">if </span>secs &gt; MAX_SECS {
+<a href=#883 id=883 data-nosnippet>883</a>            sdur += SignedDuration::from_secs(secs - MAX_SECS);
+<a href=#884 id=884 data-nosnippet>884</a>            secs = MAX_SECS;
+<a href=#885 id=885 data-nosnippet>885</a>        } <span class="kw">else if </span>secs &lt; MIN_SECS {
+<a href=#886 id=886 data-nosnippet>886</a>            sdur += SignedDuration::from_secs(secs - MIN_SECS);
+<a href=#887 id=887 data-nosnippet>887</a>            secs = MIN_SECS;
+<a href=#888 id=888 data-nosnippet>888</a>        }
+<a href=#889 id=889 data-nosnippet>889</a>        <span class="comment">// OK because we just checked that our units are in range.
+<a href=#890 id=890 data-nosnippet>890</a>        </span>span = span.seconds(secs);
+<a href=#891 id=891 data-nosnippet>891</a>    }
+<a href=#892 id=892 data-nosnippet>892</a>    <span class="kw">if </span>unit &gt;= Unit::Millisecond &amp;&amp; !sdur.is_zero() {
+<a href=#893 id=893 data-nosnippet>893</a>        <span class="kw">let </span>(<span class="kw-2">mut </span>millis, rem) = sdur.as_millis_with_remainder();
+<a href=#894 id=894 data-nosnippet>894</a>        sdur = rem;
+<a href=#895 id=895 data-nosnippet>895</a>        millis = millis.saturating_add(i128::from(span.get_milliseconds()));
+<a href=#896 id=896 data-nosnippet>896</a>        <span class="kw">if </span>millis &gt; MAX_MILLIS {
+<a href=#897 id=897 data-nosnippet>897</a>            sdur += SignedDuration::from_millis_i128(millis - MAX_MILLIS);
+<a href=#898 id=898 data-nosnippet>898</a>            millis = MAX_MILLIS;
+<a href=#899 id=899 data-nosnippet>899</a>        } <span class="kw">else if </span>millis &lt; MIN_MILLIS {
+<a href=#900 id=900 data-nosnippet>900</a>            sdur += SignedDuration::from_millis_i128(millis - MIN_MILLIS);
+<a href=#901 id=901 data-nosnippet>901</a>            millis = MIN_MILLIS;
+<a href=#902 id=902 data-nosnippet>902</a>        }
+<a href=#903 id=903 data-nosnippet>903</a>        <span class="comment">// OK because we just checked that our units are in range.
+<a href=#904 id=904 data-nosnippet>904</a>        </span>span = span.milliseconds(i64::try_from(millis).unwrap());
+<a href=#905 id=905 data-nosnippet>905</a>    }
+<a href=#906 id=906 data-nosnippet>906</a>    <span class="kw">if </span>unit &gt;= Unit::Microsecond &amp;&amp; !sdur.is_zero() {
+<a href=#907 id=907 data-nosnippet>907</a>        <span class="kw">let </span>(<span class="kw-2">mut </span>micros, rem) = sdur.as_micros_with_remainder();
+<a href=#908 id=908 data-nosnippet>908</a>        sdur = rem;
+<a href=#909 id=909 data-nosnippet>909</a>        micros = micros.saturating_add(i128::from(span.get_microseconds()));
+<a href=#910 id=910 data-nosnippet>910</a>        <span class="kw">if </span>micros &gt; MAX_MICROS {
+<a href=#911 id=911 data-nosnippet>911</a>            sdur += SignedDuration::from_micros_i128(micros - MAX_MICROS);
+<a href=#912 id=912 data-nosnippet>912</a>            micros = MAX_MICROS;
+<a href=#913 id=913 data-nosnippet>913</a>        } <span class="kw">else if </span>micros &lt; MIN_MICROS {
+<a href=#914 id=914 data-nosnippet>914</a>            sdur += SignedDuration::from_micros_i128(micros - MIN_MICROS);
+<a href=#915 id=915 data-nosnippet>915</a>            micros = MIN_MICROS;
+<a href=#916 id=916 data-nosnippet>916</a>        }
+<a href=#917 id=917 data-nosnippet>917</a>        <span class="comment">// OK because we just checked that our units are in range.
+<a href=#918 id=918 data-nosnippet>918</a>        </span>span = span.microseconds(i64::try_from(micros).unwrap());
+<a href=#919 id=919 data-nosnippet>919</a>    }
+<a href=#920 id=920 data-nosnippet>920</a>    <span class="kw">if </span>!sdur.is_zero() {
+<a href=#921 id=921 data-nosnippet>921</a>        <span class="kw">let </span>nanos =
+<a href=#922 id=922 data-nosnippet>922</a>            sdur.as_nanos().saturating_add(i128::from(span.get_nanoseconds()));
+<a href=#923 id=923 data-nosnippet>923</a>        <span class="kw">let </span>nanos64 =
+<a href=#924 id=924 data-nosnippet>924</a>            i64::try_from(nanos).map_err(|<span class="kw">_</span>| E::InvalidFractionNanos)<span class="question-mark">?</span>;
+<a href=#925 id=925 data-nosnippet>925</a>        span =
+<a href=#926 id=926 data-nosnippet>926</a>            span.try_nanoseconds(nanos64).context(E::InvalidFractionNanos)<span class="question-mark">?</span>;
+<a href=#927 id=927 data-nosnippet>927</a>    }
+<a href=#928 id=928 data-nosnippet>928</a>
+<a href=#929 id=929 data-nosnippet>929</a>    <span class="prelude-val">Ok</span>(span)
+<a href=#930 id=930 data-nosnippet>930</a>}
+<a href=#931 id=931 data-nosnippet>931</a>
+<a href=#932 id=932 data-nosnippet>932</a><span class="doccomment">/// Like `fractional_time_to_span`, but just converts the fraction of the given
+<a href=#933 id=933 data-nosnippet>933</a>/// unit to a signed duration.
+<a href=#934 id=934 data-nosnippet>934</a>///
+<a href=#935 id=935 data-nosnippet>935</a>/// Since a signed duration doesn't keep track of individual units, there is
+<a href=#936 id=936 data-nosnippet>936</a>/// no loss of fidelity between it and ISO 8601 durations like there is for
+<a href=#937 id=937 data-nosnippet>937</a>/// `Span`.
+<a href=#938 id=938 data-nosnippet>938</a>///
+<a href=#939 id=939 data-nosnippet>939</a>/// Note that `fraction` can be a fractional hour, minute, second, millisecond
+<a href=#940 id=940 data-nosnippet>940</a>/// or microsecond (even though its type suggests it's only a fraction of a
+<a href=#941 id=941 data-nosnippet>941</a>/// second). When milliseconds or microseconds, the given fraction has any
+<a href=#942 id=942 data-nosnippet>942</a>/// sub-nanosecond precision truncated.
 <a href=#943 id=943 data-nosnippet>943</a>///
 <a href=#944 id=944 data-nosnippet>944</a>/// # Errors
 <a href=#945 id=945 data-nosnippet>945</a>///
 <a href=#946 id=946 data-nosnippet>946</a>/// This returns an error if `unit` is not `Hour`, `Minute`, `Second`,
 <a href=#947 id=947 data-nosnippet>947</a>/// `Millisecond` or `Microsecond`.
 <a href=#948 id=948 data-nosnippet>948</a></span><span class="attr">#[inline(never)]
-<a href=#949 id=949 data-nosnippet>949</a></span><span class="kw">fn </span>fractional_duration(
+<a href=#949 id=949 data-nosnippet>949</a></span><span class="kw">fn </span>fractional_time_to_duration(
 <a href=#950 id=950 data-nosnippet>950</a>    unit: Unit,
-<a href=#951 id=951 data-nosnippet>951</a>    fraction: i32,
-<a href=#952 id=952 data-nosnippet>952</a>) -&gt; <span class="prelude-ty">Result</span>&lt;SignedDuration, Error&gt; {
-<a href=#953 id=953 data-nosnippet>953</a>    <span class="kw">let </span>fraction = i64::from(fraction);
-<a href=#954 id=954 data-nosnippet>954</a>    <span class="kw">let </span>nanos = <span class="kw">match </span>unit {
-<a href=#955 id=955 data-nosnippet>955</a>        Unit::Hour =&gt; fraction * b::SECS_PER_HOUR,
-<a href=#956 id=956 data-nosnippet>956</a>        Unit::Minute =&gt; fraction * b::SECS_PER_MIN,
-<a href=#957 id=957 data-nosnippet>957</a>        Unit::Second =&gt; fraction,
-<a href=#958 id=958 data-nosnippet>958</a>        Unit::Millisecond =&gt; fraction / b::NANOS_PER_MICRO,
-<a href=#959 id=959 data-nosnippet>959</a>        Unit::Microsecond =&gt; fraction / b::NANOS_PER_MILLI,
-<a href=#960 id=960 data-nosnippet>960</a>        unit =&gt; {
-<a href=#961 id=961 data-nosnippet>961</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::NotAllowedFractionalUnit {
-<a href=#962 id=962 data-nosnippet>962</a>                found: unit,
-<a href=#963 id=963 data-nosnippet>963</a>            }));
-<a href=#964 id=964 data-nosnippet>964</a>        }
-<a href=#965 id=965 data-nosnippet>965</a>    };
-<a href=#966 id=966 data-nosnippet>966</a>    <span class="prelude-val">Ok</span>(SignedDuration::from_nanos(nanos))
-<a href=#967 id=967 data-nosnippet>967</a>}
-<a href=#968 id=968 data-nosnippet>968</a>
-<a href=#969 id=969 data-nosnippet>969</a><span class="doccomment">/// Returns the given parsed value, interpreted as the given unit, as a
-<a href=#970 id=970 data-nosnippet>970</a>/// `SignedDuration`.
-<a href=#971 id=971 data-nosnippet>971</a>///
-<a href=#972 id=972 data-nosnippet>972</a>/// If the given unit is not supported for signed durations (i.e., calendar
-<a href=#973 id=973 data-nosnippet>973</a>/// units), or if converting the given value to a `SignedDuration` for the
-<a href=#974 id=974 data-nosnippet>974</a>/// given units overflows, then an error is returned.
-<a href=#975 id=975 data-nosnippet>975</a></span><span class="attr">#[cfg_attr(feature = <span class="string">"perf-inline"</span>, inline(always))]
-<a href=#976 id=976 data-nosnippet>976</a></span><span class="kw">fn </span>duration_unit_value(
+<a href=#951 id=951 data-nosnippet>951</a>    value: i64,
+<a href=#952 id=952 data-nosnippet>952</a>    fraction: i32,
+<a href=#953 id=953 data-nosnippet>953</a>) -&gt; <span class="prelude-ty">Result</span>&lt;SignedDuration, Error&gt; {
+<a href=#954 id=954 data-nosnippet>954</a>    <span class="kw">let </span>sdur = duration_unit_value(unit, value)<span class="question-mark">?</span>;
+<a href=#955 id=955 data-nosnippet>955</a>    <span class="kw">let </span>fraction_dur = fractional_duration(unit, fraction)<span class="question-mark">?</span>;
+<a href=#956 id=956 data-nosnippet>956</a>    <span class="prelude-val">Ok</span>(sdur
+<a href=#957 id=957 data-nosnippet>957</a>        .checked_add(fraction_dur)
+<a href=#958 id=958 data-nosnippet>958</a>        .ok_or(E::OverflowForUnitFractional { unit })<span class="question-mark">?</span>)
+<a href=#959 id=959 data-nosnippet>959</a>}
+<a href=#960 id=960 data-nosnippet>960</a>
+<a href=#961 id=961 data-nosnippet>961</a><span class="doccomment">/// Converts the fraction of the given unit to a signed duration.
+<a href=#962 id=962 data-nosnippet>962</a>///
+<a href=#963 id=963 data-nosnippet>963</a>/// Since a signed duration doesn't keep track of individual units, there is
+<a href=#964 id=964 data-nosnippet>964</a>/// no loss of fidelity between it and ISO 8601 durations like there is for
+<a href=#965 id=965 data-nosnippet>965</a>/// `Span`. Thus, we can do something far less complicated.
+<a href=#966 id=966 data-nosnippet>966</a>///
+<a href=#967 id=967 data-nosnippet>967</a>/// # Panics
+<a href=#968 id=968 data-nosnippet>968</a>///
+<a href=#969 id=969 data-nosnippet>969</a>/// When `fraction` isn't in the range `-999_999_999..=999_999_999`.
+<a href=#970 id=970 data-nosnippet>970</a>///
+<a href=#971 id=971 data-nosnippet>971</a>/// # Errors
+<a href=#972 id=972 data-nosnippet>972</a>///
+<a href=#973 id=973 data-nosnippet>973</a>/// This returns an error if `unit` is not `Hour`, `Minute`, `Second`,
+<a href=#974 id=974 data-nosnippet>974</a>/// `Millisecond` or `Microsecond`.
+<a href=#975 id=975 data-nosnippet>975</a></span><span class="attr">#[inline(never)]
+<a href=#976 id=976 data-nosnippet>976</a></span><span class="kw">fn </span>fractional_duration(
 <a href=#977 id=977 data-nosnippet>977</a>    unit: Unit,
-<a href=#978 id=978 data-nosnippet>978</a>    value: i64,
+<a href=#978 id=978 data-nosnippet>978</a>    fraction: i32,
 <a href=#979 id=979 data-nosnippet>979</a>) -&gt; <span class="prelude-ty">Result</span>&lt;SignedDuration, Error&gt; {
-<a href=#980 id=980 data-nosnippet>980</a>    <span class="comment">// Convert our parsed unit into a number of nanoseconds.
-<a href=#981 id=981 data-nosnippet>981</a>    //
-<a href=#982 id=982 data-nosnippet>982</a>    // Note also that overflow isn't possible here for units less than minutes,
-<a href=#983 id=983 data-nosnippet>983</a>    // since a `SignedDuration` supports all `i64` second values.
-<a href=#984 id=984 data-nosnippet>984</a>    </span><span class="kw">let </span>sdur = <span class="kw">match </span>unit {
-<a href=#985 id=985 data-nosnippet>985</a>        Unit::Hour =&gt; {
-<a href=#986 id=986 data-nosnippet>986</a>            <span class="kw">let </span>seconds = value
-<a href=#987 id=987 data-nosnippet>987</a>                .checked_mul(b::SECS_PER_HOUR)
-<a href=#988 id=988 data-nosnippet>988</a>                .ok_or(E::ConversionToSecondsFailed { unit: Unit::Hour })<span class="question-mark">?</span>;
-<a href=#989 id=989 data-nosnippet>989</a>            SignedDuration::from_secs(seconds)
-<a href=#990 id=990 data-nosnippet>990</a>        }
-<a href=#991 id=991 data-nosnippet>991</a>        Unit::Minute =&gt; {
-<a href=#992 id=992 data-nosnippet>992</a>            <span class="kw">let </span>seconds = value
-<a href=#993 id=993 data-nosnippet>993</a>                .checked_mul(b::SECS_PER_MIN)
-<a href=#994 id=994 data-nosnippet>994</a>                .ok_or(E::ConversionToSecondsFailed { unit: Unit::Minute })<span class="question-mark">?</span>;
-<a href=#995 id=995 data-nosnippet>995</a>            SignedDuration::from_secs(seconds)
-<a href=#996 id=996 data-nosnippet>996</a>        }
-<a href=#997 id=997 data-nosnippet>997</a>        Unit::Second =&gt; SignedDuration::from_secs(value),
-<a href=#998 id=998 data-nosnippet>998</a>        Unit::Millisecond =&gt; SignedDuration::from_millis(value),
-<a href=#999 id=999 data-nosnippet>999</a>        Unit::Microsecond =&gt; SignedDuration::from_micros(value),
-<a href=#1000 id=1000 data-nosnippet>1000</a>        Unit::Nanosecond =&gt; SignedDuration::from_nanos(value),
-<a href=#1001 id=1001 data-nosnippet>1001</a>        unsupported =&gt; {
-<a href=#1002 id=1002 data-nosnippet>1002</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::NotAllowedCalendarUnit {
-<a href=#1003 id=1003 data-nosnippet>1003</a>                unit: unsupported,
-<a href=#1004 id=1004 data-nosnippet>1004</a>            }))
-<a href=#1005 id=1005 data-nosnippet>1005</a>        }
-<a href=#1006 id=1006 data-nosnippet>1006</a>    };
-<a href=#1007 id=1007 data-nosnippet>1007</a>    <span class="prelude-val">Ok</span>(sdur)
-<a href=#1008 id=1008 data-nosnippet>1008</a>}
+<a href=#980 id=980 data-nosnippet>980</a>    <span class="kw">let </span>fraction = i64::from(fraction);
+<a href=#981 id=981 data-nosnippet>981</a>    <span class="kw">let </span>nanos = <span class="kw">match </span>unit {
+<a href=#982 id=982 data-nosnippet>982</a>        Unit::Hour =&gt; fraction * c::SECS_PER_HOUR,
+<a href=#983 id=983 data-nosnippet>983</a>        Unit::Minute =&gt; fraction * c::SECS_PER_MIN,
+<a href=#984 id=984 data-nosnippet>984</a>        Unit::Second =&gt; fraction,
+<a href=#985 id=985 data-nosnippet>985</a>        Unit::Millisecond =&gt; fraction / c::NANOS_PER_MICRO,
+<a href=#986 id=986 data-nosnippet>986</a>        Unit::Microsecond =&gt; fraction / c::NANOS_PER_MILLI,
+<a href=#987 id=987 data-nosnippet>987</a>        unit =&gt; {
+<a href=#988 id=988 data-nosnippet>988</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::NotAllowedFractionalUnit {
+<a href=#989 id=989 data-nosnippet>989</a>                found: unit,
+<a href=#990 id=990 data-nosnippet>990</a>            }));
+<a href=#991 id=991 data-nosnippet>991</a>        }
+<a href=#992 id=992 data-nosnippet>992</a>    };
+<a href=#993 id=993 data-nosnippet>993</a>    <span class="prelude-val">Ok</span>(SignedDuration::from_nanos(nanos))
+<a href=#994 id=994 data-nosnippet>994</a>}
+<a href=#995 id=995 data-nosnippet>995</a>
+<a href=#996 id=996 data-nosnippet>996</a><span class="doccomment">/// Returns the given parsed value, interpreted as the given unit, as a
+<a href=#997 id=997 data-nosnippet>997</a>/// `SignedDuration`.
+<a href=#998 id=998 data-nosnippet>998</a>///
+<a href=#999 id=999 data-nosnippet>999</a>/// If the given unit is not supported for signed durations (i.e., calendar
+<a href=#1000 id=1000 data-nosnippet>1000</a>/// units), or if converting the given value to a `SignedDuration` for the
+<a href=#1001 id=1001 data-nosnippet>1001</a>/// given units overflows, then an error is returned.
+<a href=#1002 id=1002 data-nosnippet>1002</a></span><span class="attr">#[cfg_attr(feature = <span class="string">"perf-inline"</span>, inline(always))]
+<a href=#1003 id=1003 data-nosnippet>1003</a></span><span class="kw">fn </span>duration_unit_value(
+<a href=#1004 id=1004 data-nosnippet>1004</a>    unit: Unit,
+<a href=#1005 id=1005 data-nosnippet>1005</a>    value: i64,
+<a href=#1006 id=1006 data-nosnippet>1006</a>) -&gt; <span class="prelude-ty">Result</span>&lt;SignedDuration, Error&gt; {
+<a href=#1007 id=1007 data-nosnippet>1007</a>    <span class="comment">// Convert our parsed unit into a number of nanoseconds.
+<a href=#1008 id=1008 data-nosnippet>1008</a>    //
+<a href=#1009 id=1009 data-nosnippet>1009</a>    // Note also that overflow isn't possible here for units less than minutes,
+<a href=#1010 id=1010 data-nosnippet>1010</a>    // since a `SignedDuration` supports all `i64` second values.
+<a href=#1011 id=1011 data-nosnippet>1011</a>    </span><span class="kw">let </span>sdur = <span class="kw">match </span>unit {
+<a href=#1012 id=1012 data-nosnippet>1012</a>        Unit::Hour =&gt; {
+<a href=#1013 id=1013 data-nosnippet>1013</a>            <span class="kw">let </span>seconds = value
+<a href=#1014 id=1014 data-nosnippet>1014</a>                .checked_mul(c::SECS_PER_HOUR)
+<a href=#1015 id=1015 data-nosnippet>1015</a>                .ok_or(E::ConversionToSecondsFailed { unit: Unit::Hour })<span class="question-mark">?</span>;
+<a href=#1016 id=1016 data-nosnippet>1016</a>            SignedDuration::from_secs(seconds)
+<a href=#1017 id=1017 data-nosnippet>1017</a>        }
+<a href=#1018 id=1018 data-nosnippet>1018</a>        Unit::Minute =&gt; {
+<a href=#1019 id=1019 data-nosnippet>1019</a>            <span class="kw">let </span>seconds = value
+<a href=#1020 id=1020 data-nosnippet>1020</a>                .checked_mul(c::SECS_PER_MIN)
+<a href=#1021 id=1021 data-nosnippet>1021</a>                .ok_or(E::ConversionToSecondsFailed { unit: Unit::Minute })<span class="question-mark">?</span>;
+<a href=#1022 id=1022 data-nosnippet>1022</a>            SignedDuration::from_secs(seconds)
+<a href=#1023 id=1023 data-nosnippet>1023</a>        }
+<a href=#1024 id=1024 data-nosnippet>1024</a>        Unit::Second =&gt; SignedDuration::from_secs(value),
+<a href=#1025 id=1025 data-nosnippet>1025</a>        Unit::Millisecond =&gt; SignedDuration::from_millis(value),
+<a href=#1026 id=1026 data-nosnippet>1026</a>        Unit::Microsecond =&gt; SignedDuration::from_micros(value),
+<a href=#1027 id=1027 data-nosnippet>1027</a>        Unit::Nanosecond =&gt; SignedDuration::from_nanos(value),
+<a href=#1028 id=1028 data-nosnippet>1028</a>        unsupported =&gt; {
+<a href=#1029 id=1029 data-nosnippet>1029</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Error::from(E::NotAllowedCalendarUnit {
+<a href=#1030 id=1030 data-nosnippet>1030</a>                unit: unsupported,
+<a href=#1031 id=1031 data-nosnippet>1031</a>            }));
+<a href=#1032 id=1032 data-nosnippet>1032</a>        }
+<a href=#1033 id=1033 data-nosnippet>1033</a>    };
+<a href=#1034 id=1034 data-nosnippet>1034</a>    <span class="prelude-val">Ok</span>(sdur)
+<a href=#1035 id=1035 data-nosnippet>1035</a>}
 </code></pre></div></section></main></body></html>

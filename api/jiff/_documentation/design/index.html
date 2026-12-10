@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="The API design rationale for Jiff"><title>jiff::_documentation::design - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="jiff" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module design</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../../jiff/index.html">jiff</a><span class="version">0.2.28</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module design</a></h2><h3><a href="#">Sections</a></h3><ul class="block top-toc"><li><a href="#the-api-design-rationale-for-jiff" title="The API design rationale for Jiff">The API design rationale for Jiff</a><ul><li><a href="#why-name-the-library-jiff" title="Why name the library “jiff”?">Why name the library “jiff”?</a></li><li><a href="#why-build-another-datetime-library" title="Why build another datetime library?">Why build another datetime library?</a></li><li><a href="#why-not-contribute-to-an-existing-library-instead-of-building-a-new-one" title="Why not contribute to an existing library instead of building a new one?">Why not contribute to an existing library instead of building a new one?</a></li><li><a href="#are-there-any-published-alternative-perspectives-on-rust-datetime-libraries" title="Are there any published alternative perspectives on Rust datetime libraries?">Are there any published alternative perspectives on Rust datetime libraries?</a></li><li><a href="#why-are-there-two-duration-types" title="Why are there two duration types?">Why are there two duration types?</a></li><li><a href="#why-isnt-there-a-timezone-trait" title="Why isn’t there a `TimeZone` trait?">Why isn’t there a <code>TimeZone</code> trait?</a></li><li><a href="#why-doesnt-timezone-implement-copy" title="Why doesn’t `TimeZone` implement `Copy`?">Why doesn’t <code>TimeZone</code> implement <code>Copy</code>?</a></li><li><a href="#why-isnt-there-a-systemzoned-type-or-a-offsetzoned-type" title="Why isn’t there a `SystemZoned` type? Or a `OffsetZoned` type?">Why isn’t there a <code>SystemZoned</code> type? Or a <code>OffsetZoned</code> type?</a></li><li><a href="#why-doesnt-jiff-support-leap-seconds" title="Why doesn’t Jiff support leap seconds?">Why doesn’t Jiff support leap seconds?</a></li><li><a href="#why-isnt-there-any-integration-with-stdtimeduration" title="Why isn’t there any integration with `std::time::Duration`?">Why isn’t there any integration with <code>std::time::Duration</code>?</a></li><li><a href="#what-are-the-zonedifference-and-zonedround-types-for" title="What are the `ZoneDifference` and `ZonedRound` types for?">What are the <code>ZoneDifference</code> and <code>ZonedRound</code> types for?</a></li><li><a href="#why-isnt-timestamp-called-instant" title="Why isn’t `Timestamp` called `Instant`?">Why isn’t <code>Timestamp</code> called <code>Instant</code>?</a></li></ul></li></ul></section><div id="rustdoc-modnav"><h2><a href="../index.html">In jiff::<wbr>_<wbr>documentation</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../../index.html">jiff</a>::<wbr><a href="../index.html">_documentation</a></div><h1>Module <span>design</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../../src/jiff/lib.rs.html#791">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><h2 id="the-api-design-rationale-for-jiff"><a class="doc-anchor" href="#the-api-design-rationale-for-jiff">§</a>The API design rationale for Jiff</h2>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="The API design rationale for Jiff"><title>jiff::_documentation::design - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="jiff" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module design</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../../jiff/index.html">jiff</a><span class="version">1.1.1</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module design</a></h2><h3><a href="#">Sections</a></h3><ul class="block top-toc"><li><a href="#the-api-design-rationale-for-jiff" title="The API design rationale for Jiff">The API design rationale for Jiff</a><ul><li><a href="#why-name-the-library-jiff" title="Why name the library “jiff”?">Why name the library “jiff”?</a></li><li><a href="#why-build-another-datetime-library" title="Why build another datetime library?">Why build another datetime library?</a></li><li><a href="#why-not-contribute-to-an-existing-library-instead-of-building-a-new-one" title="Why not contribute to an existing library instead of building a new one?">Why not contribute to an existing library instead of building a new one?</a></li><li><a href="#are-there-any-published-alternative-perspectives-on-rust-datetime-libraries" title="Are there any published alternative perspectives on Rust datetime libraries?">Are there any published alternative perspectives on Rust datetime libraries?</a></li><li><a href="#why-are-there-two-duration-types" title="Why are there two duration types?">Why are there two duration types?</a></li><li><a href="#why-isnt-there-a-timezone-trait" title="Why isn’t there a `TimeZone` trait?">Why isn’t there a <code>TimeZone</code> trait?</a></li><li><a href="#why-doesnt-timezone-implement-copy" title="Why doesn’t `TimeZone` implement `Copy`?">Why doesn’t <code>TimeZone</code> implement <code>Copy</code>?</a></li><li><a href="#why-no-systemzoneddatetime-or-offsetzoneddatetime-types" title="Why no `SystemZonedDateTime` or `OffsetZonedDateTime` types?">Why no <code>SystemZonedDateTime</code> or <code>OffsetZonedDateTime</code> types?</a></li><li><a href="#why-doesnt-jiff-support-leap-seconds" title="Why doesn’t Jiff support leap seconds?">Why doesn’t Jiff support leap seconds?</a></li><li><a href="#why-isnt-there-any-integration-with-stdtimeduration" title="Why isn’t there any integration with `std::time::Duration`?">Why isn’t there any integration with <code>std::time::Duration</code>?</a></li><li><a href="#what-are-the-zonedifference-and-zoneddatetimeround-types-for" title="What are the `ZoneDifference` and `ZonedDateTimeRound` types for?">What are the <code>ZoneDifference</code> and <code>ZonedDateTimeRound</code> types for?</a></li><li><a href="#why-isnt-timestamp-called-instant" title="Why isn’t `Timestamp` called `Instant`?">Why isn’t <code>Timestamp</code> called <code>Instant</code>?</a></li></ul></li></ul></section><div id="rustdoc-modnav"><h2><a href="../index.html">In jiff::<wbr>_<wbr>documentation</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../../index.html">jiff</a>::<wbr><a href="../index.html">_documentation</a></div><h1>Module <span>design</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../../src/jiff/lib.rs.html#806">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><h2 id="the-api-design-rationale-for-jiff"><a class="doc-anchor" href="#the-api-design-rationale-for-jiff">§</a>The API design rationale for Jiff</h2>
 <p>This document discusses some of the design decisions that led to Jiff’s API.
 The purpose of writing this document is to help folks understand <em>why</em> Jiff’s
 API is the way it is, above and beyond “Jiff did it this way to match
@@ -116,15 +116,15 @@ split up.</li>
 time zone aware datetimes. For example, Chrono provides <code>NaiveDate::succ_opt</code>
 to get the next day, but this method isn’t available on <code>NaiveDateTime</code> or
 <code>DateTime</code>. Instead, to implement it correctly on <code>DateTime</code>, you have to get
-the naive date, get the date for tomorrow via <code>succ_opt</code>, and then convert
-it back to the same <code>NaiveDateTime</code> and finally make it time zone aware by
+the naive date, get the date for tomorrow via <code>succ_opt</code>, and then convert it
+back to the same <code>NaiveDateTime</code> and finally make it time zone aware by
 applying the original time zone to it. In contrast, in Jiff, it’s just a matter
-of calling <code>Zoned::tomorrow</code>. Indeed, (almost) any method you can call on
-<code>civil::Date</code> in Jiff is also available on <code>civil::DateTime</code> and likewise for
-<code>Zoned</code>. This makes transitioning between datetime types very easy. Chrono
-almost appears to provide this same experience via traits like <code>Datelike</code>,
-but doesn’t fully commit and, in my opinion, the end result has a feeling of
-arbitrariness to it.</li>
+of calling <code>ZonedDateTime::tomorrow</code>. Indeed, (almost) any method you can call
+on <code>civil::Date</code> in Jiff is also available on <code>civil::DateTime</code> and likewise
+for <code>ZonedDateTime</code>. This makes transitioning between datetime types very easy.
+Chrono almost appears to provide this same experience via traits like
+<code>Datelike</code>, but doesn’t fully commit and, in my opinion, the end result has a
+feeling of arbitrariness to it.</li>
 <li>Chrono lacks a standard timestamp type. You can approximate this with a
 <code>DateTime&lt;Utc&gt;</code>, but it’s a more complicated type that includes a full datetime
 representation. In contrast, Jiff provides a <code>Timestamp</code> type for when you just
@@ -263,9 +263,9 @@ left daylight saving time, creating a fold in time). Being unaware of this
 corner case leads to folks assuming that “1 day” and “24 hours” are <em>always</em>
 exactly equivalent. But they aren’t. The design of Jiff leans into this and
 ensures that so long as you’re using <code>Span</code> to encode a concept of days and are
-doing arithmetic with it on <code>Zoned</code> values, then you can never get it wrong.
-Jiff will always take time zones into account when dealing with units of days
-or bigger.</p>
+doing arithmetic with it on <code>ZonedDateTime</code> values, then you can never get it
+wrong. Jiff will always take time zones into account when dealing with units of
+days or bigger.</p>
 <p>The design of <code>Span</code> comes from <a href="https://tc39.es/proposal-temporal/docs/">Temporal</a>, which <a href="https://github.com/tc39/proposal-temporal/issues/2915">uses only one duration
 type</a>. From that issue, there are some significant
 advantages to using a <code>Span</code>. In my own words:</p>
@@ -324,21 +324,22 @@ options for building custom time zones. For example, perhaps we introduce a way
 to describe time zone transitions in Rust code that can then be used to build a
 <code>TimeZone</code> directly. But, the benefit of TZif is that it is inter-operable and
 a standard. There are tools that can build them.</p>
-<p>An important thing to note here is that I actually approach questions like
-“Why isn’t <code>TimeZone</code> a trait?” as instead “Why <em>should</em> <code>TimeZone</code> be a trait?”
-In particular, I personally perceive costs to introducing generics, especially
-on a fundamental type in the crate. For example, if <code>TimeZone</code> were a trait,
-then <code>Zoned</code> would not be a concrete type. It would be generic over a type
+<p>An important thing to note here is that I actually approach questions like “Why
+isn’t <code>TimeZone</code> a trait?” as instead “Why <em>should</em> <code>TimeZone</code> be a trait?” In
+particular, I personally perceive costs to introducing generics, especially on
+a fundamental type in the crate. For example, if <code>TimeZone</code> were a trait, then
+<code>ZonedDateTime</code> would not be a concrete type. It would be generic over a type
 parameter that implements the <code>TimeZone</code> trait. This in turn implies that
-anyone <em>using</em> a <code>Zoned</code> in their own types or APIs needs to think about the
-<code>TimeZone</code> trait and likely incorporate it into their own type signatures. This
-is because a <code>TimeZone</code> trait implies an open system that infects everything
-it touches. The complexity isn’t contained. But a concrete <code>TimeZone</code> type,
-like what Jiff has, encapsulates everything there is about time zones.</p>
-<p>(Making <code>Zoned</code> generic over a type parameter with a <em>default</em> type does
-contain the complexity in some cases, but not all. I explored using default
-type parameters in Jiff for supporting <a href="https://github.com/BurntSushi/jiff/issues/7">leap seconds</a>, and
-it was overall quite awkward in my opinion.)</p>
+anyone <em>using</em> a <code>ZonedDateTime</code> in their own types or APIs needs to think
+about the <code>TimeZone</code> trait and likely incorporate it into their own type
+signatures. This is because a <code>TimeZone</code> trait implies an open system that
+infects everything it touches. The complexity isn’t contained. But a concrete
+<code>TimeZone</code> type, like what Jiff has, encapsulates everything there is about
+time zones.</p>
+<p>(Making <code>ZonedDateTime</code> generic over a type parameter with a <em>default</em> type
+does contain the complexity in some cases, but not all. I explored using
+default type parameters in Jiff for supporting <a href="https://github.com/BurntSushi/jiff/issues/7">leap
+seconds</a>, and it was overall quite awkward in my opinion.)</p>
 <p>The trade off is that we do give up some flexibility. For example, Chrono uses
 a <code>TimeZone</code> trait design. This enables external crates to provide their own
 implementations of the <code>TimeZone</code> trait. But the two principle instances of
@@ -348,25 +349,27 @@ zone aware datetime type (<code>DateTime&lt;T&gt;</code>) to be <code>Copy</code
 somewhat difficult (although not literally impossible) to make a TZif-backed
 time zone implement <code>Copy</code>, but a <em>reference</em> to it is <code>Copy</code> and a reference
 to it can still implement Chrono’s <code>TimeZone</code> trait. (And indeed, this is what
-the <code>tzfile</code> crate does.) This ultimately leads to more flexibility compared
-to Jiff, where its <code>Zoned</code> type embeds a <code>TimeZone</code> and a <code>TimeZone</code> cannot
-easily be made <code>Copy</code> without giving up something else.</p>
+the <code>tzfile</code> crate does.) This ultimately leads to more flexibility compared to
+Jiff, where its <code>ZonedDateTime</code> type embeds a <code>TimeZone</code> and a <code>TimeZone</code>
+cannot easily be made <code>Copy</code> without giving up something else.</p>
 <p>My opinions on the costs of generics tend to overestimate them compared to many
 others in my experience, so your mileage may vary on where you land on this
-issue. Buy in my opinion, being able to just write <code>Zoned</code> as a concrete type
-without any generics is a huge win for comprehensibility.</p>
+issue. Buy in my opinion, being able to just write <code>ZonedDateTime</code> as a
+concrete type without any generics is a huge win for comprehensibility.</p>
 <h3 id="why-doesnt-timezone-implement-copy"><a class="doc-anchor" href="#why-doesnt-timezone-implement-copy">§</a>Why doesn’t <code>TimeZone</code> implement <code>Copy</code>?</h3>
 <p>When initially setting out to build Jiff, I <em>really</em> wanted the <code>TimeZone</code> type
 to implement <code>Copy</code>. The reason why I wanted it to implement <code>Copy</code> is because
 I wanted all datetime types to have “plain old data” semantics. That is, I want
 callers to think of them as small immutable bits of data that can be freely
 copied without worry. This makes APIs a little nicer because you can ask for a
-<code>Zoned</code> instead of a <code>&amp;Zoned</code>, assuming the <code>Zoned</code> type is small enough.</p>
-<p>But, in order for <code>Zoned</code> to be <code>Copy</code>, it must be the case that <code>TimeZone</code> is
-<code>Copy</code>. This is because <code>Zoned</code> embeds a <code>TimeZone</code>. Indeed, this is the reason
-for its existence: it couples an instant in time with a particular geographic
-region. This makes it possible to expose very ergonomic high level APIs that
-don’t require the caller to keep passing in a <code>TimeZone</code> value repeatedly.</p>
+<code>ZonedDateTime</code> instead of a <code>&amp;ZonedDateTime</code>, assuming the <code>ZonedDateTime</code>
+type is small enough.</p>
+<p>But, in order for <code>ZonedDateTime</code> to be <code>Copy</code>, it must be the case that
+<code>TimeZone</code> is <code>Copy</code>. This is because <code>ZonedDateTime</code> embeds a <code>TimeZone</code>.
+Indeed, this is the reason for its existence: it couples an instant in time
+with a particular geographic region. This makes it possible to expose very
+ergonomic high level APIs that don’t require the caller to keep passing in a
+<code>TimeZone</code> value repeatedly.</p>
 <p>So, how can a <code>TimeZone</code> be <code>Copy</code>? Well, both fixed offset and POSIX time
 zones could be <code>Copy</code>. There’s no huge challenge in that. (Internally, a POSIX
 time zone is not currently <code>Copy</code> because there’s no reason for it given what
@@ -385,7 +388,7 @@ for accessing a time zone is likely also a problem. The nice benefit of the
 even I/O if the cache for it was invalidated, a <code>TimeZone</code> itself requires no
 synchronization whatsoever to use it. It is just an <code>Arc</code> internally to make it
 pointer-sized.</p>
-<h3 id="why-isnt-there-a-systemzoned-type-or-a-offsetzoned-type"><a class="doc-anchor" href="#why-isnt-there-a-systemzoned-type-or-a-offsetzoned-type">§</a>Why isn’t there a <code>SystemZoned</code> type? Or a <code>OffsetZoned</code> type?</h3>
+<h3 id="why-no-systemzoneddatetime-or-offsetzoneddatetime-types"><a class="doc-anchor" href="#why-no-systemzoneddatetime-or-offsetzoneddatetime-types">§</a>Why no <code>SystemZonedDateTime</code> or <code>OffsetZonedDateTime</code> types?</h3>
 <p>Some datetime libraries have multiple different zone aware datetime types. Jiff
 opts to have just one, and embeds support for the different types of time zones
 that most people will ever need into that one type. Jiff does this via the
@@ -410,10 +413,10 @@ points with <code>std::time::Duration</code>. Since then, <code>SignedDuration</
 been added to Jiff. And <code>TryFrom</code> trait implementations have been added
 to both <code>SignedDuration</code> and <code>Span</code> to make conversions between it and
 <code>std::time::Duration</code> easier.</p>
-<h3 id="what-are-the-zonedifference-and-zonedround-types-for"><a class="doc-anchor" href="#what-are-the-zonedifference-and-zonedround-types-for">§</a>What are the <code>ZoneDifference</code> and <code>ZonedRound</code> types for?</h3>
-<p>The <code>ZonedDifference</code> and <code>ZonedRound</code> are builders for expressing the
-parameters to the functions <code>Zoned::{since, until}</code> and <code>Zoned::round</code>,
-respectively. For example, this:</p>
+<h3 id="what-are-the-zonedifference-and-zoneddatetimeround-types-for"><a class="doc-anchor" href="#what-are-the-zonedifference-and-zoneddatetimeround-types-for">§</a>What are the <code>ZoneDifference</code> and <code>ZonedDateTimeRound</code> types for?</h3>
+<p>The <code>ZonedDateTimeDifference</code> and <code>ZonedDateTimeRound</code> are builders for
+expressing the parameters to the functions <code>ZonedDateTime::{since, until}</code> and
+<code>ZonedDateTime::round</code>, respectively. For example, this:</p>
 
 <div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{civil::date, ToSpan};
 
@@ -423,42 +426,41 @@ respectively. For example, this:</p>
 </code></pre></div>
 <p>Is equivalent to:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{civil::date, ToSpan, ZonedDifference};
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{civil::date, ToSpan, ZonedDateTimeDifference};
 
 <span class="kw">let </span>zdt1 = date(<span class="number">2024</span>, <span class="number">7</span>, <span class="number">16</span>).at(<span class="number">22</span>, <span class="number">3</span>, <span class="number">23</span>, <span class="number">0</span>).in_tz(<span class="string">"America/New_York"</span>)<span class="question-mark">?</span>;
 <span class="kw">let </span>zdt2 = date(<span class="number">2024</span>, <span class="number">8</span>, <span class="number">16</span>).at(<span class="number">22</span>, <span class="number">3</span>, <span class="number">59</span>, <span class="number">0</span>).in_tz(<span class="string">"America/New_York"</span>)<span class="question-mark">?</span>;
 <span class="macro">assert_eq!</span>(
-  zdt1.until(ZonedDifference::new(<span class="kw-2">&amp;</span>zdt2))<span class="question-mark">?</span>,
+  zdt1.until(ZonedDateTimeDifference::new(<span class="kw-2">&amp;</span>zdt2))<span class="question-mark">?</span>,
   <span class="number">744</span>.hours().seconds(<span class="number">36</span>).fieldwise(),
 );
 </code></pre></div>
-<p>The point of this is that <code>ZonedDifference</code> permits specifying additional
-configuration. For example, rounding the span returned:</p>
+<p>The point of this is that <code>ZonedDateTimeDifference</code> permits specifying
+additional configuration. For example, rounding the span returned:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{civil::date, ToSpan, Unit, ZonedDifference};
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{civil::date, ToSpan, Unit, ZonedDateTimeDifference};
 
 <span class="kw">let </span>zdt1 = date(<span class="number">2024</span>, <span class="number">7</span>, <span class="number">16</span>).at(<span class="number">22</span>, <span class="number">3</span>, <span class="number">23</span>, <span class="number">0</span>).in_tz(<span class="string">"America/New_York"</span>)<span class="question-mark">?</span>;
 <span class="kw">let </span>zdt2 = date(<span class="number">2024</span>, <span class="number">8</span>, <span class="number">16</span>).at(<span class="number">22</span>, <span class="number">3</span>, <span class="number">59</span>, <span class="number">0</span>).in_tz(<span class="string">"America/New_York"</span>)<span class="question-mark">?</span>;
 <span class="macro">assert_eq!</span>(
-    zdt1.until(ZonedDifference::new(<span class="kw-2">&amp;</span>zdt2).smallest(Unit::Minute))<span class="question-mark">?</span>,
+    zdt1.until(ZonedDateTimeDifference::new(<span class="kw-2">&amp;</span>zdt2).smallest(Unit::Minute))<span class="question-mark">?</span>,
     <span class="number">744</span>.hours().fieldwise(),
 );
 </code></pre></div>
 <p>By using a dedicated type to represent the parameters, we can enable ergonomic
-uses of the API for common cases (by using <code>From&lt;&amp;Zoned&gt; for ZonedDifference</code>
-trait implementations) while still permitting callers to provide additional
-configuration.</p>
+uses of the API for common cases (by using <code>From&lt;&amp;ZonedDateTime&gt; for ZonedDateTimeDifference</code> trait implementations) while still permitting callers
+to provide additional configuration.</p>
 <p>An alternative API would be to remove the additional parameters to
-<code>Zoned::until</code>, and instead require callers to do span rounding themselves
-explicitly. But this is more verbose and requires repeating the correct
-zoned datetime to indicate how to interpret non-uniform units. For example,
-instead of this:</p>
+<code>ZonedDateTime::until</code>, and instead require callers to do span rounding
+themselves explicitly. But this is more verbose and requires repeating the
+correct zoned datetime to indicate how to interpret non-uniform units. For
+example, instead of this:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{civil::date, ToSpan, Unit, ZonedDifference};
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{civil::date, ToSpan, Unit, ZonedDateTimeDifference};
 
 <span class="kw">let </span>zdt1 = date(<span class="number">2024</span>, <span class="number">7</span>, <span class="number">16</span>).at(<span class="number">22</span>, <span class="number">3</span>, <span class="number">23</span>, <span class="number">0</span>).in_tz(<span class="string">"America/New_York"</span>)<span class="question-mark">?</span>;
 <span class="kw">let </span>zdt2 = date(<span class="number">2024</span>, <span class="number">8</span>, <span class="number">16</span>).at(<span class="number">22</span>, <span class="number">3</span>, <span class="number">59</span>, <span class="number">0</span>).in_tz(<span class="string">"America/New_York"</span>)<span class="question-mark">?</span>;
-<span class="kw">let </span>diff = ZonedDifference::new(<span class="kw-2">&amp;</span>zdt2)
+<span class="kw">let </span>diff = ZonedDateTimeDifference::new(<span class="kw-2">&amp;</span>zdt2)
     .largest(Unit::Month)
     .smallest(Unit::Minute);
 <span class="macro">assert_eq!</span>(zdt1.until(diff)<span class="question-mark">?</span>, <span class="number">1</span>.month().fieldwise());
@@ -479,12 +481,12 @@ instead of this:</p>
 )<span class="question-mark">?</span>;
 <span class="macro">assert_eq!</span>(rounded, <span class="number">1</span>.month().fieldwise());
 </code></pre></div>
-<p>This is somewhat fiddly and easy to get wrong. Moreover, the <code>Zoned::until</code>
-API, when rounding is enabled, will automatically use <code>RoundMode::Trunc</code>, since
-this is what usually expects when computing the span between two datetimes. But
-span rounding uses <code>RoundMode::HalfExpand</code> by default, corresponding to how you
-were likely taught to round in school. (Rounds to the nearest unit, with ties
-breaking away from zero.)</p>
+<p>This is somewhat fiddly and easy to get wrong. Moreover, the
+<code>ZonedDateTime::until</code> API, when rounding is enabled, will automatically use
+<code>RoundMode::Trunc</code>, since this is what usually expects when computing the span
+between two datetimes. But span rounding uses <code>RoundMode::HalfExpand</code> by
+default, corresponding to how you were likely taught to round in school.
+(Rounds to the nearest unit, with ties breaking away from zero.)</p>
 <p>Similar reasoning applies to other “parameter builder” types like
 <code>civil::DateTimeDifference</code> as well.</p>
 <h3 id="why-isnt-timestamp-called-instant"><a class="doc-anchor" href="#why-isnt-timestamp-called-instant">§</a>Why isn’t <code>Timestamp</code> called <code>Instant</code>?</h3>

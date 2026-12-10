@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `/usr/local/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/annotate-snippets-0.12.16/src/lib.rs`."><title>lib.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="annotate_snippets" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">annotate_snippets/</div>lib.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Format [diagnostic reports][Report], including highlighting snippets of text
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `/usr/local/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/annotate-snippets-0.12.18/src/lib.rs`."><title>lib.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="annotate_snippets" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">annotate_snippets/</div>lib.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Format [diagnostic reports][Report], including highlighting snippets of text
 <a href=#2 id=2 data-nosnippet>2</a>//!
 <a href=#3 id=3 data-nosnippet>3</a>//! # Example
 <a href=#4 id=4 data-nosnippet>4</a>//!
@@ -88,44 +88,40 @@
 <a href=#88 id=88 data-nosnippet>88</a>//!
 <a href=#89 id=89 data-nosnippet>89</a>//! - `simd` - Speeds up folding
 <a href=#90 id=90 data-nosnippet>90</a>//!
-<a href=#91 id=91 data-nosnippet>91</a>//! - `testing-colors` - Makes [Renderer::styled] colors OS independent, which
-<a href=#92 id=92 data-nosnippet>92</a>//! allows for easier testing when testing colored output. It should be added as
-<a href=#93 id=93 data-nosnippet>93</a>//! a feature in `[dev-dependencies]`, which can be done with the following command:
-<a href=#94 id=94 data-nosnippet>94</a>//! ```text
-<a href=#95 id=95 data-nosnippet>95</a>//! cargo add annotate-snippets --dev --feature testing-colors
-<a href=#96 id=96 data-nosnippet>96</a>//! ```
-<a href=#97 id=97 data-nosnippet>97</a>
-<a href=#98 id=98 data-nosnippet>98</a></span><span class="attr">#![cfg_attr(all(not(feature = <span class="string">"std"</span>), not(test)), no_std)]
-<a href=#99 id=99 data-nosnippet>99</a>#![cfg_attr(docsrs, feature(doc_cfg))]
-<a href=#100 id=100 data-nosnippet>100</a>#![warn(clippy::print_stderr)]
-<a href=#101 id=101 data-nosnippet>101</a>#![warn(clippy::print_stdout)]
-<a href=#102 id=102 data-nosnippet>102</a>#![warn(clippy::std_instead_of_alloc)]
-<a href=#103 id=103 data-nosnippet>103</a>#![warn(clippy::std_instead_of_core)]
-<a href=#104 id=104 data-nosnippet>104</a>#![warn(missing_debug_implementations)]
+<a href=#91 id=91 data-nosnippet>91</a>//! - `testing-colors` - This feature is deprecated and no longer has any
+<a href=#92 id=92 data-nosnippet>92</a>//! effect, as [Renderer::styled] was changed to use the same colors for all OS.
+<a href=#93 id=93 data-nosnippet>93</a>
+<a href=#94 id=94 data-nosnippet>94</a></span><span class="attr">#![cfg_attr(all(not(feature = <span class="string">"std"</span>), not(test)), no_std)]
+<a href=#95 id=95 data-nosnippet>95</a>#![cfg_attr(docsrs, feature(doc_cfg))]
+<a href=#96 id=96 data-nosnippet>96</a>#![warn(clippy::print_stderr)]
+<a href=#97 id=97 data-nosnippet>97</a>#![warn(clippy::print_stdout)]
+<a href=#98 id=98 data-nosnippet>98</a>#![warn(clippy::std_instead_of_alloc)]
+<a href=#99 id=99 data-nosnippet>99</a>#![warn(clippy::std_instead_of_core)]
+<a href=#100 id=100 data-nosnippet>100</a>#![warn(missing_debug_implementations)]
+<a href=#101 id=101 data-nosnippet>101</a>
+<a href=#102 id=102 data-nosnippet>102</a></span><span class="kw">extern crate </span>alloc;
+<a href=#103 id=103 data-nosnippet>103</a>
+<a href=#104 id=104 data-nosnippet>104</a><span class="kw">use </span>alloc::string::String;
 <a href=#105 id=105 data-nosnippet>105</a>
-<a href=#106 id=106 data-nosnippet>106</a></span><span class="kw">extern crate </span>alloc;
-<a href=#107 id=107 data-nosnippet>107</a>
-<a href=#108 id=108 data-nosnippet>108</a><span class="kw">use </span>alloc::string::String;
+<a href=#106 id=106 data-nosnippet>106</a><span class="kw">pub mod </span>level;
+<a href=#107 id=107 data-nosnippet>107</a><span class="kw">pub mod </span>renderer;
+<a href=#108 id=108 data-nosnippet>108</a><span class="kw">mod </span>snippet;
 <a href=#109 id=109 data-nosnippet>109</a>
-<a href=#110 id=110 data-nosnippet>110</a><span class="kw">pub mod </span>level;
-<a href=#111 id=111 data-nosnippet>111</a><span class="kw">pub mod </span>renderer;
-<a href=#112 id=112 data-nosnippet>112</a><span class="kw">mod </span>snippet;
-<a href=#113 id=113 data-nosnippet>113</a>
-<a href=#114 id=114 data-nosnippet>114</a><span class="doccomment">/// Normalize the string to avoid any unicode control characters.
-<a href=#115 id=115 data-nosnippet>115</a>///
-<a href=#116 id=116 data-nosnippet>116</a>/// This is important for untrusted input, as it can contain
-<a href=#117 id=117 data-nosnippet>117</a>/// invalid unicode sequences.
-<a href=#118 id=118 data-nosnippet>118</a></span><span class="kw">pub fn </span>normalize_untrusted_str(s: <span class="kw-2">&amp;</span>str) -&gt; String {
-<a href=#119 id=119 data-nosnippet>119</a>    renderer::normalize_whitespace(s)
-<a href=#120 id=120 data-nosnippet>120</a>}
-<a href=#121 id=121 data-nosnippet>121</a>
-<a href=#122 id=122 data-nosnippet>122</a><span class="attr">#[doc(inline)]
-<a href=#123 id=123 data-nosnippet>123</a></span><span class="kw">pub use </span>level::Level;
-<a href=#124 id=124 data-nosnippet>124</a><span class="attr">#[doc(inline)]
-<a href=#125 id=125 data-nosnippet>125</a></span><span class="kw">pub use </span>renderer::Renderer;
-<a href=#126 id=126 data-nosnippet>126</a><span class="kw">pub use </span>snippet::<span class="kw-2">*</span>;
-<a href=#127 id=127 data-nosnippet>127</a>
-<a href=#128 id=128 data-nosnippet>128</a><span class="attr">#[doc = <span class="macro">include_str!</span>(<span class="string">"../README.md"</span>)]
-<a href=#129 id=129 data-nosnippet>129</a>#[cfg(doctest)]
-<a href=#130 id=130 data-nosnippet>130</a></span><span class="kw">pub struct </span>ReadmeDoctests;
+<a href=#110 id=110 data-nosnippet>110</a><span class="doccomment">/// Normalize the string to avoid any unicode control characters.
+<a href=#111 id=111 data-nosnippet>111</a>///
+<a href=#112 id=112 data-nosnippet>112</a>/// This is important for untrusted input, as it can contain
+<a href=#113 id=113 data-nosnippet>113</a>/// invalid unicode sequences.
+<a href=#114 id=114 data-nosnippet>114</a></span><span class="kw">pub fn </span>normalize_untrusted_str(s: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#115 id=115 data-nosnippet>115</a>    renderer::normalize_whitespace(s).into_owned()
+<a href=#116 id=116 data-nosnippet>116</a>}
+<a href=#117 id=117 data-nosnippet>117</a>
+<a href=#118 id=118 data-nosnippet>118</a><span class="attr">#[doc(inline)]
+<a href=#119 id=119 data-nosnippet>119</a></span><span class="kw">pub use </span>level::Level;
+<a href=#120 id=120 data-nosnippet>120</a><span class="attr">#[doc(inline)]
+<a href=#121 id=121 data-nosnippet>121</a></span><span class="kw">pub use </span>renderer::Renderer;
+<a href=#122 id=122 data-nosnippet>122</a><span class="kw">pub use </span>snippet::<span class="kw-2">*</span>;
+<a href=#123 id=123 data-nosnippet>123</a>
+<a href=#124 id=124 data-nosnippet>124</a><span class="attr">#[doc = <span class="macro">include_str!</span>(<span class="string">"../README.md"</span>)]
+<a href=#125 id=125 data-nosnippet>125</a>#[cfg(doctest)]
+<a href=#126 id=126 data-nosnippet>126</a></span><span class="kw">pub struct </span>ReadmeDoctests;
 </code></pre></div></section></main></body></html>

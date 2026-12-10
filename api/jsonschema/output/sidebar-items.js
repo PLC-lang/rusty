@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["Annotations","ErrorDescription"]};
+window.SIDEBAR_ITEMS = {"struct":["Annotations","ErrorDescription","MaskedErrorDescription"]};

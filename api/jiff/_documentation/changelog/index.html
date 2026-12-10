@@ -1,4 +1,384 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="CHANGELOG"><title>jiff::_documentation::changelog - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="jiff" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module changelog</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../../jiff/index.html">jiff</a><span class="version">0.2.28</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module changelog</a></h2><h3><a href="#">Sections</a></h3><ul class="block top-toc"><li><a href="#changelog" title="CHANGELOG">CHANGELOG</a></li><li><a href="#0228-2026-05-28" title="0.2.28 (2026-05-28)">0.2.28 (2026-05-28)</a></li><li><a href="#0227-2026-05-26" title="0.2.27 (2026-05-26)">0.2.27 (2026-05-26)</a></li><li><a href="#0226-2026-05-25" title="0.2.26 (2026-05-25)">0.2.26 (2026-05-25)</a></li><li><a href="#0225-2026-05-24" title="0.2.25 (2026-05-24)">0.2.25 (2026-05-24)</a></li><li><a href="#0224-2026-04-23" title="0.2.24 (2026-04-23)">0.2.24 (2026-04-23)</a></li><li><a href="#0223-2026-03-03" title="0.2.23 (2026-03-03)">0.2.23 (2026-03-03)</a></li><li><a href="#0222-2026-02-28" title="0.2.22 (2026-02-28)">0.2.22 (2026-02-28)</a></li><li><a href="#0221-2026-02-22" title="0.2.21 (2026-02-22)">0.2.21 (2026-02-22)</a></li><li><a href="#0220-2026-02-11" title="0.2.20 (2026-02-11)">0.2.20 (2026-02-11)</a></li><li><a href="#0219-2026-02-05" title="0.2.19 (2026-02-05)">0.2.19 (2026-02-05)</a></li><li><a href="#0218-2026-01-05" title="0.2.18 (2026-01-05)">0.2.18 (2026-01-05)</a></li><li><a href="#0217-2025-12-24" title="0.2.17 (2025-12-24)">0.2.17 (2025-12-24)</a></li><li><a href="#0216-2025-11-07" title="0.2.16 (2025-11-07)">0.2.16 (2025-11-07)</a></li><li><a href="#0215-2025-06-13" title="0.2.15 (2025-06-13)">0.2.15 (2025-06-13)</a></li><li><a href="#0214-2025-05-20" title="0.2.14 (2025-05-20)">0.2.14 (2025-05-20)</a></li><li><a href="#0213-2025-05-05" title="0.2.13 (2025-05-05)">0.2.13 (2025-05-05)</a></li><li><a href="#0212-2025-05-03" title="0.2.12 (2025-05-03)">0.2.12 (2025-05-03)</a></li><li><a href="#0211-2025-05-01" title="0.2.11 (2025-05-01)">0.2.11 (2025-05-01)</a></li><li><a href="#0210-2025-04-21" title="0.2.10 (2025-04-21)">0.2.10 (2025-04-21)</a></li><li><a href="#029-2025-04-19" title="0.2.9 (2025-04-19)">0.2.9 (2025-04-19)</a></li><li><a href="#028-2025-04-13" title="0.2.8 (2025-04-13)">0.2.8 (2025-04-13)</a></li><li><a href="#027-2025-04-13" title="0.2.7 (2025-04-13)">0.2.7 (2025-04-13)</a></li><li><a href="#026-2025-04-07" title="0.2.6 (2025-04-07)">0.2.6 (2025-04-07)</a></li><li><a href="#025-2025-03-22" title="0.2.5 (2025-03-22)">0.2.5 (2025-03-22)</a></li><li><a href="#024-2025-03-10" title="0.2.4 (2025-03-10)">0.2.4 (2025-03-10)</a></li><li><a href="#023-2025-03-07" title="0.2.3 (2025-03-07)">0.2.3 (2025-03-07)</a></li><li><a href="#022-2025-03-06" title="0.2.2 (2025-03-06)">0.2.2 (2025-03-06)</a></li><li><a href="#021-2025-02-16" title="0.2.1 (2025-02-16)">0.2.1 (2025-02-16)</a></li><li><a href="#020-2025-02-10" title="0.2.0 (2025-02-10)">0.2.0 (2025-02-10)</a></li><li><a href="#0129-2025-02-02" title="0.1.29 (2025-02-02)">0.1.29 (2025-02-02)</a></li><li><a href="#0128-2025-01-27" title="0.1.28 (2025-01-27)">0.1.28 (2025-01-27)</a></li><li><a href="#0127-2025-01-25" title="0.1.27 (2025-01-25)">0.1.27 (2025-01-25)</a></li><li><a href="#0126-2025-01-23" title="0.1.26 (2025-01-23)">0.1.26 (2025-01-23)</a></li><li><a href="#0125-2025-01-21" title="0.1.25 (2025-01-21)">0.1.25 (2025-01-21)</a></li><li><a href="#0124-2025-01-16" title="0.1.24 (2025-01-16)">0.1.24 (2025-01-16)</a></li><li><a href="#0123-2025-01-13" title="0.1.23 (2025-01-13)">0.1.23 (2025-01-13)</a></li><li><a href="#0122-2025-01-12" title="0.1.22 (2025-01-12)">0.1.22 (2025-01-12)</a></li><li><a href="#0121-2025-01-04" title="0.1.21 (2025-01-04)">0.1.21 (2025-01-04)</a></li><li><a href="#0120-2025-01-03" title="0.1.20 (2025-01-03)">0.1.20 (2025-01-03)</a></li><li><a href="#0119-2025-01-02" title="0.1.19 (2025-01-02)">0.1.19 (2025-01-02)</a></li><li><a href="#0118-2024-12-31" title="0.1.18 (2024-12-31)">0.1.18 (2024-12-31)</a></li><li><a href="#0117-2024-12-31" title="0.1.17 (2024-12-31)">0.1.17 (2024-12-31)</a></li><li><a href="#0116-2024-12-26" title="0.1.16 (2024-12-26)">0.1.16 (2024-12-26)</a></li><li><a href="#0115-2024-11-30" title="0.1.15 (2024-11-30)">0.1.15 (2024-11-30)</a></li><li><a href="#0114-2024-11-01" title="0.1.14 (2024-11-01)">0.1.14 (2024-11-01)</a></li><li><a href="#0113-2024-09-07" title="0.1.13 (2024-09-07)">0.1.13 (2024-09-07)</a></li><li><a href="#0112-2024-08-31" title="0.1.12 (2024-08-31)">0.1.12 (2024-08-31)</a></li><li><a href="#0111-2024-08-28" title="0.1.11 (2024-08-28)">0.1.11 (2024-08-28)</a></li><li><a href="#0110-2024-08-23" title="0.1.10 (2024-08-23)">0.1.10 (2024-08-23)</a></li><li><a href="#019-2024-08-23" title="0.1.9 (2024-08-23)">0.1.9 (2024-08-23)</a></li><li><a href="#018-2024-08-19" title="0.1.8 (2024-08-19)">0.1.8 (2024-08-19)</a></li><li><a href="#017-2024-08-18" title="0.1.7 (2024-08-18)">0.1.7 (2024-08-18)</a></li><li><a href="#016-2024-08-18" title="0.1.6 (2024-08-18)">0.1.6 (2024-08-18)</a></li><li><a href="#015-2024-08-09" title="0.1.5 (2024-08-09)">0.1.5 (2024-08-09)</a></li><li><a href="#014-2024-08-01" title="0.1.4 (2024-08-01)">0.1.4 (2024-08-01)</a></li><li><a href="#013-2024-07-30" title="0.1.3 (2024-07-30)">0.1.3 (2024-07-30)</a></li><li><a href="#012-2024-07-28" title="0.1.2 (2024-07-28)">0.1.2 (2024-07-28)</a></li><li><a href="#011-2024-07-25" title="0.1.1 (2024-07-25)">0.1.1 (2024-07-25)</a></li><li><a href="#010-2024-07-21" title="0.1.0 (2024-07-21)">0.1.0 (2024-07-21)</a></li></ul></section><div id="rustdoc-modnav"><h2><a href="../index.html">In jiff::<wbr>_<wbr>documentation</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../../index.html">jiff</a>::<wbr><a href="../index.html">_documentation</a></div><h1>Module <span>changelog</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../../src/jiff/lib.rs.html#795">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><h2 id="changelog"><a class="doc-anchor" href="#changelog">§</a>CHANGELOG</h2><h2 id="0228-2026-05-28"><a class="doc-anchor" href="#0228-2026-05-28">§</a>0.2.28 (2026-05-28)</h2>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="CHANGELOG"><title>jiff::_documentation::changelog - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="jiff" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module changelog</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../../jiff/index.html">jiff</a><span class="version">1.1.1</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module changelog</a></h2><h3><a href="#">Sections</a></h3><ul class="block top-toc"><li><a href="#changelog" title="CHANGELOG">CHANGELOG</a></li><li><a href="#111-2026-12-08" title="1.1.1 (2026-12-08)">1.1.1 (2026-12-08)</a></li><li><a href="#110-2026-12-01" title="1.1.0 (2026-12-01)">1.1.0 (2026-12-01)</a></li><li><a href="#103-2026-11-24" title="1.0.3 (2026-11-24)">1.0.3 (2026-11-24)</a></li><li><a href="#102-2026-11-21" title="1.0.2 (2026-11-21)">1.0.2 (2026-11-21)</a></li><li><a href="#101-2026-11-17" title="1.0.1 (2026-11-17)">1.0.1 (2026-11-17)</a></li><li><a href="#100-2026-11-15" title="1.0.0 (2026-11-15)">1.0.0 (2026-11-15)</a></li><li><a href="#0246-2026-11-15" title="0.2.46 (2026-11-15)">0.2.46 (2026-11-15)</a></li><li><a href="#0245-2026-11-14" title="0.2.45 (2026-11-14)">0.2.45 (2026-11-14)</a></li><li><a href="#0244-2026-11-14" title="0.2.44 (2026-11-14)">0.2.44 (2026-11-14)</a></li><li><a href="#0243-2026-11-11" title="0.2.43 (2026-11-11)">0.2.43 (2026-11-11)</a></li><li><a href="#0242-2026-11-09" title="0.2.42 (2026-11-09)">0.2.42 (2026-11-09)</a></li><li><a href="#0241-2026-11-08" title="0.2.41 (2026-11-08)">0.2.41 (2026-11-08)</a></li><li><a href="#0240-2026-11-07" title="0.2.40 (2026-11-07)">0.2.40 (2026-11-07)</a></li><li><a href="#0239-2026-11-02" title="0.2.39 (2026-11-02)">0.2.39 (2026-11-02)</a></li><li><a href="#0238-2026-10-06" title="0.2.38 (2026-10-06)">0.2.38 (2026-10-06)</a></li><li><a href="#0237-2026-09-12" title="0.2.37 (2026-09-12)">0.2.37 (2026-09-12)</a></li><li><a href="#0236-2026-09-12" title="0.2.36 (2026-09-12)">0.2.36 (2026-09-12)</a></li><li><a href="#0235-2026-07-25" title="0.2.35 (2026-07-25)">0.2.35 (2026-07-25)</a></li><li><a href="#0234-2026-07-19" title="0.2.34 (2026-07-19)">0.2.34 (2026-07-19)</a></li><li><a href="#0233-2026-07-18" title="0.2.33 (2026-07-18)">0.2.33 (2026-07-18)</a></li><li><a href="#0232-2026-07-08" title="0.2.32 (2026-07-08)">0.2.32 (2026-07-08)</a></li><li><a href="#0231-2026-06-29" title="0.2.31 (2026-06-29)">0.2.31 (2026-06-29)</a></li><li><a href="#0230-2026-06-29" title="0.2.30 (2026-06-29)">0.2.30 (2026-06-29)</a></li><li><a href="#0229-2026-06-20" title="0.2.29 (2026-06-20)">0.2.29 (2026-06-20)</a></li><li><a href="#0228-2026-05-28" title="0.2.28 (2026-05-28)">0.2.28 (2026-05-28)</a></li><li><a href="#0227-2026-05-26" title="0.2.27 (2026-05-26)">0.2.27 (2026-05-26)</a></li><li><a href="#0226-2026-05-25" title="0.2.26 (2026-05-25)">0.2.26 (2026-05-25)</a></li><li><a href="#0225-2026-05-24" title="0.2.25 (2026-05-24)">0.2.25 (2026-05-24)</a></li><li><a href="#0224-2026-04-23" title="0.2.24 (2026-04-23)">0.2.24 (2026-04-23)</a></li><li><a href="#0223-2026-03-03" title="0.2.23 (2026-03-03)">0.2.23 (2026-03-03)</a></li><li><a href="#0222-2026-02-28" title="0.2.22 (2026-02-28)">0.2.22 (2026-02-28)</a></li><li><a href="#0221-2026-02-22" title="0.2.21 (2026-02-22)">0.2.21 (2026-02-22)</a></li><li><a href="#0220-2026-02-11" title="0.2.20 (2026-02-11)">0.2.20 (2026-02-11)</a></li><li><a href="#0219-2026-02-05" title="0.2.19 (2026-02-05)">0.2.19 (2026-02-05)</a></li><li><a href="#0218-2026-01-05" title="0.2.18 (2026-01-05)">0.2.18 (2026-01-05)</a></li><li><a href="#0217-2025-12-24" title="0.2.17 (2025-12-24)">0.2.17 (2025-12-24)</a></li><li><a href="#0216-2025-11-07" title="0.2.16 (2025-11-07)">0.2.16 (2025-11-07)</a></li><li><a href="#0215-2025-06-13" title="0.2.15 (2025-06-13)">0.2.15 (2025-06-13)</a></li><li><a href="#0214-2025-05-20" title="0.2.14 (2025-05-20)">0.2.14 (2025-05-20)</a></li><li><a href="#0213-2025-05-05" title="0.2.13 (2025-05-05)">0.2.13 (2025-05-05)</a></li><li><a href="#0212-2025-05-03" title="0.2.12 (2025-05-03)">0.2.12 (2025-05-03)</a></li><li><a href="#0211-2025-05-01" title="0.2.11 (2025-05-01)">0.2.11 (2025-05-01)</a></li><li><a href="#0210-2025-04-21" title="0.2.10 (2025-04-21)">0.2.10 (2025-04-21)</a></li><li><a href="#029-2025-04-19" title="0.2.9 (2025-04-19)">0.2.9 (2025-04-19)</a></li><li><a href="#028-2025-04-13" title="0.2.8 (2025-04-13)">0.2.8 (2025-04-13)</a></li><li><a href="#027-2025-04-13" title="0.2.7 (2025-04-13)">0.2.7 (2025-04-13)</a></li><li><a href="#026-2025-04-07" title="0.2.6 (2025-04-07)">0.2.6 (2025-04-07)</a></li><li><a href="#025-2025-03-22" title="0.2.5 (2025-03-22)">0.2.5 (2025-03-22)</a></li><li><a href="#024-2025-03-10" title="0.2.4 (2025-03-10)">0.2.4 (2025-03-10)</a></li><li><a href="#023-2025-03-07" title="0.2.3 (2025-03-07)">0.2.3 (2025-03-07)</a></li><li><a href="#022-2025-03-06" title="0.2.2 (2025-03-06)">0.2.2 (2025-03-06)</a></li><li><a href="#021-2025-02-16" title="0.2.1 (2025-02-16)">0.2.1 (2025-02-16)</a></li><li><a href="#020-2025-02-10" title="0.2.0 (2025-02-10)">0.2.0 (2025-02-10)</a></li><li><a href="#0129-2025-02-02" title="0.1.29 (2025-02-02)">0.1.29 (2025-02-02)</a></li><li><a href="#0128-2025-01-27" title="0.1.28 (2025-01-27)">0.1.28 (2025-01-27)</a></li><li><a href="#0127-2025-01-25" title="0.1.27 (2025-01-25)">0.1.27 (2025-01-25)</a></li><li><a href="#0126-2025-01-23" title="0.1.26 (2025-01-23)">0.1.26 (2025-01-23)</a></li><li><a href="#0125-2025-01-21" title="0.1.25 (2025-01-21)">0.1.25 (2025-01-21)</a></li><li><a href="#0124-2025-01-16" title="0.1.24 (2025-01-16)">0.1.24 (2025-01-16)</a></li><li><a href="#0123-2025-01-13" title="0.1.23 (2025-01-13)">0.1.23 (2025-01-13)</a></li><li><a href="#0122-2025-01-12" title="0.1.22 (2025-01-12)">0.1.22 (2025-01-12)</a></li><li><a href="#0121-2025-01-04" title="0.1.21 (2025-01-04)">0.1.21 (2025-01-04)</a></li><li><a href="#0120-2025-01-03" title="0.1.20 (2025-01-03)">0.1.20 (2025-01-03)</a></li><li><a href="#0119-2025-01-02" title="0.1.19 (2025-01-02)">0.1.19 (2025-01-02)</a></li><li><a href="#0118-2024-12-31" title="0.1.18 (2024-12-31)">0.1.18 (2024-12-31)</a></li><li><a href="#0117-2024-12-31" title="0.1.17 (2024-12-31)">0.1.17 (2024-12-31)</a></li><li><a href="#0116-2024-12-26" title="0.1.16 (2024-12-26)">0.1.16 (2024-12-26)</a></li><li><a href="#0115-2024-11-30" title="0.1.15 (2024-11-30)">0.1.15 (2024-11-30)</a></li><li><a href="#0114-2024-11-01" title="0.1.14 (2024-11-01)">0.1.14 (2024-11-01)</a></li><li><a href="#0113-2024-09-07" title="0.1.13 (2024-09-07)">0.1.13 (2024-09-07)</a></li><li><a href="#0112-2024-08-31" title="0.1.12 (2024-08-31)">0.1.12 (2024-08-31)</a></li><li><a href="#0111-2024-08-28" title="0.1.11 (2024-08-28)">0.1.11 (2024-08-28)</a></li><li><a href="#0110-2024-08-23" title="0.1.10 (2024-08-23)">0.1.10 (2024-08-23)</a></li><li><a href="#019-2024-08-23" title="0.1.9 (2024-08-23)">0.1.9 (2024-08-23)</a></li><li><a href="#018-2024-08-19" title="0.1.8 (2024-08-19)">0.1.8 (2024-08-19)</a></li><li><a href="#017-2024-08-18" title="0.1.7 (2024-08-18)">0.1.7 (2024-08-18)</a></li><li><a href="#016-2024-08-18" title="0.1.6 (2024-08-18)">0.1.6 (2024-08-18)</a></li><li><a href="#015-2024-08-09" title="0.1.5 (2024-08-09)">0.1.5 (2024-08-09)</a></li><li><a href="#014-2024-08-01" title="0.1.4 (2024-08-01)">0.1.4 (2024-08-01)</a></li><li><a href="#013-2024-07-30" title="0.1.3 (2024-07-30)">0.1.3 (2024-07-30)</a></li><li><a href="#012-2024-07-28" title="0.1.2 (2024-07-28)">0.1.2 (2024-07-28)</a></li><li><a href="#011-2024-07-25" title="0.1.1 (2024-07-25)">0.1.1 (2024-07-25)</a></li><li><a href="#010-2024-07-21" title="0.1.0 (2024-07-21)">0.1.0 (2024-07-21)</a></li></ul></section><div id="rustdoc-modnav"><h2><a href="../index.html">In jiff::<wbr>_<wbr>documentation</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../../index.html">jiff</a>::<wbr><a href="../index.html">_documentation</a></div><h1>Module <span>changelog</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../../src/jiff/lib.rs.html#810">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><h2 id="changelog"><a class="doc-anchor" href="#changelog">§</a>CHANGELOG</h2><h2 id="111-2026-12-08"><a class="doc-anchor" href="#111-2026-12-08">§</a>1.1.1 (2026-12-08)</h2>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/771">#771</a>:
+Make the WASM emscripten time zone fetch re-entrant.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/767">#767</a>:
+A logger that calls <code>ZonedDateTime::now()</code> could deadlock or overflow the stack.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/773">#773</a>:
+<code>RoundMode::HalfEven</code> rounds ties like <code>HalfTrunc</code> when the smallest unit is a calendar unit.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/735">#735</a>:
+Civil <code>Date::since</code> and <code>DateTime::since</code> could round in the wrong direction.</li>
+<li><a href="https://github.com/BurntSushi/jiff/commit/c3fc120b814c225e5e6913e741b901a3c5ef460a">c3fc120</a>:
+Civil since rounding at date limits and leap days.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/780">#780</a>:
+Preserve the largest unit when rounding civil datetime differences.</li>
+<li><a href="https://github.com/BurntSushi/jiff/commit/7bed8a85e590f829ca38cd234cb11ba0f8c035a0">7bed8a8</a>:
+Use the enclosing month window when totaling spans.</li>
+<li><a href="https://github.com/BurntSushi/jiff/commit/fc49f915cc6b817ec67b84549088b00c4e99dab0">fc49f91</a>:
+Match Temporal instant parsing and rounding.</li>
+<li><a href="https://github.com/BurntSushi/jiff/commit/90f348e1d2715c6b86b36e4d9cdd1e77911d62fc">90f348e</a>:
+Use actual day boundaries in zoned conversions and rounding.</li>
+<li><a href="https://github.com/BurntSushi/jiff/commit/39a48483054ba0d52c4ccce6dd680da81f096bc4">39a4848</a>:
+Balance zoned differences across a gap at a month boundary.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/778">#778</a>:
+Resolve POSIX wall-clock offsets using UTC rules.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/777">#777</a>:
+Carry POSIX DST state across rule years.</li>
+</ul>
+<p>Performance:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/commit/ba4d123f0c83f2ed964a72e04756539ac8549c1c">ba4d123</a>:
+Bitpack Span fields to reduce size to 48 bytes.</li>
+</ul>
+<h2 id="110-2026-12-01"><a class="doc-anchor" href="#110-2026-12-01">§</a>1.1.0 (2026-12-01)</h2>
+<p>Enhancements:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/730">#730</a>:
+Add <code>TimeZone::try_system_with_custom_tz</code> for simulating <code>TZ</code> environment variable access.</li>
+</ul>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/732">#732</a>:
+Rounding bug in <code>civil::DateTime::round</code>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/727">#727</a>:
+Resolve Unix localtime through chained symlinks.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/736">#736</a>:
+<code>SignedDuration::checked_sub</code> could return <code>None</code> even when the result does not overflow.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/735">#735</a>:
+Rounding/totalling a zoned span panics when a whole calendar day was skipped.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/738">#738</a>, <a href="https://github.com/BurntSushi/jiff/issues/740">#740</a>:
+Span::round relative to a Zoned turns a negative span positive (or zero) when rounding spills into a whole day.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/739">#739</a>:
+<code>Date::checked_add</code> with a <code>SignedDuration</code> of more than <code>2,932,896</code> days errors even when the result is in range.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/742">#742</a>:
+Add <code>#[track_caller]</code> to a smattering of panicky routines.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/746">#746</a>:
+All-year DST for POSIX time zones was handled incorrectly.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/715">#715</a>:
+Make README doc links point to docs.rs.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/747">#747</a>:
+POSIX DST transition whose local time falls in the adjacent UTC year.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/748">#748</a>:
+POSIX <code>to_ambiguous_timestamp</code> misses a fold that crosses Jan 1.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/759">#759</a>:
+The friendly printer could print <code>1h,1m</code>, which is invalid.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/760">#760</a>, <a href="https://github.com/BurntSushi/jiff/issues/764">#764</a>:
+<code>ZonedDateTime::until</code> with <code>Unit::Day</code> panics across a wide offset gap (#760).</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/761">#761</a>:
+Some <code>Span</code> APIs could panic when next to a gap longer than 24 hours.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/752">#752</a>:
+<code>SignedDuration::abs</code> did not panic in release builds when seconds is <code>i64::MIN</code>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/753">#753</a>:
+TimeZone::following loops forever on TZif data without a POSIX TZ footer.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/766">#766</a>:
+Raise minimum versions of icu crates (jiff-icu) and diesel (jiff-diesel) to ones they build with.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/758">#758</a>:
+<code>Span::round</code> with a day increment relative to a civil datetime is wrong in some cases.</li>
+</ul>
+<h2 id="103-2026-11-24"><a class="doc-anchor" href="#103-2026-11-24">§</a>1.0.3 (2026-11-24)</h2>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/723">#723</a>:
+<code>Timestamp::from_{milli,micro}second</code> rejects valid values.</li>
+</ul>
+<h2 id="102-2026-11-21"><a class="doc-anchor" href="#102-2026-11-21">§</a>1.0.2 (2026-11-21)</h2>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/718">#718</a>:
+<code>ZonedDateTime::strptime</code> could panic on inputs near boundaries.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/720">#720</a>:
+Tweak how we handle folds in offset conflict resolution.</li>
+</ul>
+<h2 id="101-2026-11-17"><a class="doc-anchor" href="#101-2026-11-17">§</a>1.0.1 (2026-11-17)</h2>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/713">#713</a>:
+<code>%Z</code> in <code>Timestamp::strftime</code> should format as <code>UTC</code>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/714">#714</a>:
+Parsing a timestamp could produce an out of bounds value.</li>
+</ul>
+<h2 id="100-2026-11-15"><a class="doc-anchor" href="#100-2026-11-15">§</a>1.0.0 (2026-11-15)</h2>
+<p>This marks the Jiff 1.0 release. Barring some unforeseen major problem with the
+API, this release marks an indefinite commitment to 1.x.y. Consumers of this
+library should feel confident about putting Jiff types into their public API.
+New major versions of Jiff will not be made lightly.</p>
+<p>The most significant breaking change in this release large but simple: the
+<code>Zoned</code> type has been renamed to <code>ZonedDateTime</code>. This also impacts APIs like
+<code>Timestamp::to_zoned</code>, which are now called <code>Timestamp::to_zoned_datetime</code>. The
+remaining breaking changes are pretty minor and shouldn’t impact most users.</p>
+<p>Enhancements:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/commit/3211f23a7f87eceffda70031c2954a2359cb370c">3211f23</a>:
+Bump MSRV to Rust 1.85.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/262">#262</a>:
+Use <code>core::error::Error</code> in lieu of <code>std::error::Error</code>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/314">#314</a>:
+<strong>BREAKING</strong>: Make <code>Zoned::iso_week_date</code> take <code>&amp;self</code> instead of <code>self</code>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/624">#624</a>:
+Make more methods take <code>&amp;self</code>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/471">#471</a>:
+Turn <code>Custom</code> into a trait object.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/499">#499</a>:
+<strong>BREAKING</strong>: Make <code>Offset::saturating_add</code> fallible.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/629">#629</a>, <a href="https://github.com/BurntSushi/jiff/issues/626">#626</a>:
+<strong>BREAKING</strong>: Make <code>impl Sub for Timestamp</code> return a <code>SignedDuration</code>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/436">#436</a>:
+<strong>BREAKING</strong>: Seal the <code>ToSpan</code> trait.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/463">#463</a>:
+Provide an accessor for an underlying <code>std::io::Error</code>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/467">#467</a>:
+<strong>BREAKING</strong>: Make conversions from <code>Timestamp</code> to <code>SystemTime</code> fallible.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/374">#374</a>:
+<strong>BREAKING</strong>: Rename <code>Zoned</code> to <code>ZonedDateTime</code>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/618">#618</a>:
+<strong>BREAKING</strong>: Make <code>jiff_tzdb::VERSION</code> required.</li>
+<li><a href="https://github.com/BurntSushi/jiff/commit/c03581f405955ed4bbebfda0ae28e03120c289fa">c03581f</a>:
+Add <code>Span::to_friendly</code> routine as a convenience for <code>format("{:#}", span)</code>.</li>
+</ul>
+<p>Documentation:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/545">#545</a>:
+Clarify specification labeling in formatting table.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/630">#630</a>:
+Clarify the use of the propleptic Gregorian calendar.</li>
+</ul>
+<p>Performance:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/commit/4d66e92ecdd6a012c952f7a5c0f628d0ecde662d">4d66e92</a>:
+Add <code>inline(never)</code> to <code>strtime</code> routine.</li>
+</ul>
+<h2 id="0246-2026-11-15"><a class="doc-anchor" href="#0246-2026-11-15">§</a>0.2.46 (2026-11-15)</h2>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/707">#707</a>:
+<code>jiff_core::util::ArrayStr</code> has an unsound API.</li>
+</ul>
+<p>Documentation:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/709">#709</a>:
+Fix documentation inconsistencies.</li>
+</ul>
+<p>Performance:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/708">#708</a>:
+Skip extension parsing for plain directives in strptime.</li>
+</ul>
+<h2 id="0245-2026-11-14"><a class="doc-anchor" href="#0245-2026-11-14">§</a>0.2.45 (2026-11-14)</h2>
+<p>Enhancements:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/483">#483</a>:
+Support ECMAScript’s “primary” time zone identifiers.</li>
+</ul>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/701">#701</a>:
+Handle zero span multiplication.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/702">#702</a>:
+Constrain ISO week numbers to the year’s last week.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/703">#703</a>:
+<code>Timestamp::checked_add_seconds</code> produces incorrect results across the Unix epoch.</li>
+</ul>
+<h2 id="0244-2026-11-14"><a class="doc-anchor" href="#0244-2026-11-14">§</a>0.2.44 (2026-11-14)</h2>
+<p>Enhancements:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/697">#697</a>:
+Upgrade Jiff’s bundled IANA Time Zone Database to tzdb <code>2026f</code>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/694">#694</a>:
+Make <code>jiff::civil::Weekday</code> methods <code>const</code> where possible.</li>
+</ul>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/695">#695</a>:
+Timestamp subtraction assignment.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/696">#696</a>:
+Correct some boundary conditions on <code>Timestamp</code>.</li>
+</ul>
+<h2 id="0243-2026-11-11"><a class="doc-anchor" href="#0243-2026-11-11">§</a>0.2.43 (2026-11-11)</h2>
+<p>This release includes a few new minor API additions.</p>
+<p>Enhancements:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/651">#651</a>:
+Add <code>jiff::tz::reset_system_time_zone_cache</code>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/653">#653</a>:
+Expose <code>relative</code> builder option on <code>Span*</code> types.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/689">#689</a>:
+Add <code>jiff_core::tz::posix::ParseError::is_missing_dst_transition_rule</code>
+predicate.</li>
+</ul>
+<h2 id="0242-2026-11-09"><a class="doc-anchor" href="#0242-2026-11-09">§</a>0.2.42 (2026-11-09)</h2>
+<p>This release includes a couple of bug fixes where panics could occur when they
+should not have been. Specifically in <code>Span::total</code> and <code>Span::checked_add</code>.</p>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/683">#683</a>:
+Fix a panic in <code>Span::checked_add</code> when an internal addition would overflow
+a <code>SignedDuration</code>’s minimum/maximum values.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/685">#685</a>:
+Fix a panic in <code>Span::total</code> when a time zone transition boundary was crossed.</li>
+</ul>
+<h2 id="0241-2026-11-08"><a class="doc-anchor" href="#0241-2026-11-08">§</a>0.2.41 (2026-11-08)</h2>
+<p>This release includes a bug fix for time zone transition lookups for timestamps
+before the Unix epoch with a non-zero nanosecond component.</p>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/678">#678</a>:
+Fix timezone transition lookup in TZif data for negative timestamps with a
+non-zero nanosecond component.</li>
+</ul>
+<h2 id="0240-2026-11-07"><a class="doc-anchor" href="#0240-2026-11-07">§</a>0.2.40 (2026-11-07)</h2>
+<p>This release should help reduce the number of entries Jiff adds to <code>Cargo.lock</code>
+by default. This also improves performance for datetime&lt;-&gt;timestamp
+conversions.</p>
+<p>Enhancements:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/643">#643</a>:
+Don’t add <code>defmt</code> and its dependencies to <code>Cargo.lock</code> when the <code>defmt</code>
+feature isn’t enabled.</li>
+</ul>
+<p>Performance:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/pull/640">#640</a>:
+Add branch-free implementation for part of datetime &lt;-&gt; timestamp conversions.</li>
+</ul>
+<h2 id="0239-2026-11-02"><a class="doc-anchor" href="#0239-2026-11-02">§</a>0.2.39 (2026-11-02)</h2>
+<p>This release gathers a smattering of performance improvements and bug fixes.</p>
+<p>Enhancements:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/pull/646">#646</a>:
+Added optional <code>serde</code> support to <code>jiff-sqlx</code>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/pull/659">#659</a>:
+Update the Windows time zone names.</li>
+<li><a href="https://github.com/BurntSushi/jiff/pull/665">#665</a>:
+Avoid allocating IANA name during a <code>Zoned::strftime</code> call.</li>
+<li><a href="https://github.com/BurntSushi/jiff/pull/666">#666</a>:
+Avoid a second offset lookup when adding calendar units.</li>
+</ul>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/645">#645</a>:
+Fix <code>Timestamp::from_nanosecond</code> panic on out-of-range input.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/649">#649</a>:
+Fix optional deserializers dropping null under <code>#[serde(flatten)]</code>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/652">#652</a>:
+Tweak “lossless” wording for round-tripping <code>Zoned</code> values.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/654">#654</a>:
+Fixes a panic when printing some very large durations.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/660">#660</a>:
+Fixes a bug where parsing some very large spans gave an incorrect result.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/668">#668</a>:
+Fixes a panic in <code>Span::total</code> for a zero span with a calendar unit.</li>
+</ul>
+<h2 id="0238-2026-10-06"><a class="doc-anchor" href="#0238-2026-10-06">§</a>0.2.38 (2026-10-06)</h2>
+<p>This release updates Jiff’s bundled copy of the <a href="https://www.iana.org/time-zones">IANA Time Zone Database</a>
+to <code>2026e</code>. See the <a href="https://lists.iana.org/hyperkitty/list/tz-announce@iana.org/thread/VXIA4AU73OQL3OZ3ZBZHWIASIIVBGUJV/"><code>2026e</code> release announcement</a> for more details.</p>
+<h2 id="0237-2026-09-12"><a class="doc-anchor" href="#0237-2026-09-12">§</a>0.2.37 (2026-09-12)</h2>
+<p>This is a redux release of <code>0.2.36</code> that fixes a compilation bug.</p>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/647">#647</a>:
+Fixes a compilation bug due to incorrect include paths.</li>
+</ul>
+<h2 id="0236-2026-09-12"><a class="doc-anchor" href="#0236-2026-09-12">§</a>0.2.36 (2026-09-12)</h2>
+<p>This release has a couple bug fixes and adds opt-in integration with the
+<code>arbitrary</code> crate.</p>
+<p>Enhancements:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/631">#631</a>:
+Add optional <code>Arbitrary</code> trait implementations from the <code>arbitrary</code> crate.</li>
+</ul>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/pull/617">#617</a>:
+Fixes a bug in <code>jiff_core::tz::Offset</code> checked subtraction routine.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/627">#627</a>:
+Use <code>serialize_some</code> for optional Serde helpers in <code>jiff::fmt::serde</code>.</li>
+</ul>
+<h2 id="0235-2026-07-25"><a class="doc-anchor" href="#0235-2026-07-25">§</a>0.2.35 (2026-07-25)</h2>
+<p>This release fixes a bug in duration parsing where, e.g., <code>-PT0.5S</code> would be
+parsed as if the <code>-</code> sign didn’t exist. This bug also affects friendly
+durations such as <code>-0.5s</code>.</p>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/613">#613</a>:
+Fixes a bug where the sign in a duration could be ignored while parsing.</li>
+</ul>
+<h2 id="0234-2026-07-19"><a class="doc-anchor" href="#0234-2026-07-19">§</a>0.2.34 (2026-07-19)</h2>
+<p>This release contains a few small enhancements. Namely, some error messages
+for parsing datetime values have been improved by removing some redundant
+messaging. Additionally, the <code>strftime</code> APIs on datetime values can no longer
+panic. Instead, they’ll silently pass through invalid formatting directives.</p>
+<p>Enhancements:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/519">#519</a>:
+Improve some parsing error messages by removing redundancy.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/585">#585</a>:
+Change <code>Timestamp::strftime</code> (and similar methods) so that they will never
+panic.</li>
+</ul>
+<h2 id="0233-2026-07-18"><a class="doc-anchor" href="#0233-2026-07-18">§</a>0.2.33 (2026-07-18)</h2>
+<p>This release permits the use of a global time zone database in <code>alloc</code>-only
+environments. It also contains a massive internal refactor that introduces a
+new <code>jiff-core</code> crate for better code sharing.</p>
+<p>Enhancements:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/285">#285</a>:
+Decouple naming of time zones from their TZif data.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/373">#373</a>:
+Add a new <code>jiff-core</code> crate for better code sharing.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/533">#533</a>:
+A bundled <code>TimeZoneDatabase</code> is now available when only <code>alloc</code> is enabled.</li>
+</ul>
+<h2 id="0232-2026-07-08"><a class="doc-anchor" href="#0232-2026-07-08">§</a>0.2.32 (2026-07-08)</h2>
+<p>This release updates Jiff’s bundled copy of the <a href="https://www.iana.org/time-zones">IANA Time Zone Database</a>
+to <code>2026c</code>. See the <a href="https://lists.iana.org//hyperkitty/list/tz-announce@iana.org/thread/NVHSX2PAQIT44U5FCCEVNJJYXQMMTJSA/"><code>2026c</code> release announcement</a> for more details.</p>
+<h2 id="0231-2026-06-29"><a class="doc-anchor" href="#0231-2026-06-29">§</a>0.2.31 (2026-06-29)</h2>
+<p>This release fixes a minor bug in tests that prevents the crate from running
+through standard build processes in Linux distributions downstream.</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/pull/591">#594</a>:
+Fix imports in recently added tests.</li>
+</ul>
+<h2 id="0230-2026-06-29"><a class="doc-anchor" href="#0230-2026-06-29">§</a>0.2.30 (2026-06-29)</h2>
+<p>This release fixes a safety soundness bug in Jiff’s lower level printing
+APIs. There is also a nice performance improvement to <code>civil::Date::weekday</code>,
+which also improves downstread routines like <code>civil::Date::nth_weekday</code> and
+datetime&lt;–&gt;timestamp conversions in some cases.</p>
+<p>Enhancements:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/pull/591">#591</a>:
+Improve the performance of weekday calculations from Gregorian dates by 30-50%.</li>
+</ul>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/592">#592</a>:
+Fix safety soundness bug when using a non-empty <code>String</code> destination buffer
+with lower level printing APIs inside of <code>jiff::fmt</code>.</li>
+</ul>
+<h2 id="0229-2026-06-20"><a class="doc-anchor" href="#0229-2026-06-20">§</a>0.2.29 (2026-06-20)</h2>
+<p>This release adds support for <a href="https://github.com/BurntSushi/jiff/issues/587"><code>defmt</code></a>, which is a highly efficient logging
+framework that targets resource-constrained devices, like microcontrollers.</p>
+<p>Enhancements:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/505">#505</a>:
+Add support for the <code>defmt</code> crate by implementing <code>defmt::Format</code> on the
+principle public types in Jiff.</li>
+<li><a href="https://github.com/BurntSushi/jiff/pull/584">#584</a>:
+Add <code>Zoned::UNIX_EPOCH</code> as a constant.</li>
+<li><a href="https://github.com/BurntSushi/jiff/pull/587">#587</a>:
+Change the <code>Debug</code> output for <code>civil::ISOWeekDate</code> to match the <code>Debug</code> output
+style of other primitive datetime types.</li>
+</ul>
+<p>Bug fixes:</p>
+<ul>
+<li><a href="https://github.com/BurntSushi/jiff/issues/525">#525</a>:
+Fix a bug that prevented time zone lookups when using an on-disk time zone
+database on Windows.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/539">#539</a>:
+Fix a bug where rendering a datetime in an error message would omit a <code>T</code>
+separator.</li>
+</ul>
+<h2 id="0228-2026-05-28"><a class="doc-anchor" href="#0228-2026-05-28">§</a>0.2.28 (2026-05-28)</h2>
 <p>This is a small release with a fix for test failures on 32-bit targets in
 <code>no-alloc</code> environments.</p>
 <p>Bug fixes:</p>
@@ -462,7 +842,7 @@ Fix bug in implementation of <code>Date::yesterday</code>.</li>
 <code>TimeZone</code> into your binary. Just enable Jiff’s <code>static</code> feature, and this will
 print the current time in the <code>America/New_York</code> time zone:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{
+<div class="example-wrap ignore"><a href="#" class="tooltip" title="This example is not tested">ⓘ</a><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{
     tz::{<span class="self">self</span>, TimeZone},
     Timestamp,
 };
@@ -1019,7 +1399,7 @@ Update to the <code>2024b</code> release of the <a href="https://www.iana.org/ti
 <p>Previously, using the standard formatting routines that Jiff provides, it was
 only possible to format a <code>Timestamp</code> using Zulu time. For example:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::Timestamp;
+<div class="example-wrap ignore"><a href="#" class="tooltip" title="This example is not tested">ⓘ</a><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::Timestamp;
 
 <span class="macro">assert_eq!</span>(
     Timestamp::UNIX_EPOCH.to_string(),
@@ -1032,7 +1412,7 @@ zone identifier), it may be useful in contexts where you just want to
 “hint” at what a user’s local time is. To that end, there is a new
 <code>Timestamp::display_with_offset</code> method that makes this possible:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{tz, Timestamp};
+<div class="example-wrap ignore"><a href="#" class="tooltip" title="This example is not tested">ⓘ</a><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{tz, Timestamp};
 
 <span class="macro">assert_eq!</span>(
     Timestamp::UNIX_EPOCH.display_with_offset(tz::offset(-<span class="number">5</span>)).to_string(),
@@ -1044,14 +1424,14 @@ lower level use.</p>
 RFC 2822 printer types for returning strings. For example, previously, if you
 were using the RFC 2822 printer to format a <code>Timestamp</code>, you had to do this:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{fmt::rfc2822::DateTimePrinter, Timestamp};
+<div class="example-wrap ignore"><a href="#" class="tooltip" title="This example is not tested">ⓘ</a><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{fmt::rfc2822::DateTimePrinter, Timestamp};
 
 <span class="kw">let </span><span class="kw-2">mut </span>buf = String::new();
 DateTimePrinter::new().print_timestamp(<span class="kw-2">&amp;</span>Timestamp::UNIX_EPOCH, <span class="kw-2">&amp;mut </span>buf).unwrap();
 <span class="macro">assert_eq!</span>(buf, <span class="string">"Thu, 1 Jan 1970 00:00:00 -0000"</span>);</code></pre></div>
 <p>But now you can just do this:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{fmt::rfc2822::DateTimePrinter, Timestamp};
+<div class="example-wrap ignore"><a href="#" class="tooltip" title="This example is not tested">ⓘ</a><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{fmt::rfc2822::DateTimePrinter, Timestamp};
 
 <span class="macro">assert_eq!</span>(
     DateTimePrinter::new().timestamp_to_string(<span class="kw-2">&amp;</span>Timestamp::UNIX_EPOCH).unwrap(),
@@ -1070,7 +1450,7 @@ sub-module. It provides convenience routines similar to Chrono’s
 <code>jiff::Timestamp</code> and an integer number of seconds, milliseconds, microseconds
 or nanoseconds. For example:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::Timestamp;
+<div class="example-wrap ignore"><a href="#" class="tooltip" title="This example is not tested">ⓘ</a><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::Timestamp;
 
 <span class="attr">#[derive(serde::Serialize, serde::Deserialize)]
 </span><span class="kw">struct </span>Record {

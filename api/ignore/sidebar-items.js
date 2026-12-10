@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["Error","Match","WalkState"],"mod":["gitignore","overrides","types"],"struct":["DirEntry","Walk","WalkBuilder","WalkParallel"],"trait":["ParallelVisitor","ParallelVisitorBuilder"]};
+window.SIDEBAR_ITEMS = {"enum":["Error","Match","WalkState"],"mod":["gitignore","overrides","types"],"struct":["DirEntry","IncrementalIgnore","IncrementalMatch","Walk","WalkBuilder","WalkParallel"],"trait":["ParallelVisitor","ParallelVisitorBuilder"]};

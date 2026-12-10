@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"derive":["TryInto"],"mod":["derive"],"struct":["TryIntoError"]};
+window.SIDEBAR_ITEMS = {"derive":["TryInto"],"mod":["derive","with_trait"],"struct":["TryIntoError"]};

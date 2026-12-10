@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `/usr/local/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ref-cast-impl-1.0.25/src/lib.rs`."><title>lib.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="ref_cast_impl" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">ref_cast_impl/</div>lib.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="attr">#![allow(
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `/usr/local/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ref-cast-impl-1.0.27/src/lib.rs`."><title>lib.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="ref_cast_impl" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">ref_cast_impl/</div>lib.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="attr">#![allow(
 <a href=#2 id=2 data-nosnippet>2</a>    clippy::blocks_in_conditions,
 <a href=#3 id=3 data-nosnippet>3</a>    clippy::needless_pass_by_value,
 <a href=#4 id=4 data-nosnippet>4</a>    clippy::if_not_else
@@ -384,172 +384,173 @@
 <a href=#384 id=384 data-nosnippet>384</a>        #vis #constness #asyncness #unsafety #abi
 <a href=#385 id=385 data-nosnippet>385</a>        #fn_token #ident #generics #args #arrow_token #to_type {
 <a href=#386 id=386 data-nosnippet>386</a>            <span class="comment">// check lifetime
-<a href=#387 id=387 data-nosnippet>387</a>            </span><span class="kw">let _ </span>= || {
-<a href=#388 id=388 data-nosnippet>388</a>                ::ref_cast::#private::ref_cast_custom::&lt;#from_type, #to_type&gt;(#arg);
-<a href=#389 id=389 data-nosnippet>389</a>            };
-<a href=#390 id=390 data-nosnippet>390</a>
-<a href=#391 id=391 data-nosnippet>391</a>            <span class="comment">// check same crate
-<a href=#392 id=392 data-nosnippet>392</a>            </span><span class="kw">let _ </span>= ::ref_cast::#private::CurrentCrate::&lt;#from_type, #to_type&gt; {};
-<a href=#393 id=393 data-nosnippet>393</a>
-<a href=#394 id=394 data-nosnippet>394</a>            #allow_unused_unsafe <span class="comment">// in case they are building with deny(unsafe_op_in_unsafe_fn)
-<a href=#395 id=395 data-nosnippet>395</a>            </span><span class="attr">#[allow(clippy::transmute_ptr_to_ptr)]
-<a href=#396 id=396 data-nosnippet>396</a>            </span>#macro_generated_unsafe {
-<a href=#397 id=397 data-nosnippet>397</a>                ::ref_cast::#private::transmute::&lt;#from_type, #to_type&gt;(#arg)
-<a href=#398 id=398 data-nosnippet>398</a>            }
-<a href=#399 id=399 data-nosnippet>399</a>        }
-<a href=#400 id=400 data-nosnippet>400</a>    }
-<a href=#401 id=401 data-nosnippet>401</a>}
-<a href=#402 id=402 data-nosnippet>402</a>
-<a href=#403 id=403 data-nosnippet>403</a><span class="kw">fn </span>check_repr(input: <span class="kw-2">&amp;</span>DeriveInput) -&gt; <span class="prelude-ty">Result</span>&lt;()&gt; {
-<a href=#404 id=404 data-nosnippet>404</a>    <span class="kw">let </span><span class="kw-2">mut </span>has_repr = <span class="bool-val">false</span>;
-<a href=#405 id=405 data-nosnippet>405</a>    <span class="kw">let </span><span class="kw-2">mut </span>errors = <span class="prelude-val">None</span>;
-<a href=#406 id=406 data-nosnippet>406</a>    <span class="kw">let </span><span class="kw-2">mut </span>push_error = |error| <span class="kw">match </span><span class="kw-2">&amp;mut </span>errors {
-<a href=#407 id=407 data-nosnippet>407</a>        <span class="prelude-val">Some</span>(errors) =&gt; Error::combine(errors, error),
-<a href=#408 id=408 data-nosnippet>408</a>        <span class="prelude-val">None </span>=&gt; errors = <span class="prelude-val">Some</span>(error),
-<a href=#409 id=409 data-nosnippet>409</a>    };
-<a href=#410 id=410 data-nosnippet>410</a>
-<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">for </span>attr <span class="kw">in </span><span class="kw-2">&amp;</span>input.attrs {
-<a href=#412 id=412 data-nosnippet>412</a>        <span class="kw">if </span>attr.path().is_ident(<span class="string">"repr"</span>) {
-<a href=#413 id=413 data-nosnippet>413</a>            <span class="kw">if let </span><span class="prelude-val">Err</span>(error) = attr.parse_args_with(|input: ParseStream| {
-<a href=#414 id=414 data-nosnippet>414</a>                <span class="kw">while </span>!input.is_empty() {
-<a href=#415 id=415 data-nosnippet>415</a>                    <span class="kw">let </span>path = input.call(Path::parse_mod_style)<span class="question-mark">?</span>;
-<a href=#416 id=416 data-nosnippet>416</a>                    <span class="kw">if </span>path.is_ident(<span class="string">"transparent"</span>) || path.is_ident(<span class="string">"C"</span>) {
-<a href=#417 id=417 data-nosnippet>417</a>                        has_repr = <span class="bool-val">true</span>;
-<a href=#418 id=418 data-nosnippet>418</a>                    } <span class="kw">else if </span>path.is_ident(<span class="string">"packed"</span>) {
-<a href=#419 id=419 data-nosnippet>419</a>                        <span class="comment">// ignore
-<a href=#420 id=420 data-nosnippet>420</a>                    </span>} <span class="kw">else </span>{
-<a href=#421 id=421 data-nosnippet>421</a>                        <span class="kw">let </span>meta_item_span = <span class="kw">if </span>input.peek(token::Paren) {
-<a href=#422 id=422 data-nosnippet>422</a>                            <span class="kw">let </span>group: TokenTree = input.parse()<span class="question-mark">?</span>;
-<a href=#423 id=423 data-nosnippet>423</a>                            <span class="macro">quote!</span>(#path #group)
-<a href=#424 id=424 data-nosnippet>424</a>                        } <span class="kw">else if </span>input.peek(<span class="macro">Token!</span>[=]) {
-<a href=#425 id=425 data-nosnippet>425</a>                            <span class="kw">let </span>eq_token: <span class="macro">Token!</span>[=] = input.parse()<span class="question-mark">?</span>;
-<a href=#426 id=426 data-nosnippet>426</a>                            <span class="kw">let </span>value: Expr = input.parse()<span class="question-mark">?</span>;
-<a href=#427 id=427 data-nosnippet>427</a>                            <span class="macro">quote!</span>(#path #eq_token #value)
-<a href=#428 id=428 data-nosnippet>428</a>                        } <span class="kw">else </span>{
-<a href=#429 id=429 data-nosnippet>429</a>                            <span class="macro">quote!</span>(#path)
-<a href=#430 id=430 data-nosnippet>430</a>                        };
-<a href=#431 id=431 data-nosnippet>431</a>                        <span class="kw">let </span>msg = <span class="kw">if </span>path.is_ident(<span class="string">"align"</span>) {
-<a href=#432 id=432 data-nosnippet>432</a>                            <span class="string">"aligned repr on struct that implements RefCast is not supported"
-<a href=#433 id=433 data-nosnippet>433</a>                        </span>} <span class="kw">else </span>{
-<a href=#434 id=434 data-nosnippet>434</a>                            <span class="string">"unrecognized repr on struct that implements RefCast"
-<a href=#435 id=435 data-nosnippet>435</a>                        </span>};
-<a href=#436 id=436 data-nosnippet>436</a>                        push_error(Error::new_spanned(meta_item_span, msg));
-<a href=#437 id=437 data-nosnippet>437</a>                    }
-<a href=#438 id=438 data-nosnippet>438</a>                    <span class="kw">if </span>!input.is_empty() {
-<a href=#439 id=439 data-nosnippet>439</a>                        input.parse::&lt;<span class="macro">Token!</span>[,]&gt;()<span class="question-mark">?</span>;
-<a href=#440 id=440 data-nosnippet>440</a>                    }
-<a href=#441 id=441 data-nosnippet>441</a>                }
-<a href=#442 id=442 data-nosnippet>442</a>                <span class="prelude-val">Ok</span>(())
-<a href=#443 id=443 data-nosnippet>443</a>            }) {
-<a href=#444 id=444 data-nosnippet>444</a>                push_error(error);
-<a href=#445 id=445 data-nosnippet>445</a>            }
-<a href=#446 id=446 data-nosnippet>446</a>        }
-<a href=#447 id=447 data-nosnippet>447</a>    }
-<a href=#448 id=448 data-nosnippet>448</a>
-<a href=#449 id=449 data-nosnippet>449</a>    <span class="kw">if </span>!has_repr {
-<a href=#450 id=450 data-nosnippet>450</a>        <span class="kw">let </span><span class="kw-2">mut </span>requires_repr = Error::new(
-<a href=#451 id=451 data-nosnippet>451</a>            Span::call_site(),
-<a href=#452 id=452 data-nosnippet>452</a>            <span class="string">"RefCast trait requires #[repr(transparent)]"</span>,
-<a href=#453 id=453 data-nosnippet>453</a>        );
-<a href=#454 id=454 data-nosnippet>454</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(errors) = errors {
-<a href=#455 id=455 data-nosnippet>455</a>            requires_repr.combine(errors);
-<a href=#456 id=456 data-nosnippet>456</a>        }
-<a href=#457 id=457 data-nosnippet>457</a>        errors = <span class="prelude-val">Some</span>(requires_repr);
-<a href=#458 id=458 data-nosnippet>458</a>    }
-<a href=#459 id=459 data-nosnippet>459</a>
-<a href=#460 id=460 data-nosnippet>460</a>    <span class="kw">match </span>errors {
-<a href=#461 id=461 data-nosnippet>461</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Ok</span>(()),
-<a href=#462 id=462 data-nosnippet>462</a>        <span class="prelude-val">Some</span>(errors) =&gt; <span class="prelude-val">Err</span>(errors),
-<a href=#463 id=463 data-nosnippet>463</a>    }
-<a href=#464 id=464 data-nosnippet>464</a>}
-<a href=#465 id=465 data-nosnippet>465</a>
-<a href=#466 id=466 data-nosnippet>466</a><span class="kw">type </span>Fields = Punctuated&lt;Field, <span class="macro">Token!</span>[,]&gt;;
-<a href=#467 id=467 data-nosnippet>467</a>
-<a href=#468 id=468 data-nosnippet>468</a><span class="kw">fn </span>fields(input: <span class="kw-2">&amp;</span>DeriveInput) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw-2">&amp;</span>Fields&gt; {
-<a href=#469 id=469 data-nosnippet>469</a>    <span class="kw">use </span>syn::Fields;
-<a href=#470 id=470 data-nosnippet>470</a>
-<a href=#471 id=471 data-nosnippet>471</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>input.data {
-<a href=#472 id=472 data-nosnippet>472</a>        Data::Struct(data) =&gt; <span class="kw">match </span><span class="kw-2">&amp;</span>data.fields {
-<a href=#473 id=473 data-nosnippet>473</a>            Fields::Named(fields) =&gt; <span class="prelude-val">Ok</span>(<span class="kw-2">&amp;</span>fields.named),
-<a href=#474 id=474 data-nosnippet>474</a>            Fields::Unnamed(fields) =&gt; <span class="prelude-val">Ok</span>(<span class="kw-2">&amp;</span>fields.unnamed),
-<a href=#475 id=475 data-nosnippet>475</a>            Fields::Unit =&gt; <span class="prelude-val">Err</span>(Error::new(
-<a href=#476 id=476 data-nosnippet>476</a>                Span::call_site(),
-<a href=#477 id=477 data-nosnippet>477</a>                <span class="string">"RefCast does not support unit structs"</span>,
-<a href=#478 id=478 data-nosnippet>478</a>            )),
-<a href=#479 id=479 data-nosnippet>479</a>        },
-<a href=#480 id=480 data-nosnippet>480</a>        Data::Enum(<span class="kw">_</span>) =&gt; <span class="prelude-val">Err</span>(Error::new(
-<a href=#481 id=481 data-nosnippet>481</a>            Span::call_site(),
-<a href=#482 id=482 data-nosnippet>482</a>            <span class="string">"RefCast does not support enums"</span>,
-<a href=#483 id=483 data-nosnippet>483</a>        )),
-<a href=#484 id=484 data-nosnippet>484</a>        Data::Union(<span class="kw">_</span>) =&gt; <span class="prelude-val">Err</span>(Error::new(
-<a href=#485 id=485 data-nosnippet>485</a>            Span::call_site(),
-<a href=#486 id=486 data-nosnippet>486</a>            <span class="string">"RefCast does not support unions"</span>,
-<a href=#487 id=487 data-nosnippet>487</a>        )),
-<a href=#488 id=488 data-nosnippet>488</a>    }
-<a href=#489 id=489 data-nosnippet>489</a>}
-<a href=#490 id=490 data-nosnippet>490</a>
-<a href=#491 id=491 data-nosnippet>491</a><span class="kw">fn </span>only_field_ty(fields: <span class="kw-2">&amp;</span>Fields) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw-2">&amp;</span>Type&gt; {
-<a href=#492 id=492 data-nosnippet>492</a>    <span class="kw">let </span>is_trivial = decide_trivial(fields)<span class="question-mark">?</span>;
-<a href=#493 id=493 data-nosnippet>493</a>    <span class="kw">let </span><span class="kw-2">mut </span>only_field = <span class="prelude-val">None</span>;
-<a href=#494 id=494 data-nosnippet>494</a>
-<a href=#495 id=495 data-nosnippet>495</a>    <span class="kw">for </span>field <span class="kw">in </span>fields {
-<a href=#496 id=496 data-nosnippet>496</a>        <span class="kw">if </span>!is_trivial(field)<span class="question-mark">? </span>{
-<a href=#497 id=497 data-nosnippet>497</a>            <span class="kw">if </span>only_field.take().is_some() {
-<a href=#498 id=498 data-nosnippet>498</a>                <span class="kw">break</span>;
-<a href=#499 id=499 data-nosnippet>499</a>            }
-<a href=#500 id=500 data-nosnippet>500</a>            only_field = <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>field.ty);
-<a href=#501 id=501 data-nosnippet>501</a>        }
-<a href=#502 id=502 data-nosnippet>502</a>    }
-<a href=#503 id=503 data-nosnippet>503</a>
-<a href=#504 id=504 data-nosnippet>504</a>    only_field.ok_or_else(|| {
-<a href=#505 id=505 data-nosnippet>505</a>        Error::new(
-<a href=#506 id=506 data-nosnippet>506</a>            Span::call_site(),
-<a href=#507 id=507 data-nosnippet>507</a>            <span class="string">"RefCast requires a struct with a single field"</span>,
-<a href=#508 id=508 data-nosnippet>508</a>        )
-<a href=#509 id=509 data-nosnippet>509</a>    })
-<a href=#510 id=510 data-nosnippet>510</a>}
-<a href=#511 id=511 data-nosnippet>511</a>
-<a href=#512 id=512 data-nosnippet>512</a><span class="kw">fn </span>trivial_fields(fields: <span class="kw-2">&amp;</span>Fields) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;<span class="kw-2">&amp;</span>Type&gt;&gt; {
-<a href=#513 id=513 data-nosnippet>513</a>    <span class="kw">let </span>is_trivial = decide_trivial(fields)<span class="question-mark">?</span>;
-<a href=#514 id=514 data-nosnippet>514</a>    <span class="kw">let </span><span class="kw-2">mut </span>trivial = Vec::new();
-<a href=#515 id=515 data-nosnippet>515</a>
-<a href=#516 id=516 data-nosnippet>516</a>    <span class="kw">for </span>field <span class="kw">in </span>fields {
-<a href=#517 id=517 data-nosnippet>517</a>        <span class="kw">if </span>is_trivial(field)<span class="question-mark">? </span>{
-<a href=#518 id=518 data-nosnippet>518</a>            trivial.push(<span class="kw-2">&amp;</span>field.ty);
-<a href=#519 id=519 data-nosnippet>519</a>        }
-<a href=#520 id=520 data-nosnippet>520</a>    }
-<a href=#521 id=521 data-nosnippet>521</a>
-<a href=#522 id=522 data-nosnippet>522</a>    <span class="prelude-val">Ok</span>(trivial)
-<a href=#523 id=523 data-nosnippet>523</a>}
-<a href=#524 id=524 data-nosnippet>524</a>
-<a href=#525 id=525 data-nosnippet>525</a><span class="kw">fn </span>decide_trivial(fields: <span class="kw-2">&amp;</span>Fields) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">fn</span>(<span class="kw-2">&amp;</span>Field) -&gt; <span class="prelude-ty">Result</span>&lt;bool&gt;&gt; {
-<a href=#526 id=526 data-nosnippet>526</a>    <span class="kw">for </span>field <span class="kw">in </span>fields {
-<a href=#527 id=527 data-nosnippet>527</a>        <span class="kw">if </span>is_explicit_trivial(field)<span class="question-mark">? </span>{
-<a href=#528 id=528 data-nosnippet>528</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(is_explicit_trivial);
-<a href=#529 id=529 data-nosnippet>529</a>        }
-<a href=#530 id=530 data-nosnippet>530</a>    }
-<a href=#531 id=531 data-nosnippet>531</a>    <span class="prelude-val">Ok</span>(is_implicit_trivial)
-<a href=#532 id=532 data-nosnippet>532</a>}
-<a href=#533 id=533 data-nosnippet>533</a>
-<a href=#534 id=534 data-nosnippet>534</a><span class="attr">#[allow(clippy::unnecessary_wraps)] </span><span class="comment">// match signature of is_explicit_trivial
-<a href=#535 id=535 data-nosnippet>535</a></span><span class="kw">fn </span>is_implicit_trivial(field: <span class="kw-2">&amp;</span>Field) -&gt; <span class="prelude-ty">Result</span>&lt;bool&gt; {
-<a href=#536 id=536 data-nosnippet>536</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>field.ty {
-<a href=#537 id=537 data-nosnippet>537</a>        Type::Tuple(ty) =&gt; <span class="prelude-val">Ok</span>(ty.elems.is_empty()),
-<a href=#538 id=538 data-nosnippet>538</a>        Type::Path(ty) =&gt; {
-<a href=#539 id=539 data-nosnippet>539</a>            <span class="kw">let </span>ident = <span class="kw-2">&amp;</span>ty.path.segments.last().unwrap().ident;
-<a href=#540 id=540 data-nosnippet>540</a>            <span class="prelude-val">Ok</span>(ident == <span class="string">"PhantomData" </span>|| ident == <span class="string">"PhantomPinned"</span>)
-<a href=#541 id=541 data-nosnippet>541</a>        }
-<a href=#542 id=542 data-nosnippet>542</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Ok</span>(<span class="bool-val">false</span>),
-<a href=#543 id=543 data-nosnippet>543</a>    }
-<a href=#544 id=544 data-nosnippet>544</a>}
-<a href=#545 id=545 data-nosnippet>545</a>
-<a href=#546 id=546 data-nosnippet>546</a><span class="kw">fn </span>is_explicit_trivial(field: <span class="kw-2">&amp;</span>Field) -&gt; <span class="prelude-ty">Result</span>&lt;bool&gt; {
-<a href=#547 id=547 data-nosnippet>547</a>    <span class="kw">for </span>attr <span class="kw">in </span><span class="kw-2">&amp;</span>field.attrs {
-<a href=#548 id=548 data-nosnippet>548</a>        <span class="kw">if </span>attr.path().is_ident(<span class="string">"trivial"</span>) {
-<a href=#549 id=549 data-nosnippet>549</a>            attr.meta.require_path_only()<span class="question-mark">?</span>;
-<a href=#550 id=550 data-nosnippet>550</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">true</span>);
-<a href=#551 id=551 data-nosnippet>551</a>        }
-<a href=#552 id=552 data-nosnippet>552</a>    }
-<a href=#553 id=553 data-nosnippet>553</a>    <span class="prelude-val">Ok</span>(<span class="bool-val">false</span>)
-<a href=#554 id=554 data-nosnippet>554</a>}
+<a href=#387 id=387 data-nosnippet>387</a>            </span><span class="attr">#[allow(clippy::let_underscore_must_use)]
+<a href=#388 id=388 data-nosnippet>388</a>            </span><span class="kw">let _ </span>= || {
+<a href=#389 id=389 data-nosnippet>389</a>                ::ref_cast::#private::ref_cast_custom::&lt;#from_type, #to_type&gt;(#arg);
+<a href=#390 id=390 data-nosnippet>390</a>            };
+<a href=#391 id=391 data-nosnippet>391</a>
+<a href=#392 id=392 data-nosnippet>392</a>            <span class="comment">// check same crate
+<a href=#393 id=393 data-nosnippet>393</a>            </span><span class="kw">let _ </span>= ::ref_cast::#private::CurrentCrate::&lt;#from_type, #to_type&gt; {};
+<a href=#394 id=394 data-nosnippet>394</a>
+<a href=#395 id=395 data-nosnippet>395</a>            #allow_unused_unsafe <span class="comment">// in case they are building with deny(unsafe_op_in_unsafe_fn)
+<a href=#396 id=396 data-nosnippet>396</a>            </span><span class="attr">#[allow(clippy::transmute_ptr_to_ptr)]
+<a href=#397 id=397 data-nosnippet>397</a>            </span>#macro_generated_unsafe {
+<a href=#398 id=398 data-nosnippet>398</a>                ::ref_cast::#private::transmute::&lt;#from_type, #to_type&gt;(#arg)
+<a href=#399 id=399 data-nosnippet>399</a>            }
+<a href=#400 id=400 data-nosnippet>400</a>        }
+<a href=#401 id=401 data-nosnippet>401</a>    }
+<a href=#402 id=402 data-nosnippet>402</a>}
+<a href=#403 id=403 data-nosnippet>403</a>
+<a href=#404 id=404 data-nosnippet>404</a><span class="kw">fn </span>check_repr(input: <span class="kw-2">&amp;</span>DeriveInput) -&gt; <span class="prelude-ty">Result</span>&lt;()&gt; {
+<a href=#405 id=405 data-nosnippet>405</a>    <span class="kw">let </span><span class="kw-2">mut </span>has_repr = <span class="bool-val">false</span>;
+<a href=#406 id=406 data-nosnippet>406</a>    <span class="kw">let </span><span class="kw-2">mut </span>errors = <span class="prelude-val">None</span>;
+<a href=#407 id=407 data-nosnippet>407</a>    <span class="kw">let </span><span class="kw-2">mut </span>push_error = |error| <span class="kw">match </span><span class="kw-2">&amp;mut </span>errors {
+<a href=#408 id=408 data-nosnippet>408</a>        <span class="prelude-val">Some</span>(errors) =&gt; Error::combine(errors, error),
+<a href=#409 id=409 data-nosnippet>409</a>        <span class="prelude-val">None </span>=&gt; errors = <span class="prelude-val">Some</span>(error),
+<a href=#410 id=410 data-nosnippet>410</a>    };
+<a href=#411 id=411 data-nosnippet>411</a>
+<a href=#412 id=412 data-nosnippet>412</a>    <span class="kw">for </span>attr <span class="kw">in </span><span class="kw-2">&amp;</span>input.attrs {
+<a href=#413 id=413 data-nosnippet>413</a>        <span class="kw">if </span>attr.path().is_ident(<span class="string">"repr"</span>) {
+<a href=#414 id=414 data-nosnippet>414</a>            <span class="kw">if let </span><span class="prelude-val">Err</span>(error) = attr.parse_args_with(|input: ParseStream| {
+<a href=#415 id=415 data-nosnippet>415</a>                <span class="kw">while </span>!input.is_empty() {
+<a href=#416 id=416 data-nosnippet>416</a>                    <span class="kw">let </span>path = input.call(Path::parse_mod_style)<span class="question-mark">?</span>;
+<a href=#417 id=417 data-nosnippet>417</a>                    <span class="kw">if </span>path.is_ident(<span class="string">"transparent"</span>) || path.is_ident(<span class="string">"C"</span>) {
+<a href=#418 id=418 data-nosnippet>418</a>                        has_repr = <span class="bool-val">true</span>;
+<a href=#419 id=419 data-nosnippet>419</a>                    } <span class="kw">else if </span>path.is_ident(<span class="string">"packed"</span>) {
+<a href=#420 id=420 data-nosnippet>420</a>                        <span class="comment">// ignore
+<a href=#421 id=421 data-nosnippet>421</a>                    </span>} <span class="kw">else </span>{
+<a href=#422 id=422 data-nosnippet>422</a>                        <span class="kw">let </span>meta_item_span = <span class="kw">if </span>input.peek(token::Paren) {
+<a href=#423 id=423 data-nosnippet>423</a>                            <span class="kw">let </span>group: TokenTree = input.parse()<span class="question-mark">?</span>;
+<a href=#424 id=424 data-nosnippet>424</a>                            <span class="macro">quote!</span>(#path #group)
+<a href=#425 id=425 data-nosnippet>425</a>                        } <span class="kw">else if </span>input.peek(<span class="macro">Token!</span>[=]) {
+<a href=#426 id=426 data-nosnippet>426</a>                            <span class="kw">let </span>eq_token: <span class="macro">Token!</span>[=] = input.parse()<span class="question-mark">?</span>;
+<a href=#427 id=427 data-nosnippet>427</a>                            <span class="kw">let </span>value: Expr = input.parse()<span class="question-mark">?</span>;
+<a href=#428 id=428 data-nosnippet>428</a>                            <span class="macro">quote!</span>(#path #eq_token #value)
+<a href=#429 id=429 data-nosnippet>429</a>                        } <span class="kw">else </span>{
+<a href=#430 id=430 data-nosnippet>430</a>                            <span class="macro">quote!</span>(#path)
+<a href=#431 id=431 data-nosnippet>431</a>                        };
+<a href=#432 id=432 data-nosnippet>432</a>                        <span class="kw">let </span>msg = <span class="kw">if </span>path.is_ident(<span class="string">"align"</span>) {
+<a href=#433 id=433 data-nosnippet>433</a>                            <span class="string">"aligned repr on struct that implements RefCast is not supported"
+<a href=#434 id=434 data-nosnippet>434</a>                        </span>} <span class="kw">else </span>{
+<a href=#435 id=435 data-nosnippet>435</a>                            <span class="string">"unrecognized repr on struct that implements RefCast"
+<a href=#436 id=436 data-nosnippet>436</a>                        </span>};
+<a href=#437 id=437 data-nosnippet>437</a>                        push_error(Error::new_spanned(meta_item_span, msg));
+<a href=#438 id=438 data-nosnippet>438</a>                    }
+<a href=#439 id=439 data-nosnippet>439</a>                    <span class="kw">if </span>!input.is_empty() {
+<a href=#440 id=440 data-nosnippet>440</a>                        input.parse::&lt;<span class="macro">Token!</span>[,]&gt;()<span class="question-mark">?</span>;
+<a href=#441 id=441 data-nosnippet>441</a>                    }
+<a href=#442 id=442 data-nosnippet>442</a>                }
+<a href=#443 id=443 data-nosnippet>443</a>                <span class="prelude-val">Ok</span>(())
+<a href=#444 id=444 data-nosnippet>444</a>            }) {
+<a href=#445 id=445 data-nosnippet>445</a>                push_error(error);
+<a href=#446 id=446 data-nosnippet>446</a>            }
+<a href=#447 id=447 data-nosnippet>447</a>        }
+<a href=#448 id=448 data-nosnippet>448</a>    }
+<a href=#449 id=449 data-nosnippet>449</a>
+<a href=#450 id=450 data-nosnippet>450</a>    <span class="kw">if </span>!has_repr {
+<a href=#451 id=451 data-nosnippet>451</a>        <span class="kw">let </span><span class="kw-2">mut </span>requires_repr = Error::new(
+<a href=#452 id=452 data-nosnippet>452</a>            Span::call_site(),
+<a href=#453 id=453 data-nosnippet>453</a>            <span class="string">"RefCast trait requires #[repr(transparent)]"</span>,
+<a href=#454 id=454 data-nosnippet>454</a>        );
+<a href=#455 id=455 data-nosnippet>455</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(errors) = errors {
+<a href=#456 id=456 data-nosnippet>456</a>            requires_repr.combine(errors);
+<a href=#457 id=457 data-nosnippet>457</a>        }
+<a href=#458 id=458 data-nosnippet>458</a>        errors = <span class="prelude-val">Some</span>(requires_repr);
+<a href=#459 id=459 data-nosnippet>459</a>    }
+<a href=#460 id=460 data-nosnippet>460</a>
+<a href=#461 id=461 data-nosnippet>461</a>    <span class="kw">match </span>errors {
+<a href=#462 id=462 data-nosnippet>462</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Ok</span>(()),
+<a href=#463 id=463 data-nosnippet>463</a>        <span class="prelude-val">Some</span>(errors) =&gt; <span class="prelude-val">Err</span>(errors),
+<a href=#464 id=464 data-nosnippet>464</a>    }
+<a href=#465 id=465 data-nosnippet>465</a>}
+<a href=#466 id=466 data-nosnippet>466</a>
+<a href=#467 id=467 data-nosnippet>467</a><span class="kw">type </span>Fields = Punctuated&lt;Field, <span class="macro">Token!</span>[,]&gt;;
+<a href=#468 id=468 data-nosnippet>468</a>
+<a href=#469 id=469 data-nosnippet>469</a><span class="kw">fn </span>fields(input: <span class="kw-2">&amp;</span>DeriveInput) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw-2">&amp;</span>Fields&gt; {
+<a href=#470 id=470 data-nosnippet>470</a>    <span class="kw">use </span>syn::Fields;
+<a href=#471 id=471 data-nosnippet>471</a>
+<a href=#472 id=472 data-nosnippet>472</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>input.data {
+<a href=#473 id=473 data-nosnippet>473</a>        Data::Struct(data) =&gt; <span class="kw">match </span><span class="kw-2">&amp;</span>data.fields {
+<a href=#474 id=474 data-nosnippet>474</a>            Fields::Named(fields) =&gt; <span class="prelude-val">Ok</span>(<span class="kw-2">&amp;</span>fields.named),
+<a href=#475 id=475 data-nosnippet>475</a>            Fields::Unnamed(fields) =&gt; <span class="prelude-val">Ok</span>(<span class="kw-2">&amp;</span>fields.unnamed),
+<a href=#476 id=476 data-nosnippet>476</a>            Fields::Unit =&gt; <span class="prelude-val">Err</span>(Error::new(
+<a href=#477 id=477 data-nosnippet>477</a>                Span::call_site(),
+<a href=#478 id=478 data-nosnippet>478</a>                <span class="string">"RefCast does not support unit structs"</span>,
+<a href=#479 id=479 data-nosnippet>479</a>            )),
+<a href=#480 id=480 data-nosnippet>480</a>        },
+<a href=#481 id=481 data-nosnippet>481</a>        Data::Enum(<span class="kw">_</span>) =&gt; <span class="prelude-val">Err</span>(Error::new(
+<a href=#482 id=482 data-nosnippet>482</a>            Span::call_site(),
+<a href=#483 id=483 data-nosnippet>483</a>            <span class="string">"RefCast does not support enums"</span>,
+<a href=#484 id=484 data-nosnippet>484</a>        )),
+<a href=#485 id=485 data-nosnippet>485</a>        Data::Union(<span class="kw">_</span>) =&gt; <span class="prelude-val">Err</span>(Error::new(
+<a href=#486 id=486 data-nosnippet>486</a>            Span::call_site(),
+<a href=#487 id=487 data-nosnippet>487</a>            <span class="string">"RefCast does not support unions"</span>,
+<a href=#488 id=488 data-nosnippet>488</a>        )),
+<a href=#489 id=489 data-nosnippet>489</a>    }
+<a href=#490 id=490 data-nosnippet>490</a>}
+<a href=#491 id=491 data-nosnippet>491</a>
+<a href=#492 id=492 data-nosnippet>492</a><span class="kw">fn </span>only_field_ty(fields: <span class="kw-2">&amp;</span>Fields) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw-2">&amp;</span>Type&gt; {
+<a href=#493 id=493 data-nosnippet>493</a>    <span class="kw">let </span>is_trivial = decide_trivial(fields)<span class="question-mark">?</span>;
+<a href=#494 id=494 data-nosnippet>494</a>    <span class="kw">let </span><span class="kw-2">mut </span>only_field = <span class="prelude-val">None</span>;
+<a href=#495 id=495 data-nosnippet>495</a>
+<a href=#496 id=496 data-nosnippet>496</a>    <span class="kw">for </span>field <span class="kw">in </span>fields {
+<a href=#497 id=497 data-nosnippet>497</a>        <span class="kw">if </span>!is_trivial(field)<span class="question-mark">? </span>{
+<a href=#498 id=498 data-nosnippet>498</a>            <span class="kw">if </span>only_field.take().is_some() {
+<a href=#499 id=499 data-nosnippet>499</a>                <span class="kw">break</span>;
+<a href=#500 id=500 data-nosnippet>500</a>            }
+<a href=#501 id=501 data-nosnippet>501</a>            only_field = <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>field.ty);
+<a href=#502 id=502 data-nosnippet>502</a>        }
+<a href=#503 id=503 data-nosnippet>503</a>    }
+<a href=#504 id=504 data-nosnippet>504</a>
+<a href=#505 id=505 data-nosnippet>505</a>    only_field.ok_or_else(|| {
+<a href=#506 id=506 data-nosnippet>506</a>        Error::new(
+<a href=#507 id=507 data-nosnippet>507</a>            Span::call_site(),
+<a href=#508 id=508 data-nosnippet>508</a>            <span class="string">"RefCast requires a struct with a single field"</span>,
+<a href=#509 id=509 data-nosnippet>509</a>        )
+<a href=#510 id=510 data-nosnippet>510</a>    })
+<a href=#511 id=511 data-nosnippet>511</a>}
+<a href=#512 id=512 data-nosnippet>512</a>
+<a href=#513 id=513 data-nosnippet>513</a><span class="kw">fn </span>trivial_fields(fields: <span class="kw-2">&amp;</span>Fields) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;<span class="kw-2">&amp;</span>Type&gt;&gt; {
+<a href=#514 id=514 data-nosnippet>514</a>    <span class="kw">let </span>is_trivial = decide_trivial(fields)<span class="question-mark">?</span>;
+<a href=#515 id=515 data-nosnippet>515</a>    <span class="kw">let </span><span class="kw-2">mut </span>trivial = Vec::new();
+<a href=#516 id=516 data-nosnippet>516</a>
+<a href=#517 id=517 data-nosnippet>517</a>    <span class="kw">for </span>field <span class="kw">in </span>fields {
+<a href=#518 id=518 data-nosnippet>518</a>        <span class="kw">if </span>is_trivial(field)<span class="question-mark">? </span>{
+<a href=#519 id=519 data-nosnippet>519</a>            trivial.push(<span class="kw-2">&amp;</span>field.ty);
+<a href=#520 id=520 data-nosnippet>520</a>        }
+<a href=#521 id=521 data-nosnippet>521</a>    }
+<a href=#522 id=522 data-nosnippet>522</a>
+<a href=#523 id=523 data-nosnippet>523</a>    <span class="prelude-val">Ok</span>(trivial)
+<a href=#524 id=524 data-nosnippet>524</a>}
+<a href=#525 id=525 data-nosnippet>525</a>
+<a href=#526 id=526 data-nosnippet>526</a><span class="kw">fn </span>decide_trivial(fields: <span class="kw-2">&amp;</span>Fields) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">fn</span>(<span class="kw-2">&amp;</span>Field) -&gt; <span class="prelude-ty">Result</span>&lt;bool&gt;&gt; {
+<a href=#527 id=527 data-nosnippet>527</a>    <span class="kw">for </span>field <span class="kw">in </span>fields {
+<a href=#528 id=528 data-nosnippet>528</a>        <span class="kw">if </span>is_explicit_trivial(field)<span class="question-mark">? </span>{
+<a href=#529 id=529 data-nosnippet>529</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(is_explicit_trivial);
+<a href=#530 id=530 data-nosnippet>530</a>        }
+<a href=#531 id=531 data-nosnippet>531</a>    }
+<a href=#532 id=532 data-nosnippet>532</a>    <span class="prelude-val">Ok</span>(is_implicit_trivial)
+<a href=#533 id=533 data-nosnippet>533</a>}
+<a href=#534 id=534 data-nosnippet>534</a>
+<a href=#535 id=535 data-nosnippet>535</a><span class="attr">#[allow(clippy::unnecessary_wraps)] </span><span class="comment">// match signature of is_explicit_trivial
+<a href=#536 id=536 data-nosnippet>536</a></span><span class="kw">fn </span>is_implicit_trivial(field: <span class="kw-2">&amp;</span>Field) -&gt; <span class="prelude-ty">Result</span>&lt;bool&gt; {
+<a href=#537 id=537 data-nosnippet>537</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>field.ty {
+<a href=#538 id=538 data-nosnippet>538</a>        Type::Tuple(ty) =&gt; <span class="prelude-val">Ok</span>(ty.elems.is_empty()),
+<a href=#539 id=539 data-nosnippet>539</a>        Type::Path(ty) =&gt; {
+<a href=#540 id=540 data-nosnippet>540</a>            <span class="kw">let </span>ident = <span class="kw-2">&amp;</span>ty.path.segments.last().unwrap().ident;
+<a href=#541 id=541 data-nosnippet>541</a>            <span class="prelude-val">Ok</span>(ident == <span class="string">"PhantomData" </span>|| ident == <span class="string">"PhantomPinned"</span>)
+<a href=#542 id=542 data-nosnippet>542</a>        }
+<a href=#543 id=543 data-nosnippet>543</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Ok</span>(<span class="bool-val">false</span>),
+<a href=#544 id=544 data-nosnippet>544</a>    }
+<a href=#545 id=545 data-nosnippet>545</a>}
+<a href=#546 id=546 data-nosnippet>546</a>
+<a href=#547 id=547 data-nosnippet>547</a><span class="kw">fn </span>is_explicit_trivial(field: <span class="kw-2">&amp;</span>Field) -&gt; <span class="prelude-ty">Result</span>&lt;bool&gt; {
+<a href=#548 id=548 data-nosnippet>548</a>    <span class="kw">for </span>attr <span class="kw">in </span><span class="kw-2">&amp;</span>field.attrs {
+<a href=#549 id=549 data-nosnippet>549</a>        <span class="kw">if </span>attr.path().is_ident(<span class="string">"trivial"</span>) {
+<a href=#550 id=550 data-nosnippet>550</a>            attr.meta.require_path_only()<span class="question-mark">?</span>;
+<a href=#551 id=551 data-nosnippet>551</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">true</span>);
+<a href=#552 id=552 data-nosnippet>552</a>        }
+<a href=#553 id=553 data-nosnippet>553</a>    }
+<a href=#554 id=554 data-nosnippet>554</a>    <span class="prelude-val">Ok</span>(<span class="bool-val">false</span>)
+<a href=#555 id=555 data-nosnippet>555</a>}
 </code></pre></div></section></main></body></html>

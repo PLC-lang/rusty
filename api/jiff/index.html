@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Jiff is a datetime library for Rust that encourages you to jump into the pit of success. The focus of this library is providing high level datetime primitives that are difficult to misuse and have reasonable performance."><title>jiff - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../" data-static-root-path="../static.files/" data-current-crate="jiff" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../static.files/storage-41dd4d93.js"></script><script defer src="../crates.js"></script><script defer src="../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../static.files/favicon-044be391.svg"></head><body class="rustdoc mod crate"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Crate jiff</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../jiff/index.html">jiff</a><span class="version">0.2.28</span></h2></div><div class="sidebar-elems"><ul class="block"><li><a id="all-types" href="all.html">All Items</a></li></ul><section id="rustdoc-toc"><h3><a href="#">Sections</a></h3><ul class="block top-toc"><li><a href="#overview" title="Overview">Overview</a></li><li><a href="#features" title="Features">Features</a></li><li><a href="#usage" title="Usage">Usage</a></li><li><a href="#examples" title="Examples">Examples</a><ul><li><a href="#get-the-current-time-in-your-systems-time-zone" title="Get the current time in your system’s time zone">Get the current time in your system’s time zone</a></li><li><a href="#print-the-current-time-rounded-to-the-nearest-second" title="Print the current time rounded to the nearest second">Print the current time rounded to the nearest second</a></li><li><a href="#print-todays-date-at-a-specific-time" title="Print today’s date at a specific time">Print today’s date at a specific time</a></li><li><a href="#print-the-current-unix-timestamp" title="Print the current Unix timestamp">Print the current Unix timestamp</a></li><li><a href="#print-the-datetime-for-a-timestamp" title="Print the datetime for a timestamp">Print the datetime for a timestamp</a></li><li><a href="#create-a-zoned-datetime-from-civil-time" title="Create a zoned datetime from civil time">Create a zoned datetime from civil time</a></li><li><a href="#change-an-instant-from-one-time-zone-to-another" title="Change an instant from one time zone to another">Change an instant from one time zone to another</a></li><li><a href="#find-the-duration-between-two-zoned-datetimes" title="Find the duration between two zoned datetimes">Find the duration between two zoned datetimes</a></li><li><a href="#add-a-duration-to-a-zoned-datetime" title="Add a duration to a zoned datetime">Add a duration to a zoned datetime</a></li><li><a href="#dealing-with-ambiguity" title="Dealing with ambiguity">Dealing with ambiguity</a></li><li><a href="#parsing-a-span" title="Parsing a span">Parsing a span</a></li><li><a href="#parsing-an-rfc-2822-datetime-string" title="Parsing an RFC 2822 datetime string">Parsing an RFC 2822 datetime string</a></li><li><a href="#using-strftime-and-strptime-for-formatting-and-parsing" title="Using `strftime` and `strptime` for formatting and parsing">Using <code>strftime</code> and <code>strptime</code> for formatting and parsing</a></li><li><a href="#serializing-and-deserializing-integer-timestamps-with-serde" title="Serializing and deserializing integer timestamps with Serde">Serializing and deserializing integer timestamps with Serde</a></li></ul></li><li><a href="#crate-features" title="Crate features">Crate features</a><ul><li><a href="#ecosystem-features" title="Ecosystem features">Ecosystem features</a></li><li><a href="#time-zone-features" title="Time zone features">Time zone features</a></li><li><a href="#performance-features" title="Performance features">Performance features</a></li></ul></li></ul><h3><a href="#modules">Crate Items</a></h3><ul class="block"><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#enums" title="Enums">Enums</a></li><li><a href="#traits" title="Traits">Traits</a></li></ul></section><div id="rustdoc-modnav"></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1>Crate <span>jiff</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../src/jiff/lib.rs.html#1-864">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Jiff is a datetime library for Rust that encourages you to jump into the pit
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Jiff is a datetime library for Rust that encourages you to jump into the pit of success. The focus of this library is providing high level datetime primitives that are difficult to misuse and have reasonable performance."><title>jiff - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../static.files/rustdoc-0c87338a.css"><meta name="rustdoc-vars" data-root-path="../" data-static-root-path="../static.files/" data-current-crate="jiff" data-themes="" data-resource-suffix="" data-rustdoc-version="1.99.0 (b940084d7 2026-09-28)" data-channel="1.99.0" data-search-js="search-cf4fc35e.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../static.files/storage-41dd4d93.js"></script><script defer src="../crates.js"></script><script defer src="../static.files/main-417ebf0a.js"></script><noscript><link rel="stylesheet" href="../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../static.files/favicon-044be391.svg"></head><body class="rustdoc mod crate"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Crate jiff</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../jiff/index.html">jiff</a><span class="version">1.1.1</span></h2></div><div class="sidebar-elems"><ul class="block"><li><a id="all-types" href="all.html">All Items</a></li></ul><section id="rustdoc-toc"><h3><a href="#">Sections</a></h3><ul class="block top-toc"><li><a href="#overview" title="Overview">Overview</a></li><li><a href="#features" title="Features">Features</a></li><li><a href="#usage" title="Usage">Usage</a></li><li><a href="#examples" title="Examples">Examples</a><ul><li><a href="#get-the-current-time-in-your-systems-time-zone" title="Get the current time in your system’s time zone">Get the current time in your system’s time zone</a></li><li><a href="#print-the-current-time-rounded-to-the-nearest-second" title="Print the current time rounded to the nearest second">Print the current time rounded to the nearest second</a></li><li><a href="#print-todays-date-at-a-specific-time" title="Print today’s date at a specific time">Print today’s date at a specific time</a></li><li><a href="#print-the-current-unix-timestamp" title="Print the current Unix timestamp">Print the current Unix timestamp</a></li><li><a href="#print-the-datetime-for-a-timestamp" title="Print the datetime for a timestamp">Print the datetime for a timestamp</a></li><li><a href="#create-a-zoned-datetime-from-civil-time" title="Create a zoned datetime from civil time">Create a zoned datetime from civil time</a></li><li><a href="#change-an-instant-from-one-time-zone-to-another" title="Change an instant from one time zone to another">Change an instant from one time zone to another</a></li><li><a href="#find-the-duration-between-two-zoned-datetimes" title="Find the duration between two zoned datetimes">Find the duration between two zoned datetimes</a></li><li><a href="#add-a-duration-to-a-zoned-datetime" title="Add a duration to a zoned datetime">Add a duration to a zoned datetime</a></li><li><a href="#dealing-with-ambiguity" title="Dealing with ambiguity">Dealing with ambiguity</a></li><li><a href="#parsing-a-span" title="Parsing a span">Parsing a span</a></li><li><a href="#parsing-an-rfc-2822-datetime-string" title="Parsing an RFC 2822 datetime string">Parsing an RFC 2822 datetime string</a></li><li><a href="#using-strftime-and-strptime-for-formatting-and-parsing" title="Using `strftime` and `strptime` for formatting and parsing">Using <code>strftime</code> and <code>strptime</code> for formatting and parsing</a></li><li><a href="#serializing-and-deserializing-integer-timestamps-with-serde" title="Serializing and deserializing integer timestamps with Serde">Serializing and deserializing integer timestamps with Serde</a></li></ul></li><li><a href="#crate-features" title="Crate features">Crate features</a><ul><li><a href="#ecosystem-features" title="Ecosystem features">Ecosystem features</a></li><li><a href="#time-zone-features" title="Time zone features">Time zone features</a></li><li><a href="#performance-features" title="Performance features">Performance features</a></li></ul></li></ul><h3><a href="#modules">Crate Items</a></h3><ul class="block"><li><a href="#modules" title="Modules">Modules</a></li><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#enums" title="Enums">Enums</a></li><li><a href="#traits" title="Traits">Traits</a></li></ul></section><div id="rustdoc-modnav"></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1>Crate <span>jiff</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../src/jiff/lib.rs.html#1-879">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Jiff is a datetime library for Rust that encourages you to jump into the pit
 of success. The focus of this library is providing high level datetime
 primitives that are difficult to misuse and have reasonable performance.</p>
 <p>Jiff takes enormous inspiration from <a href="https://tc39.es/proposal-temporal/docs/index.html">Temporal</a>, which is a <a href="https://tc39.es/">TC39</a> proposal to
@@ -15,21 +15,21 @@ it:</p>
 <span class="comment">// Or, if you want an RFC3339 formatted string:
 </span><span class="macro">assert_eq!</span>(zoned.timestamp().to_string(), <span class="string">"2024-08-11T03:14:00Z"</span>);
 </code></pre></div><h2 id="overview"><a class="doc-anchor" href="#overview">§</a>Overview</h2>
-<p>The primary type in this crate is <a href="struct.Zoned.html" title="struct jiff::Zoned"><code>Zoned</code></a>. A <code>Zoned</code> value is a datetime that
-corresponds to a precise instant in time in a particular geographic region.
-Users of this crate may find it helpful to think of a <code>Zoned</code> as a triple of
-the following components:</p>
+<p>The primary type in this crate is <a href="struct.ZonedDateTime.html" title="struct jiff::ZonedDateTime"><code>ZonedDateTime</code></a>. A <code>ZonedDateTime</code> value is
+a datetime that corresponds to a precise instant in time in a particular
+geographic region. Users of this crate may find it helpful to think of a
+<code>ZonedDateTime</code> as a triple of the following components:</p>
 <ul>
 <li>A <a href="struct.Timestamp.html" title="struct jiff::Timestamp"><code>Timestamp</code></a> is a 96-bit integer of nanoseconds since the <a href="https://en.wikipedia.org/wiki/Unix_time">Unix epoch</a>.
 A timestamp is a precise instant in time.</li>
-<li>A <a href="civil/struct.DateTime.html" title="struct jiff::civil::DateTime"><code>civil::DateTime</code></a> is an inexact calendar date and clock time. The terms
-“civil”, “local”, “plain” and “naive” are all used in various places to
-describe this same concept.</li>
+<li>A <a href="civil/struct.DateTime.html" title="struct jiff::civil::DateTime"><code>civil::DateTime</code></a> is an inexact calendar date and clock time in the
+proleptic Gregorian calendar. The terms “civil”, “local”, “plain” and “naive”
+are all used in various places to describe this same concept.</li>
 <li>A <a href="tz/struct.TimeZone.html" title="struct jiff::tz::TimeZone"><code>tz::TimeZone</code></a> is a set of rules for determining the civil time, via an
 offset from <a href="https://en.wikipedia.org/wiki/Coordinated_Universal_Time">UTC</a>, in a particular geographic region.</li>
 </ul>
 <p>All three of these components are used to provide convenient high level
-operations on <code>Zoned</code> such as computing durations, adding durations and
+operations on <code>ZonedDateTime</code> such as computing durations, adding durations and
 rounding.</p>
 <p>A <a href="struct.Span.html" title="struct jiff::Span"><code>Span</code></a> is this crate’s primary duration type. It mixes calendar and clock
 units into a single type. Jiff also provides <a href="struct.SignedDuration.html" title="struct jiff::SignedDuration"><code>SignedDuration</code></a>, which is like
@@ -59,7 +59,7 @@ documentation:</p>
 <a href="https://en.wikipedia.org/wiki/Tz_database">IANA Time Zone Database</a>. When a platform doesn’t have a time zone database,
 Jiff automatically embeds a copy of it.</li>
 <li>A separation of datetime types between absolute times (<a href="struct.Timestamp.html" title="struct jiff::Timestamp"><code>Timestamp</code></a> and
-<a href="struct.Zoned.html" title="struct jiff::Zoned"><code>Zoned</code></a>) and civil times (<a href="civil/struct.DateTime.html" title="struct jiff::civil::DateTime"><code>civil::DateTime</code></a>).</li>
+<a href="struct.ZonedDateTime.html" title="struct jiff::ZonedDateTime"><code>ZonedDateTime</code></a>) and civil times (<a href="civil/struct.DateTime.html" title="struct jiff::civil::DateTime"><code>civil::DateTime</code></a>).</li>
 <li>Nanosecond precision.</li>
 <li>Time zone and daylight saving time aware arithmetic.</li>
 <li>The primary duration type, <a href="struct.Span.html" title="struct jiff::Span"><code>Span</code></a>, mixes calendar and clock
@@ -72,7 +72,8 @@ aware.</li>
 account.</li>
 <li>Formatting and parsing datetimes via a Temporal-specified hybrid format
 that takes the best parts of <a href="https://www.rfc-editor.org/rfc/rfc3339">RFC 3339</a>, <a href="https://www.rfc-editor.org/rfc/rfc9557.html">RFC 9557</a> and <a href="https://www.iso.org/iso-8601-date-and-time-format.html">ISO 8601</a>. This
-includes lossless round tripping of zone aware datetimes and durations.</li>
+includes lossless round tripping of IANA time zone aware datetimes and
+durations.</li>
 <li>Formatting and parsing according to <a href="https://datatracker.ietf.org/doc/html/rfc2822">RFC 2822</a>.</li>
 <li>Formatting and parsing via routines similar to <a href="https://pubs.opengroup.org/onlinepubs/009695399/functions/strftime.html"><code>strftime</code></a> and <a href="https://pubs.opengroup.org/onlinepubs/009695399/functions/strptime.html"><code>strptime</code></a>.</li>
 <li>Formatting and parsing durations via a bespoke
@@ -93,7 +94,7 @@ a link to a relevant issue (if one exists).</p>
 <li><a href="https://github.com/BurntSushi/jiff/issues/7">Leap seconds</a>. (Jiff will automatically constrain times like <code>23:59:60</code> to
 <code>23:59:59</code>.)</li>
 <li>Time scales other than Unix.</li>
-<li><a href="https://github.com/BurntSushi/jiff/issues/6">Calendars other than Gregorian</a>.</li>
+<li><a href="https://github.com/BurntSushi/jiff/issues/6">Calendars other than the proleptic Gregorian calendar</a>.</li>
 <li><a href="https://github.com/BurntSushi/jiff/issues/4">Localization</a>.</li>
 <li><a href="https://github.com/BurntSushi/jiff/issues/3">Changing the representation size, precision or limits on the minimum and
 maximum datetime values.</a></li>
@@ -118,10 +119,10 @@ $ cd jiff-example</code></pre></div>
 <div class="example-wrap"><pre class="language-text"><code>$ cargo add jiff</code></pre></div>
 <p>Third, edit <code>src/main.rs</code>. Delete what’s there and replace it with this:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{Unit, Zoned};
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{Unit, ZonedDateTime};
 
 <span class="kw">fn </span>main() -&gt; <span class="prelude-ty">Result</span>&lt;(), jiff::Error&gt; {
-    <span class="kw">let </span>now = Zoned::now().round(Unit::Second)<span class="question-mark">?</span>;
+    <span class="kw">let </span>now = ZonedDateTime::now().round(Unit::Second)<span class="question-mark">?</span>;
     <span class="macro">println!</span>(<span class="string">"{now}"</span>);
     <span class="prelude-val">Ok</span>(())
 }</code></pre></div>
@@ -152,30 +153,30 @@ subsequent runs shouldn’t have to re-compile the dependencies.</p>
 <li><a href="#serializing-and-deserializing-integer-timestamps-with-serde">Serializing and deserializing integer timestamps with Serde</a></li>
 </ul>
 <h4 id="get-the-current-time-in-your-systems-time-zone"><a class="doc-anchor" href="#get-the-current-time-in-your-systems-time-zone">§</a>Get the current time in your system’s time zone</h4>
-<p>The <a href="struct.Zoned.html#method.now" title="associated function jiff::Zoned::now"><code>Zoned::now</code></a> returns your system’s time and also attempts
+<p>The <a href="struct.ZonedDateTime.html#method.now" title="associated function jiff::ZonedDateTime::now"><code>ZonedDateTime::now</code></a> returns your system’s time and also attempts
 to automatically find your system’s default time zone via
 <a href="tz/struct.TimeZone.html#method.system" title="associated function jiff::tz::TimeZone::system"><code>tz::TimeZone::system</code></a>:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::Zoned;
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::ZonedDateTime;
 
-<span class="kw">let </span>now = Zoned::now();
+<span class="kw">let </span>now = ZonedDateTime::now();
 <span class="macro">println!</span>(<span class="string">"{now}"</span>);
 <span class="comment">// Output: 2024-07-10T17:09:28.168146054-04:00[America/New_York]</span></code></pre></div><h4 id="print-the-current-time-rounded-to-the-nearest-second"><a class="doc-anchor" href="#print-the-current-time-rounded-to-the-nearest-second">§</a>Print the current time rounded to the nearest second</h4>
-<p>This uses the <a href="struct.Zoned.html#method.round" title="method jiff::Zoned::round"><code>Zoned::round</code></a> API to round a zoned datetime to the nearest
-second. This is useful, for example, if you don’t care about fractional
+<p>This uses the <a href="struct.ZonedDateTime.html#method.round" title="method jiff::ZonedDateTime::round"><code>ZonedDateTime::round</code></a> API to round a zoned datetime to the
+nearest second. This is useful, for example, if you don’t care about fractional
 seconds:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{Unit, Zoned};
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{Unit, ZonedDateTime};
 
-<span class="kw">let </span>now = Zoned::now().round(Unit::Second)<span class="question-mark">?</span>;
+<span class="kw">let </span>now = ZonedDateTime::now().round(Unit::Second)<span class="question-mark">?</span>;
 <span class="macro">println!</span>(<span class="string">"{now}"</span>);
 <span class="comment">// Output: 2024-07-10T17:09:28-04:00[America/New_York]</span></code></pre></div><h4 id="print-todays-date-at-a-specific-time"><a class="doc-anchor" href="#print-todays-date-at-a-specific-time">§</a>Print today’s date at a specific time</h4>
 <p>Let’s say you want to get the current date at 2pm. Here’s one way of doing it
-that makes use of <a href="struct.Zoned.html#method.with" title="method jiff::Zoned::with"><code>Zoned::with</code></a>:</p>
+that makes use of <a href="struct.ZonedDateTime.html#method.with" title="method jiff::ZonedDateTime::with"><code>ZonedDateTime::with</code></a>:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::Zoned;
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::ZonedDateTime;
 
-<span class="kw">let </span>zdt = Zoned::now().with()
+<span class="kw">let </span>zdt = ZonedDateTime::now().with()
     .hour(<span class="number">14</span>)
     .minute(<span class="number">0</span>)
     .second(<span class="number">0</span>)
@@ -186,17 +187,18 @@ that makes use of <a href="struct.Zoned.html#method.with" title="method jiff::Zo
 <p>Or, if the time is known to be valid, you can use the infallible
 <a href="civil/fn.time.html" title="fn jiff::civil::time"><code>civil::time</code></a> convenience constructor:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{civil::time, Zoned};
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{civil::time, ZonedDateTime};
 
-<span class="kw">let </span>zdt = Zoned::now().with().time(time(<span class="number">14</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>)).build()<span class="question-mark">?</span>;
+<span class="kw">let </span>zdt = ZonedDateTime::now().with().time(time(<span class="number">14</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>)).build()<span class="question-mark">?</span>;
 <span class="macro">println!</span>(<span class="string">"{zdt}"</span>);
 <span class="comment">// Output: 2024-07-12T14:00:00-04:00[America/New_York]</span></code></pre></div>
 <p>You can eliminate the possibility of a panic at runtime by using <code>time</code> in
 a <code>const</code> block:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{civil::time, Zoned};
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{ZonedDateTime, civil::time};
 
-<span class="kw">let </span>zdt = Zoned::now().with().time(<span class="kw">const </span>{ time(<span class="number">14</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>) }).build()<span class="question-mark">?</span>;
+<span class="kw">let </span>zdt =
+    ZonedDateTime::now().with().time(<span class="kw">const </span>{ time(<span class="number">14</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">0</span>) }).build()<span class="question-mark">?</span>;
 <span class="macro">println!</span>(<span class="string">"{zdt}"</span>);
 <span class="comment">// Output: 2024-07-12T14:00:00-04:00[America/New_York]</span></code></pre></div><h4 id="print-the-current-unix-timestamp"><a class="doc-anchor" href="#print-the-current-unix-timestamp">§</a>Print the current Unix timestamp</h4>
 <p>This prints a Unix timestamp as the number of seconds since the Unix epoch
@@ -215,16 +217,16 @@ supported by Jiff):</p>
 <span class="kw">let </span>now = Timestamp::now();
 <span class="macro">println!</span>(<span class="string">"{}"</span>, now.as_nanosecond());
 <span class="comment">// Output: 1720646414218901664</span></code></pre></div><h4 id="print-the-datetime-for-a-timestamp"><a class="doc-anchor" href="#print-the-datetime-for-a-timestamp">§</a>Print the datetime for a timestamp</h4>
-<p>This example shows how to convert a Unix timestamp, in milliseconds, to
-a zoned datetime in the system’s current time zone. This utilizes the
+<p>This example shows how to convert a Unix timestamp, in milliseconds, to a zoned
+datetime in the system’s current time zone. This utilizes the
 <a href="struct.Timestamp.html#method.from_millisecond" title="associated function jiff::Timestamp::from_millisecond"><code>Timestamp::from_millisecond</code></a> constructor, <a href="tz/struct.TimeZone.html#method.system" title="associated function jiff::tz::TimeZone::system"><code>tz::TimeZone::system</code></a> to get
-the default time zone and the <a href="struct.Timestamp.html#method.to_zoned" title="method jiff::Timestamp::to_zoned"><code>Timestamp::to_zoned</code></a> routine to convert a
-timestamp to a zoned datetime.</p>
+the default time zone and the <a href="struct.Timestamp.html#method.to_zoned_datetime" title="method jiff::Timestamp::to_zoned_datetime"><code>Timestamp::to_zoned_datetime</code></a> routine to
+convert a timestamp to a zoned datetime.</p>
 
 <div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{tz::TimeZone, Timestamp};
 
 <span class="kw">let </span>ts = Timestamp::from_millisecond(<span class="number">1_720_646_365_567</span>)<span class="question-mark">?</span>;
-<span class="kw">let </span>zdt = ts.to_zoned(TimeZone::system());
+<span class="kw">let </span>zdt = ts.to_zoned_datetime(TimeZone::system());
 <span class="macro">println!</span>(<span class="string">"{zdt}"</span>);
 <span class="comment">// Output: 2024-07-10T17:19:25.567-04:00[America/New_York]
 // Or if you just want the RFC 3339 time without bothering with time zones:
@@ -256,9 +258,9 @@ valid, then use the fallible <a href="civil/struct.Date.html#method.new" title="
     <span class="string">"1918-11-11T06:00:00-05:00[America/New_York]"</span>,
 );
 </code></pre></div><h4 id="find-the-duration-between-two-zoned-datetimes"><a class="doc-anchor" href="#find-the-duration-between-two-zoned-datetimes">§</a>Find the duration between two zoned datetimes</h4>
-<p>This shows how to compute a span between two zoned datetimes. This utilizes
-a <a href="struct.Zoned.html" title="struct jiff::Zoned"><code>Zoned</code></a>’s implementation for <code>Sub</code>, permitting one to subtract two zoned
-datetimes via the <code>-</code> operator:</p>
+<p>This shows how to compute a span between two zoned datetimes. This utilizes a
+<a href="struct.ZonedDateTime.html" title="struct jiff::ZonedDateTime"><code>ZonedDateTime</code></a>’s implementation for <code>Sub</code>, permitting one to subtract two
+zoned datetimes via the <code>-</code> operator:</p>
 
 <div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::civil::date;
 
@@ -270,7 +272,7 @@ datetimes via the <code>-</code> operator:</p>
 <p>The above returns no units bigger than hours because it makes the operation
 reversible in all cases. But if you don’t need reversibility (i.e., adding the
 span returned to <code>zdt1</code> gives you <code>zdt2</code>), then you can ask for bigger units
-via <a href="struct.Zoned.html#method.until" title="method jiff::Zoned::until"><code>Zoned::until</code></a> to make the span more comprehensible:</p>
+via <a href="struct.ZonedDateTime.html#method.until" title="method jiff::ZonedDateTime::until"><code>ZonedDateTime::until</code></a> to make the span more comprehensible:</p>
 
 <div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{civil::date, Unit};
 
@@ -279,9 +281,9 @@ via <a href="struct.Zoned.html#method.until" title="method jiff::Zoned::until"><
 <span class="kw">let </span>span = zdt1.until((Unit::Year, <span class="kw-2">&amp;</span>zdt2))<span class="question-mark">?</span>;
 <span class="macro">assert_eq!</span>(<span class="macro">format!</span>(<span class="string">"{span:#}"</span>), <span class="string">"3y 4mo 5d 12h 3m"</span>);
 </code></pre></div><h4 id="add-a-duration-to-a-zoned-datetime"><a class="doc-anchor" href="#add-a-duration-to-a-zoned-datetime">§</a>Add a duration to a zoned datetime</h4>
-<p>This example shows how one can add a <a href="struct.Span.html" title="struct jiff::Span"><code>Span</code></a> to a <a href="struct.Zoned.html" title="struct jiff::Zoned"><code>Zoned</code></a> via
-<a href="struct.Zoned.html#method.checked_add" title="method jiff::Zoned::checked_add"><code>Zoned::checked_add</code></a> to get a new <code>Zoned</code> value. We utilize the <a href="trait.ToSpan.html" title="trait jiff::ToSpan"><code>ToSpan</code></a>
-trait for convenience construction of <code>Span</code> values.</p>
+<p>This example shows how one can add a <a href="struct.Span.html" title="struct jiff::Span"><code>Span</code></a> to a <a href="struct.ZonedDateTime.html" title="struct jiff::ZonedDateTime"><code>ZonedDateTime</code></a> via
+<a href="struct.ZonedDateTime.html#method.checked_add" title="method jiff::ZonedDateTime::checked_add"><code>ZonedDateTime::checked_add</code></a> to get a new <code>ZonedDateTime</code> value. We utilize
+the <a href="trait.ToSpan.html" title="trait jiff::ToSpan"><code>ToSpan</code></a> trait for convenience construction of <code>Span</code> values.</p>
 
 <div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::{civil::date, ToSpan};
 
@@ -312,7 +314,7 @@ cases:</p>
 <span class="macro">assert_eq!</span>(zdt.to_string(), <span class="string">"2024-11-03T01:30:00-04:00[America/New_York]"</span>);
 </code></pre></div>
 <p>For more control over disambiguation, see
-<a href="tz/struct.TimeZone.html#method.to_ambiguous_zoned" title="method jiff::tz::TimeZone::to_ambiguous_zoned"><code>tz::TimeZone::to_ambiguous_zoned</code></a>. Or
+<a href="tz/struct.TimeZone.html#method.to_ambiguous_zoned_datetime" title="method jiff::tz::TimeZone::to_ambiguous_zoned_datetime"><code>tz::TimeZone::to_ambiguous_zoned_datetime</code></a>. Or
 <a href="fmt/temporal/struct.DateTimeParser.html#method.disambiguation" title="method jiff::fmt::temporal::DateTimeParser::disambiguation"><code>fmt::temporal::DateTimeParser::disambiguation</code></a>
 if you’re parsing zoned datetimes.</p>
 <h4 id="parsing-a-span"><a class="doc-anchor" href="#parsing-a-span">§</a>Parsing a span</h4>
@@ -347,32 +349,32 @@ or email). Parsing and printing of RFC 2822 datetimes is done via the
 <div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::fmt::rfc2822;
 
 <span class="kw">let </span>zdt1 = rfc2822::parse(<span class="string">"Thu, 29 Feb 2024 05:34 -0500"</span>)<span class="question-mark">?</span>;
-<span class="kw">let </span>zdt2 = zdt1.in_tz(<span class="string">"Australia/Tasmania"</span>)<span class="question-mark">?</span>;
+<span class="kw">let </span>zdt2 = zdt1.in_tz(<span class="string">"Australia/Hobart"</span>)<span class="question-mark">?</span>;
 <span class="macro">assert_eq!</span>(rfc2822::to_string(<span class="kw-2">&amp;</span>zdt2)<span class="question-mark">?</span>, <span class="string">"Thu, 29 Feb 2024 21:34:00 +1100"</span>);
 <span class="kw">let </span>zdt3 = zdt1.in_tz(<span class="string">"Asia/Kolkata"</span>)<span class="question-mark">?</span>;
 <span class="macro">assert_eq!</span>(rfc2822::to_string(<span class="kw-2">&amp;</span>zdt3)<span class="question-mark">?</span>, <span class="string">"Thu, 29 Feb 2024 16:04:00 +0530"</span>);
 </code></pre></div><h4 id="using-strftime-and-strptime-for-formatting-and-parsing"><a class="doc-anchor" href="#using-strftime-and-strptime-for-formatting-and-parsing">§</a>Using <code>strftime</code> and <code>strptime</code> for formatting and parsing</h4>
 <p>Jiff has support for the C style <a href="https://pubs.opengroup.org/onlinepubs/009695399/functions/strftime.html"><code>strftime</code></a> and <a href="https://pubs.opengroup.org/onlinepubs/009695399/functions/strptime.html"><code>strptime</code></a> functions for
 formatting and parsing datetime types. All of Jiff’s datetime types having a
-<code>strptime</code> constructor for parsing, and a <code>strftime</code> method for formatting.
-For example, this shows how to use <a href="struct.Zoned.html#method.strptime" title="associated function jiff::Zoned::strptime"><code>Zoned::strptime</code></a> to parsed a string in
-a “odd” custom format into a zoned datetime:</p>
+<code>strptime</code> constructor for parsing, and a <code>strftime</code> method for formatting. For
+example, this shows how to use <a href="struct.ZonedDateTime.html#method.strptime" title="associated function jiff::ZonedDateTime::strptime"><code>ZonedDateTime::strptime</code></a> to parsed a string
+in a “odd” custom format into a zoned datetime:</p>
 
-<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::Zoned;
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::ZonedDateTime;
 
-<span class="kw">let </span>zdt = Zoned::strptime(
+<span class="kw">let </span>zdt = ZonedDateTime::strptime(
     <span class="string">"%A, %B %d, %Y at %I:%M%p %Q"</span>,
-    <span class="string">"Monday, July 15, 2024 at 5:30pm US/Eastern"</span>,
+    <span class="string">"Monday, July 15, 2024 at 5:30pm America/New_York"</span>,
 )<span class="question-mark">?</span>;
-<span class="macro">assert_eq!</span>(zdt.to_string(), <span class="string">"2024-07-15T17:30:00-04:00[US/Eastern]"</span>);
+<span class="macro">assert_eq!</span>(zdt.to_string(), <span class="string">"2024-07-15T17:30:00-04:00[America/New_York]"</span>);
 </code></pre></div>
-<p>And this shows how to use <a href="struct.Zoned.html#method.strftime" title="method jiff::Zoned::strftime"><code>Zoned::strftime</code></a> to format a zoned datetime.
-Note the use of <code>%Z</code>, which will print a time zone abbreviation (when one is
-available) instead of an offset (<code>%Z</code> can’t be used for parsing):</p>
+<p>And this shows how to use <a href="struct.ZonedDateTime.html#method.strftime" title="method jiff::ZonedDateTime::strftime"><code>ZonedDateTime::strftime</code></a> to format a zoned
+datetime. Note the use of <code>%Z</code>, which will print a time zone abbreviation (when
+one is available) instead of an offset (<code>%Z</code> can’t be used for parsing):</p>
 
 <div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::civil::date;
 
-<span class="kw">let </span>zdt = date(<span class="number">2024</span>, <span class="number">7</span>, <span class="number">15</span>).at(<span class="number">17</span>, <span class="number">30</span>, <span class="number">59</span>, <span class="number">0</span>).in_tz(<span class="string">"Australia/Tasmania"</span>)<span class="question-mark">?</span>;
+<span class="kw">let </span>zdt = date(<span class="number">2024</span>, <span class="number">7</span>, <span class="number">15</span>).at(<span class="number">17</span>, <span class="number">30</span>, <span class="number">59</span>, <span class="number">0</span>).in_tz(<span class="string">"Australia/Hobart"</span>)<span class="question-mark">?</span>;
 <span class="comment">// %-I instead of %I means no padding.
 </span><span class="kw">let </span>string = zdt.strftime(<span class="string">"%A, %B %d, %Y at %-I:%M%P %Z"</span>).to_string();
 <span class="macro">assert_eq!</span>(string, <span class="string">"Monday, July 15, 2024 at 5:30pm AEST"</span>);
@@ -384,10 +386,10 @@ IANA time zone identifier (which can be parsed, as shown above):</p>
 
 <div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>jiff::civil::date;
 
-<span class="kw">let </span>zdt = date(<span class="number">2024</span>, <span class="number">7</span>, <span class="number">15</span>).at(<span class="number">17</span>, <span class="number">30</span>, <span class="number">59</span>, <span class="number">0</span>).in_tz(<span class="string">"Australia/Tasmania"</span>)<span class="question-mark">?</span>;
+<span class="kw">let </span>zdt = date(<span class="number">2024</span>, <span class="number">7</span>, <span class="number">15</span>).at(<span class="number">17</span>, <span class="number">30</span>, <span class="number">59</span>, <span class="number">0</span>).in_tz(<span class="string">"Australia/Hobart"</span>)<span class="question-mark">?</span>;
 <span class="comment">// %-I instead of %I means no padding.
 </span><span class="kw">let </span>string = zdt.strftime(<span class="string">"%A, %B %d, %Y at %-I:%M%P %Q"</span>).to_string();
-<span class="macro">assert_eq!</span>(string, <span class="string">"Monday, July 15, 2024 at 5:30pm Australia/Tasmania"</span>);
+<span class="macro">assert_eq!</span>(string, <span class="string">"Monday, July 15, 2024 at 5:30pm Australia/Hobart"</span>);
 </code></pre></div>
 <p>See the <a href="fmt/strtime/index.html" title="mod jiff::fmt::strtime"><code>fmt::strtime</code></a> module documentation for supported conversion
 specifiers and other APIs.</p>
@@ -423,9 +425,7 @@ for things that require interacting with your system, such as reading
 <code>/usr/share/zoneinfo</code> on Unix systems for time zone information, or for
 finding your system’s default time zone. But if you don’t need that (or can
 bundle the Time Zone Database), then Jiff has nearly full functionality
-without <code>std</code> enabled, excepting things like <code>std::error::Error</code> trait
-implementations and a global time zone database (which is required for
-things like <a href="struct.Timestamp.html#method.in_tz" title="method jiff::Timestamp::in_tz"><code>Timestamp::in_tz</code></a> to work).</li>
+without <code>std</code> enabled.</li>
 <li><strong>alloc</strong> (enabled by default) -
 When enabled, Jiff will depend on the <code>alloc</code> crate. In particular, this
 enables functionality that requires or greatly benefits from dynamic memory
@@ -457,6 +457,16 @@ of <code>wasm{32,64}-unknown-unknown</code> are in a web context, although <em>m
 (for example, when using <code>wasm-pack</code>). Only binary, tests and benchmarks
 should enable this feature. See
 <a href="_documentation/platform/index.html" title="mod jiff::_documentation::platform">Platform support</a> for more details.</li>
+<li><strong>defmt</strong> -
+When enabled, Jiff will implement the [<code>defmt::Format</code>] trait for many
+of its types. This is useful for embedded environments where the usual
+<code>core::fmt</code> machinery is not practical to use. Note that, at time of writing
+(2026-06-12), not all public types in this crate implement [<code>defmt::Format</code>].
+If there are types for which you need <code>defmt</code> support but don’t have it in
+Jiff, then please <a href="https://github.com/BurntSushi/jiff/issues/new">open a new issue</a>.</li>
+<li><strong>arbitrary</strong> -
+When enabled, <code>Arbitrary</code> trait implementations (for the <code>arbitrary</code> crate)
+are provided for many of Jiff’s core datetime primitives.</li>
 </ul>
 <h4 id="time-zone-features"><a class="doc-anchor" href="#time-zone-features">§</a>Time zone features</h4>
 <ul>
@@ -499,8 +509,8 @@ creating static <code>TimeZone</code> values at compile-time. This adds a depend
 re-exports them. This also enables <code>static-tz</code>.</li>
 <li><strong>static-tz</strong> -
 When enabled, a <code>jiff::tz::include</code> procedural macro will become available.
-This takes a TZif file path, like <code>/usr/share/zoneinfo/Israel</code>, as input and
-returns a <code>TimeZone</code> value at compile time.</li>
+This takes a TZif file path, like <code>/usr/share/zoneinfo/Asia/Jerusalem</code>, as
+input and returns a <code>TimeZone</code> value at compile time.</li>
 </ul>
 <h4 id="performance-features"><a class="doc-anchor" href="#performance-features">§</a>Performance features</h4>
 <ul>
@@ -513,4 +523,5 @@ runtime performance, then it can be useful to disable this feature.</li>
 </ul>
 </div></details><h2 id="modules" class="section-header">Modules<a href="#modules" class="anchor">§</a></h2><dl class="item-table"><dt><a class="mod" href="_documentation/index.html" title="mod jiff::_documentation">_documentation</a></dt><dd>Longer form documentation for Jiff.</dd><dt><a class="mod" href="civil/index.html" title="mod jiff::civil">civil</a></dt><dd>Facilities for dealing with inexact dates and times.</dd><dt><a class="mod" href="fmt/index.html" title="mod jiff::fmt">fmt</a></dt><dd>Configurable support for printing and parsing datetimes and durations.</dd><dt><a class="mod" href="tz/index.html" title="mod jiff::tz">tz</a></dt><dd>Routines for interacting with time zones and the zoneinfo database.</dd></dl><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.Error.html" title="struct jiff::Error">Error</a></dt><dd>An error that can occur in this crate.</dd><dt><a class="struct" href="struct.SignedDuration.html" title="struct jiff::SignedDuration">Signed<wbr>Duration</a></dt><dd>A signed duration of time represented as a 96-bit integer of nanoseconds.</dd><dt><a class="struct" href="struct.SignedDurationRound.html" title="struct jiff::SignedDurationRound">Signed<wbr>Duration<wbr>Round</a></dt><dd>Options for <a href="struct.SignedDuration.html#method.round" title="method jiff::SignedDuration::round"><code>SignedDuration::round</code></a>.</dd><dt><a class="struct" href="struct.Span.html" title="struct jiff::Span">Span</a></dt><dd>A span of time represented via a mixture of calendar and clock units.</dd><dt><a class="struct" href="struct.SpanArithmetic.html" title="struct jiff::SpanArithmetic">Span<wbr>Arithmetic</a></dt><dd>Options for <a href="struct.Span.html#method.checked_add" title="method jiff::Span::checked_add"><code>Span::checked_add</code></a> and <a href="struct.Span.html#method.checked_sub" title="method jiff::Span::checked_sub"><code>Span::checked_sub</code></a>.</dd><dt><a class="struct" href="struct.SpanCompare.html" title="struct jiff::SpanCompare">Span<wbr>Compare</a></dt><dd>Options for <a href="struct.Span.html#method.compare" title="method jiff::Span::compare"><code>Span::compare</code></a>.</dd><dt><a class="struct" href="struct.SpanFieldwise.html" title="struct jiff::SpanFieldwise">Span<wbr>Fieldwise</a></dt><dd>A wrapper for <a href="struct.Span.html" title="struct jiff::Span"><code>Span</code></a> that implements the <code>Hash</code>, <code>Eq</code> and <code>PartialEq</code>
 traits.</dd><dt><a class="struct" href="struct.SpanRelativeTo.html" title="struct jiff::SpanRelativeTo">Span<wbr>Relative<wbr>To</a></dt><dd>A relative datetime for use with <a href="struct.Span.html" title="struct jiff::Span"><code>Span</code></a> APIs.</dd><dt><a class="struct" href="struct.SpanRound.html" title="struct jiff::SpanRound">Span<wbr>Round</a></dt><dd>Options for <a href="struct.Span.html#method.round" title="method jiff::Span::round"><code>Span::round</code></a>.</dd><dt><a class="struct" href="struct.SpanTotal.html" title="struct jiff::SpanTotal">Span<wbr>Total</a></dt><dd>Options for <a href="struct.Span.html#method.total" title="method jiff::Span::total"><code>Span::total</code></a>.</dd><dt><a class="struct" href="struct.Timestamp.html" title="struct jiff::Timestamp">Timestamp</a></dt><dd>An instant in time represented as the number of nanoseconds since the Unix
-epoch.</dd><dt><a class="struct" href="struct.TimestampArithmetic.html" title="struct jiff::TimestampArithmetic">Timestamp<wbr>Arithmetic</a></dt><dd>Options for <a href="struct.Timestamp.html#method.checked_add" title="method jiff::Timestamp::checked_add"><code>Timestamp::checked_add</code></a> and <a href="struct.Timestamp.html#method.checked_sub" title="method jiff::Timestamp::checked_sub"><code>Timestamp::checked_sub</code></a>.</dd><dt><a class="struct" href="struct.TimestampDifference.html" title="struct jiff::TimestampDifference">Timestamp<wbr>Difference</a></dt><dd>Options for <a href="struct.Timestamp.html#method.since" title="method jiff::Timestamp::since"><code>Timestamp::since</code></a> and <a href="struct.Timestamp.html#method.until" title="method jiff::Timestamp::until"><code>Timestamp::until</code></a>.</dd><dt><a class="struct" href="struct.TimestampDisplayWithOffset.html" title="struct jiff::TimestampDisplayWithOffset">Timestamp<wbr>Display<wbr>With<wbr>Offset</a></dt><dd>A type for formatting a <a href="struct.Timestamp.html" title="struct jiff::Timestamp"><code>Timestamp</code></a> with a specific offset.</dd><dt><a class="struct" href="struct.TimestampRound.html" title="struct jiff::TimestampRound">Timestamp<wbr>Round</a></dt><dd>Options for <a href="struct.Timestamp.html#method.round" title="method jiff::Timestamp::round"><code>Timestamp::round</code></a>.</dd><dt><a class="struct" href="struct.TimestampSeries.html" title="struct jiff::TimestampSeries">Timestamp<wbr>Series</a></dt><dd>An iterator over periodic timestamps, created by <a href="struct.Timestamp.html#method.series" title="method jiff::Timestamp::series"><code>Timestamp::series</code></a>.</dd><dt><a class="struct" href="struct.Zoned.html" title="struct jiff::Zoned">Zoned</a></dt><dd>A time zone aware instant in time.</dd><dt><a class="struct" href="struct.ZonedArithmetic.html" title="struct jiff::ZonedArithmetic">Zoned<wbr>Arithmetic</a></dt><dd>Options for <a href="struct.Timestamp.html#method.checked_add" title="method jiff::Timestamp::checked_add"><code>Timestamp::checked_add</code></a> and <a href="struct.Timestamp.html#method.checked_sub" title="method jiff::Timestamp::checked_sub"><code>Timestamp::checked_sub</code></a>.</dd><dt><a class="struct" href="struct.ZonedDifference.html" title="struct jiff::ZonedDifference">Zoned<wbr>Difference</a></dt><dd>Options for <a href="struct.Zoned.html#method.since" title="method jiff::Zoned::since"><code>Zoned::since</code></a> and <a href="struct.Zoned.html#method.until" title="method jiff::Zoned::until"><code>Zoned::until</code></a>.</dd><dt><a class="struct" href="struct.ZonedRound.html" title="struct jiff::ZonedRound">Zoned<wbr>Round</a></dt><dd>Options for <a href="struct.Zoned.html#method.round" title="method jiff::Zoned::round"><code>Zoned::round</code></a>.</dd><dt><a class="struct" href="struct.ZonedSeries.html" title="struct jiff::ZonedSeries">Zoned<wbr>Series</a></dt><dd>An iterator over periodic zoned datetimes, created by <a href="struct.Zoned.html#method.series" title="method jiff::Zoned::series"><code>Zoned::series</code></a>.</dd><dt><a class="struct" href="struct.ZonedWith.html" title="struct jiff::ZonedWith">Zoned<wbr>With</a></dt><dd>A builder for setting the fields on a <a href="struct.Zoned.html" title="struct jiff::Zoned"><code>Zoned</code></a>.</dd></dl><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.RoundMode.html" title="enum jiff::RoundMode">Round<wbr>Mode</a></dt><dd>The mode for dealing with the remainder when rounding datetimes or spans.</dd><dt><a class="enum" href="enum.Unit.html" title="enum jiff::Unit">Unit</a></dt><dd>A way to refer to a single calendar or clock unit.</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.ToSpan.html" title="trait jiff::ToSpan">ToSpan</a></dt><dd>A trait for enabling concise literals for creating <a href="struct.Span.html" title="struct jiff::Span"><code>Span</code></a> values.</dd></dl></section></div></main></body></html>
+epoch.</dd><dt><a class="struct" href="struct.TimestampArithmetic.html" title="struct jiff::TimestampArithmetic">Timestamp<wbr>Arithmetic</a></dt><dd>Options for <a href="struct.Timestamp.html#method.checked_add" title="method jiff::Timestamp::checked_add"><code>Timestamp::checked_add</code></a> and <a href="struct.Timestamp.html#method.checked_sub" title="method jiff::Timestamp::checked_sub"><code>Timestamp::checked_sub</code></a>.</dd><dt><a class="struct" href="struct.TimestampDifference.html" title="struct jiff::TimestampDifference">Timestamp<wbr>Difference</a></dt><dd>Options for <a href="struct.Timestamp.html#method.since" title="method jiff::Timestamp::since"><code>Timestamp::since</code></a> and <a href="struct.Timestamp.html#method.until" title="method jiff::Timestamp::until"><code>Timestamp::until</code></a>.</dd><dt><a class="struct" href="struct.TimestampDisplayWithOffset.html" title="struct jiff::TimestampDisplayWithOffset">Timestamp<wbr>Display<wbr>With<wbr>Offset</a></dt><dd>A type for formatting a <a href="struct.Timestamp.html" title="struct jiff::Timestamp"><code>Timestamp</code></a> with a specific offset.</dd><dt><a class="struct" href="struct.TimestampRound.html" title="struct jiff::TimestampRound">Timestamp<wbr>Round</a></dt><dd>Options for <a href="struct.Timestamp.html#method.round" title="method jiff::Timestamp::round"><code>Timestamp::round</code></a>.</dd><dt><a class="struct" href="struct.TimestampSeries.html" title="struct jiff::TimestampSeries">Timestamp<wbr>Series</a></dt><dd>An iterator over periodic timestamps, created by <a href="struct.Timestamp.html#method.series" title="method jiff::Timestamp::series"><code>Timestamp::series</code></a>.</dd><dt><a class="struct" href="struct.ZonedDateTime.html" title="struct jiff::ZonedDateTime">Zoned<wbr>Date<wbr>Time</a></dt><dd>A time zone aware instant in time.</dd><dt><a class="struct" href="struct.ZonedDateTimeArithmetic.html" title="struct jiff::ZonedDateTimeArithmetic">Zoned<wbr>Date<wbr>Time<wbr>Arithmetic</a></dt><dd>Options for <a href="struct.Timestamp.html#method.checked_add" title="method jiff::Timestamp::checked_add"><code>Timestamp::checked_add</code></a> and <a href="struct.Timestamp.html#method.checked_sub" title="method jiff::Timestamp::checked_sub"><code>Timestamp::checked_sub</code></a>.</dd><dt><a class="struct" href="struct.ZonedDateTimeDifference.html" title="struct jiff::ZonedDateTimeDifference">Zoned<wbr>Date<wbr>Time<wbr>Difference</a></dt><dd>Options for <a href="struct.ZonedDateTime.html#method.since" title="method jiff::ZonedDateTime::since"><code>ZonedDateTime::since</code></a> and <a href="struct.ZonedDateTime.html#method.until" title="method jiff::ZonedDateTime::until"><code>ZonedDateTime::until</code></a>.</dd><dt><a class="struct" href="struct.ZonedDateTimeRound.html" title="struct jiff::ZonedDateTimeRound">Zoned<wbr>Date<wbr>Time<wbr>Round</a></dt><dd>Options for <a href="struct.ZonedDateTime.html#method.round" title="method jiff::ZonedDateTime::round"><code>ZonedDateTime::round</code></a>.</dd><dt><a class="struct" href="struct.ZonedDateTimeSeries.html" title="struct jiff::ZonedDateTimeSeries">Zoned<wbr>Date<wbr>Time<wbr>Series</a></dt><dd>An iterator over periodic zoned datetimes, created by
+<a href="struct.ZonedDateTime.html#method.series" title="method jiff::ZonedDateTime::series"><code>ZonedDateTime::series</code></a>.</dd><dt><a class="struct" href="struct.ZonedDateTimeWith.html" title="struct jiff::ZonedDateTimeWith">Zoned<wbr>Date<wbr>Time<wbr>With</a></dt><dd>A builder for setting the fields on a <a href="struct.ZonedDateTime.html" title="struct jiff::ZonedDateTime"><code>ZonedDateTime</code></a>.</dd></dl><h2 id="enums" class="section-header">Enums<a href="#enums" class="anchor">§</a></h2><dl class="item-table"><dt><a class="enum" href="enum.RoundMode.html" title="enum jiff::RoundMode">Round<wbr>Mode</a></dt><dd>The mode for dealing with the remainder when rounding datetimes or spans.</dd><dt><a class="enum" href="enum.Unit.html" title="enum jiff::Unit">Unit</a></dt><dd>A way to refer to a single calendar or clock unit.</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.ToSpan.html" title="trait jiff::ToSpan">ToSpan</a></dt><dd>A trait for enabling concise literals for creating <a href="struct.Span.html" title="struct jiff::Span"><code>Span</code></a> values.</dd></dl></section></div></main></body></html>

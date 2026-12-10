@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["JsonType"],"fn":["number_is_integer"],"struct":["JsonTypeSet","JsonTypeSetIterator"]};
