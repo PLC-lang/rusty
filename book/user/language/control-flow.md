@@ -54,7 +54,7 @@ PROGRAM Machine
 END_PROGRAM
 ```
 
-Only the matching branch runs. There is no fall-through between branches.
+Only the matching branch runs. There is no fall-through between branches. A condition must be a constant: a literal, a constant, an enumeration value, or an expression of these (E080). A value can select one branch only: a condition that names an earlier value again, or whose range overlaps an earlier value or range, is an error (E078). Ranges that share no value, such as `1..4` and `5..9`, are valid.
 
 
 ## FOR

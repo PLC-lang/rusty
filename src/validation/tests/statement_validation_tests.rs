@@ -315,7 +315,7 @@ fn switch_case() {
                     res := 4;
                 2*2+1:
                     res := 5;
-        (BASE*5)..(BASE*10):
+        (BASE*6)..(BASE*10):
                     res := 6;
             END_CASE
         END_PROGRAM
@@ -426,6 +426,125 @@ fn switch_case_invalid_case_conditions() {
 
     // THEN
     assert_snapshot!(&diagnostics);
+}
+
+#[test]
+fn switch_case_overlapping_conditions() {
+    // GIVEN case statements whose conditions share a value
+    // WHEN they are validated
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        VAR_GLOBAL CONSTANT
+            BASE : DINT := 5;
+        END_VAR
+
+        FUNCTION main : DINT
+        VAR
+            input, res : DINT;
+        END_VAR
+            // a value after a range that contains it
+            CASE input OF
+                0:          res := 1;
+                1..9:       res := 2;
+                5, 10, 20:  res := 3;
+            ELSE
+                res := 4;
+            END_CASE
+
+            // a range after a value that it contains
+            CASE input OF
+                BASE:       res := 1;
+                1..9:       res := 2;
+            END_CASE
+
+            // two ranges, also when they share only a bound
+            CASE input OF
+                1..9:               res := 1;
+                BASE..(BASE * 3):   res := 2;
+                -3..1:              res := 3;
+            END_CASE
+
+            // values of one list
+            CASE input OF
+                5, 5:       res := 1;
+            END_CASE
+            CASE input OF
+                1..9, BASE: res := 2;
+            END_CASE
+        END_FUNCTION
+      "#,
+    );
+
+    // THEN each condition that shares a value with an earlier condition is reported
+    assert_snapshot!(&diagnostics, @r"
+    error[E078]: Case condition 5 overlaps with case condition 1..9
+       ┌─ <internal>:14:17
+       │
+    14 │                 5, 10, 20:  res := 3;
+       │                 ^ Case condition 5 overlaps with case condition 1..9
+
+    error[E078]: Case condition 1..9 overlaps with case condition 5
+       ┌─ <internal>:22:17
+       │
+    22 │                 1..9:       res := 2;
+       │                 ^^^^ Case condition 1..9 overlaps with case condition 5
+
+    error[E078]: Case condition 5..15 overlaps with case condition 1..9
+       ┌─ <internal>:28:17
+       │
+    28 │                 BASE..(BASE * 3):   res := 2;
+       │                 ^^^^^^^^^^^^^^^^ Case condition 5..15 overlaps with case condition 1..9
+
+    error[E078]: Case condition -3..1 overlaps with case condition 1..9
+       ┌─ <internal>:29:17
+       │
+    29 │                 -3..1:              res := 3;
+       │                 ^^^^^ Case condition -3..1 overlaps with case condition 1..9
+
+    error[E078]: Duplicate condition value: 5. Occurred more than once!
+       ┌─ <internal>:34:20
+       │
+    34 │                 5, 5:       res := 1;
+       │                    ^ Duplicate condition value: 5. Occurred more than once!
+
+    error[E078]: Case condition 5 overlaps with case condition 1..9
+       ┌─ <internal>:37:23
+       │
+    37 │                 1..9, BASE: res := 2;
+       │                       ^^^^ Case condition 5 overlaps with case condition 1..9
+    ");
+}
+
+#[test]
+fn switch_case_conditions_without_shared_values() {
+    // GIVEN case statements whose conditions share no value
+    // WHEN they are validated
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        FUNCTION main : DINT
+        VAR
+            input, res : DINT;
+        END_VAR
+            // adjacent ranges and values
+            CASE input OF
+                -5..-1:     res := 1;
+                0:          res := 2;
+                1..4:       res := 3;
+                5..9:       res := 4;
+                10, 20:     res := 5;
+            END_CASE
+
+            // a range whose start is greater than its end matches no value
+            CASE input OF
+                9..1:       res := 1;
+                5:          res := 2;
+            END_CASE
+        END_FUNCTION
+      "#,
+    );
+
+    // THEN no condition is reported
+    assert!(diagnostics.is_empty(), "{diagnostics}");
 }
 
 #[test]
