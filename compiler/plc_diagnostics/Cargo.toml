@@ -6,9 +6,9 @@ license = "LGPL-3.0"
 description = "Diagnostics and error reporting for the PLC Structured Text compiler"
 
 [dependencies]
-codespan-reporting = "0.13"
-plc_ast = { path = "../plc_ast", version = "1.1.0-dev" }
-plc_source = { path = "../plc_source", version = "1.1.0-dev" }
+codespan-reporting.workspace = true
+plc_ast.workspace = true
+plc_source.workspace = true
 serde_json.workspace = true
 serde.workspace = true
 toml.workspace = true
