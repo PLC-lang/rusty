@@ -4,9 +4,9 @@ version = 4
 
 [[package]]
 name = "ahash"
-version = "0.8.16"
+version = "0.8.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df3ca8d1551af9c10613a1d38022524dc2ea76206f87b36e9d273bbe8e3e8d05"
+checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
 dependencies = [
  "cfg-if",
  "getrandom 0.4.4",
@@ -425,7 +425,7 @@ dependencies = [
 
 [[package]]
 name = "errorcode_book_generator"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "clap",
  "mdbook-preprocessor",
@@ -601,7 +601,7 @@ dependencies = [
 
 [[package]]
 name = "iec61131std"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "cc",
  "chrono",
@@ -1149,7 +1149,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "plc-compiler"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1192,7 +1192,7 @@ dependencies = [
 
 [[package]]
 name = "plc_ast"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "derive_more",
  "plc_literals",
@@ -1205,7 +1205,7 @@ dependencies = [
 
 [[package]]
 name = "plc_cfc"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "insta",
  "log",
@@ -1219,7 +1219,7 @@ dependencies = [
 
 [[package]]
 name = "plc_derive"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "quote",
  "syn 3.0.10",
@@ -1227,7 +1227,7 @@ dependencies = [
 
 [[package]]
 name = "plc_diagnostics"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "anyhow",
  "codespan-reporting",
@@ -1244,7 +1244,7 @@ dependencies = [
 
 [[package]]
 name = "plc_driver"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "anstream",
  "anstyle",
@@ -1278,7 +1278,7 @@ dependencies = [
 
 [[package]]
 name = "plc_header_generator"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "clap",
  "insta",
@@ -1296,7 +1296,7 @@ dependencies = [
 
 [[package]]
 name = "plc_index"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "annotate-snippets",
  "encoding_rs",
@@ -1311,7 +1311,7 @@ dependencies = [
 
 [[package]]
 name = "plc_lexer"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "logos",
  "plc_ast",
@@ -1322,11 +1322,11 @@ dependencies = [
 
 [[package]]
 name = "plc_literals"
-version = "1.1.0-dev"
+version = "2.0.0"
 
 [[package]]
 name = "plc_llvm"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "cc",
  "inkwell",
@@ -1335,7 +1335,7 @@ dependencies = [
 
 [[package]]
 name = "plc_lowering"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "insta",
  "itertools",
@@ -1349,7 +1349,7 @@ dependencies = [
 
 [[package]]
 name = "plc_parser"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "plc_ast",
  "plc_diagnostics",
@@ -1360,7 +1360,7 @@ dependencies = [
 
 [[package]]
 name = "plc_project"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "anyhow",
  "encoding_rs",
@@ -1379,7 +1379,7 @@ dependencies = [
 
 [[package]]
 name = "plc_source"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "encoding_rs",
  "encoding_rs_io",
@@ -1390,7 +1390,7 @@ dependencies = [
 
 [[package]]
 name = "plc_util"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "siphasher",
 ]
@@ -1721,9 +1721,9 @@ checksum = "bbbb5d9659141646ae647b42fe094daf6c6192d1620870b449d9557f748b2daa"
 
 [[package]]
 name = "siphasher"
-version = "1.0.4"
+version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
+checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
 name = "slab"
@@ -1851,7 +1851,7 @@ dependencies = [
 
 [[package]]
 name = "test_utils"
-version = "1.1.0-dev"
+version = "2.0.0"
 dependencies = [
  "plc-compiler",
  "plc_ast",
