@@ -179,6 +179,8 @@ Not every rule can wait for this stage. Some checks must run before lowering rem
 
 Those rules are checked by the participant itself, before it rewrites the tree. The participant keeps its diagnostics until the last `post_annotate` hook has run, and the stage handles them before global validation, so they appear at the top of the output.
 
+A participant can also keep the original construct as metadata on the node that replaces it. The [loop desugarer](../participants/01-loop-desugar.md) does this for the header of a `FOR` and the condition of a `WHILE`, so the validator checks them in the lowered tree, with their final types.
+
 > [!NOTE]
 > **Developer note.** Participants rewrite the source tree in place. Checks that need the original construct must run before that rewrite. The [Driver](00-driver.md) chapter explains the hook order.
 

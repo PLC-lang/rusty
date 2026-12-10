@@ -6,10 +6,10 @@ VAR_IN_OUT
 END_VAR
 
 VAR_TEMP
-	i	: ULINT;
+	i	: LINT;
 END_VAR
 
-FOR i := 0 TO len - 1 DO
+FOR i := 0 TO ULINT_TO_LINT(len) - 1 DO
 	arr[i] := i;
     printf('arr[%d] = %d$N', i, arr[i]);
 END_FOR

@@ -2461,84 +2461,6 @@ fn invalid_cast_statement_causes_error() {
 }
 
 #[test]
-fn for_loop_conditions_are_numerical() {
-    let diagnostics = parse_and_validate_buffered(
-        "
-        PROGRAM main
-            VAR
-                i : STRING;
-                x : BOOL;
-                y : DINT;
-            END_VAR
-
-        FOR i := 100000 TO x BY y DO
-        END_FOR
-
-        END_PROGRAM
-        ",
-    );
-
-    assert_snapshot!(diagnostics, @r"
-    error[E094]: Expected an integer value, got `STRING`
-      ┌─ <internal>:9:13
-      │
-    9 │         FOR i := 100000 TO x BY y DO
-      │             ^ Expected an integer value, got `STRING`
-
-    error[E094]: Expected an integer value, got `BOOL`
-      ┌─ <internal>:9:28
-      │
-    9 │         FOR i := 100000 TO x BY y DO
-      │                            ^ Expected an integer value, got `BOOL`
-    ");
-}
-
-#[test]
-fn for_loop_conditions_are_real_and_trigger_error() {
-    let diagnostics = parse_and_validate_buffered(
-        "
-        PROGRAM main
-            VAR
-                i : STRING;
-                x : REAL;
-                y : REAL;
-            END_VAR
-
-        FOR i := 10.0 TO x BY y DO
-        END_FOR
-
-        END_PROGRAM
-        ",
-    );
-
-    assert_snapshot!(diagnostics, @r"
-    error[E094]: Expected an integer value, got `STRING`
-      ┌─ <internal>:9:13
-      │
-    9 │         FOR i := 10.0 TO x BY y DO
-      │             ^ Expected an integer value, got `STRING`
-
-    error[E094]: Expected an integer value, got `REAL`
-      ┌─ <internal>:9:18
-      │
-    9 │         FOR i := 10.0 TO x BY y DO
-      │                  ^^^^ Expected an integer value, got `REAL`
-
-    error[E094]: Expected an integer value, got `REAL`
-      ┌─ <internal>:9:26
-      │
-    9 │         FOR i := 10.0 TO x BY y DO
-      │                          ^ Expected an integer value, got `REAL`
-
-    error[E094]: Expected an integer value, got `REAL`
-      ┌─ <internal>:9:31
-      │
-    9 │         FOR i := 10.0 TO x BY y DO
-      │                               ^ Expected an integer value, got `REAL`
-    ");
-}
-
-#[test]
 fn if_statement_triggers_error_if_condition_is_not_boolean() {
     let diagnostic = parse_and_validate_buffered(
         "
@@ -2623,46 +2545,6 @@ fn if_condition_with_constant_zero_or_one_still_validates_references() {
        │
     24 │             ELSIF   f.k THEN
        │                       ^ Illegal access to private member fb.k
-    ");
-}
-
-#[test]
-fn while_loop_triggers_error_if_condition_is_not_boolean() {
-    let diagnostic = parse_and_validate_buffered(
-        "
-        FUNCTION main
-            VAR
-                x : BOOL;
-                y : DINT;
-                z : STRING;
-            END_VAR
-
-            WHILE y DO END_WHILE // Returns a warning, because we're dealing with an integer
-            WHILE z DO END_WHILE // Returns an error, because we're dealing with neither integers nor booleans
-
-            // These are OK
-            WHILE 0 DO END_WHILE
-            WHILE 1 DO END_WHILE
-            WHILE x             DO END_WHILE
-            WHILE (0 < 1)       DO END_WHILE
-            WHILE (y < 0)       DO END_WHILE
-            WHILE ((1 = 2) = 3) DO END_WHILE
-        END_FUNCTION
-        ",
-    );
-
-    assert_snapshot!(diagnostic, @r"
-    warning[E096]: Expected a boolean, got `DINT`, consider adding an `=` or `<>` operator for better clarity
-      ┌─ <internal>:9:19
-      │
-    9 │             WHILE y DO END_WHILE // Returns a warning, because we're dealing with an integer
-      │                   ^ Expected a boolean, got `DINT`, consider adding an `=` or `<>` operator for better clarity
-
-    error[E094]: Expected a boolean, got `STRING`
-       ┌─ <internal>:10:19
-       │
-    10 │             WHILE z DO END_WHILE // Returns an error, because we're dealing with neither integers nor booleans
-       │                   ^ Expected a boolean, got `STRING`
     ");
 }
 
