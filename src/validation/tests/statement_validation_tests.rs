@@ -3603,3 +3603,48 @@ fn or_else_with_bool_operands_is_ok() {
 
     assert_snapshot!(diagnostics, @"");
 }
+
+#[test]
+fn by_reference_variable_of_alias_type_is_used_like_its_base_type() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE Text : STRING[10]; END_TYPE
+        TYPE TextAlias : Text; END_TYPE
+        TYPE IntRef : REF_TO INT; END_TYPE
+        TYPE IntRefAlias : IntRef; END_TYPE
+        TYPE IntAlias : INT; END_TYPE
+        TYPE IntDoubleAlias : IntAlias; END_TYPE
+        TYPE Numbers : ARRAY[1..2] OF INT; END_TYPE
+        TYPE NumbersAlias : Numbers; END_TYPE
+        TYPE NumbersDoubleAlias : NumbersAlias; END_TYPE
+        TYPE CounterAlias : Counter; END_TYPE
+
+        FUNCTION_BLOCK Counter
+        VAR
+            value : INT;
+        END_VAR
+            METHOD increment
+                value := value + 1;
+            END_METHOD
+        END_FUNCTION_BLOCK
+
+        FUNCTION func
+        VAR_IN_OUT
+            text : TextAlias;
+            int_ref : IntRefAlias;
+            int : IntDoubleAlias;
+            numbers : NumbersDoubleAlias;
+            counter : CounterAlias;
+        END_VAR
+            text := 'hello';
+            int_ref^ := 1;
+            int.%X0 := TRUE;
+            numbers[1] := 1;
+            counter.increment();
+            counter();
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"");
+}
