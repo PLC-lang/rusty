@@ -3171,7 +3171,11 @@ fn to_variable_annotation(
                 ast::AutoDerefType::Reference => AutoDerefType::Reference(name.to_owned()),
             };
 
-            (inner_type_name.clone(), Some(kind))
+            let effective_inner_type_name = index
+                .find_effective_type_by_name(inner_type_name)
+                .map_or(inner_type_name.as_str(), |it| it.get_name());
+
+            (effective_inner_type_name.to_string(), Some(kind))
         }
         _ => (v_type.get_name().to_string(), None),
     };

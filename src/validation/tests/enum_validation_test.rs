@@ -518,6 +518,49 @@ fn member_of_constant_struct_is_a_run_time_value() {
 }
 
 #[test]
+fn variable_of_enum_alias_type_is_validated_against_the_enum_variants() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE Color : (red, green, blue); END_TYPE
+        TYPE ColorAlias : Color; END_TYPE
+
+        FUNCTION func
+        VAR
+            by_value : ColorAlias;
+        END_VAR
+        VAR_IN_OUT
+            by_reference : ColorAlias;
+        END_VAR
+            by_value := green;
+            by_reference := green;
+            by_value := 7;
+            by_reference := 7;
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    warning[E040]: Non-standard enum value `7` for `Color`
+       ┌─ <internal>:14:25
+       │
+     2 │         TYPE Color : (red, green, blue); END_TYPE
+       │              ----- see also
+       ·
+    14 │             by_value := 7;
+       │                         ^ Non-standard enum value `7` for `Color`
+
+    warning[E040]: Non-standard enum value `7` for `Color`
+       ┌─ <internal>:15:29
+       │
+     2 │         TYPE Color : (red, green, blue); END_TYPE
+       │              ----- see also
+       ·
+    15 │             by_reference := 7;
+       │                             ^ Non-standard enum value `7` for `Color`
+    ");
+}
+
+#[test]
 #[ignore = "currently fails during codegen, tracked in #1546"]
 fn enum_type_assigned_without_qualifier() {
     let diagnostics = parse_and_validate_buffered(
