@@ -39,8 +39,7 @@ use crate::{
     resolver::{AnnotationMap, AstAnnotations, StatementAnnotation},
     typesystem::{
         self, DataType, DataTypeInformation, DataTypeInformationProvider, Dimension, StringEncoding, VarArgs,
-        DATE_AND_TIME_TYPE, DATE_TYPE, DEFAULT_STRING_LEN, DINT_TYPE, LONG_DATE_AND_TIME_TYPE,
-        LONG_DATE_TYPE, LONG_TIME_OF_DAY_TYPE, LONG_TIME_TYPE, TIME_OF_DAY_TYPE, TIME_TYPE,
+        DEFAULT_STRING_LEN, DINT_TYPE,
     },
 };
 
@@ -3059,18 +3058,7 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
         value_in_nanos: i64,
     ) -> Result<BasicValueEnum<'ink>, CodegenError> {
         let target_type_name = self.get_type_hint_for(literal_statement)?.get_name();
-
-        let converted = match target_type_name {
-            // Short DATE/DT are stored in seconds, so we lower nanosecond literals to whole seconds.
-            DATE_TYPE | DATE_AND_TIME_TYPE => value_in_nanos / 1_000_000_000,
-            // Short TIME/TOD are stored in milliseconds, so we lower nanoseconds to whole milliseconds.
-            TIME_TYPE | TIME_OF_DAY_TYPE => value_in_nanos / 1_000_000,
-            // Long temporal families retain nanosecond precision.
-            LONG_DATE_TYPE | LONG_DATE_AND_TIME_TYPE | LONG_TIME_TYPE | LONG_TIME_OF_DAY_TYPE => {
-                value_in_nanos
-            }
-            _ => value_in_nanos,
-        };
+        let converted = typesystem::temporal_value_from_nanos(target_type_name, value_in_nanos);
 
         self.create_const_int_for_type(target_type_name, converted)
     }

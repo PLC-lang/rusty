@@ -1,5 +1,6 @@
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use std::mem::discriminant;
+use std::ops::RangeInclusive;
 
 use plc_ast::ast::Assignment;
 use plc_ast::control_statements::ForLoopStatement;
@@ -2772,52 +2773,181 @@ fn validate_case_statement<T: AnnotationMap>(
 ) {
     visit_statement(validator, selector, context);
 
-    let mut cases = FxHashSet::default();
+    let selector_type = context.annotations.get_type(selector, context.index);
+    let mut labels: Vec<RangeInclusive<i128>> = Vec::new();
     case_blocks.iter().for_each(|b| {
         let condition = b.condition.as_ref();
 
-        // invalid case conditions
-        if matches!(condition.get_stmt(), AstStatement::Assignment(_) | AstStatement::CallStatement(_)) {
-            validator.push_diagnostic(
-                Diagnostic::new("Invalid case condition!").with_error_code("E079").with_location(condition),
-            );
-        }
-
-        // validate for duplicate conditions
-        // first try to evaluate the conditions value
-        const_evaluator::evaluate(condition, context.qualifier, context.index, None)
-            .map_err(|err| {
-                // value evaluation and validation not possible with non constants
+        for label in case_labels(condition) {
+            // invalid case conditions
+            if matches!(
+                label.get_stmt(),
+                AstStatement::Assignment(_)
+                    | AstStatement::CallStatement(_)
+                    | AstStatement::MultipliedStatement(_)
+            ) {
                 validator.push_diagnostic(
+                    Diagnostic::new("Invalid case condition!").with_error_code("E079").with_location(label),
+                );
+            }
+
+            // every label must be constant, match a value and share no value with an earlier label
+            match const_evaluator::evaluate(label, context.qualifier, context.index, None) {
+                Err(err) => validator.push_diagnostic(
                     Diagnostic::new(format!(
                         "{}. Non constant variables are not supported in case conditions",
                         err.get_reason()
                     ))
                     .with_error_code("E080")
-                    .with_location(condition),
-                )
-            })
-            .map(|v| {
-                // check for duplicates if we got a value
-                if let Some(AstNode { stmt: AstStatement::Literal(AstLiteral::Integer(value)), .. }) = v {
-                    if !cases.insert(value) {
+                    .with_location(label),
+                ),
+                Ok(value) => {
+                    let Some(values) = value
+                        .as_ref()
+                        .and_then(|value| case_label_values(label, value, selector_type, context))
+                    else {
+                        continue;
+                    };
+
+                    if values.is_empty() {
                         validator.push_diagnostic(
                             Diagnostic::new(format!(
-                                "Duplicate condition value: {value}. Occurred more than once!"
+                                "Case condition {} matches no value, its start is greater than its end",
+                                case_label_text(&values)
                             ))
-                            .with_error_code("E078")
-                            .with_location(condition),
+                            .with_error_code("E080")
+                            .with_location(label),
+                        );
+                        continue;
+                    }
+
+                    if let Some(other) = labels.iter().find(|other| overlaps(other, &values)) {
+                        validator.push_diagnostic(
+                            Diagnostic::new(overlapping_case_labels_message(&values, other))
+                                .with_error_code("E078")
+                                .with_location(label),
                         );
                     }
-                };
-            })
-            .ok(); // no need to worry about the result
+                    labels.push(values);
+                }
+            }
+        }
 
         visit_statement(validator, condition, context);
         b.body.iter().for_each(|s| visit_statement(validator, s, context));
     });
 
     else_block.iter().for_each(|s| visit_statement(validator, s, context));
+}
+
+/// Returns the labels of a case condition. A multiplied statement is one label, its element is not repeated.
+fn case_labels(condition: &AstNode) -> Vec<&AstNode> {
+    match condition.get_stmt() {
+        AstStatement::ExpressionList(expressions) => expressions.iter().flat_map(case_labels).collect(),
+        AstStatement::ParenExpression(expression) => case_labels(expression),
+        _ => vec![condition],
+    }
+}
+
+/// Returns the selector values that a case label matches, `None` if they are unknown. The range is empty if
+/// the label matches no value.
+fn case_label_values<T: AnnotationMap>(
+    label: &AstNode,
+    evaluated: &AstNode,
+    selector_type: Option<&DataType>,
+    context: &ValidationContext<T>,
+) -> Option<RangeInclusive<i128>> {
+    match (label.get_stmt(), evaluated.get_stmt()) {
+        (AstStatement::RangeStatement(label), AstStatement::RangeStatement(evaluated)) => {
+            let start = case_label_value(&label.start, &evaluated.start, selector_type, context)?;
+            let end = case_label_value(&label.end, &evaluated.end, selector_type, context)?;
+            Some(start..=end)
+        }
+        _ => case_label_value(label, evaluated, selector_type, context).map(|value| value..=value),
+    }
+}
+
+/// Returns the value that the selector is compared with for a label or for a bound of a range label: the
+/// constant value in the type of the label, converted to the type of the selector.
+fn case_label_value<T: AnnotationMap>(
+    label: &AstNode,
+    evaluated: &AstNode,
+    selector_type: Option<&DataType>,
+    context: &ValidationContext<T>,
+) -> Option<i128> {
+    let AstStatement::Literal(literal) = evaluated.get_stmt() else { return None };
+    let value = match literal {
+        AstLiteral::Integer(value) => {
+            wrap_to_integer_type(*value, context.annotations.get_type(label, context.index), context.index)
+        }
+        AstLiteral::Bool(value) => i128::from(*value),
+        AstLiteral::Date(date) => temporal_case_label_value(evaluated, date.value(), context)?,
+        AstLiteral::DateAndTime(date_time) => {
+            temporal_case_label_value(evaluated, date_time.value(), context)?
+        }
+        AstLiteral::TimeOfDay(time_of_day) => {
+            temporal_case_label_value(evaluated, time_of_day.value(), context)?
+        }
+        AstLiteral::Time(time) => temporal_case_label_value(evaluated, time.value(), context)?,
+        _ => return None,
+    };
+
+    Some(wrap_to_integer_type(value, selector_type, context.index))
+}
+
+fn temporal_case_label_value<T: AnnotationMap>(
+    literal: &AstNode,
+    nanos: Result<i64, String>,
+    context: &ValidationContext<T>,
+) -> Option<i128> {
+    let literal_type = context
+        .annotations
+        .get_type_hint(literal, context.index)
+        .or_else(|| context.annotations.get_type(literal, context.index))?;
+
+    Some(typesystem::temporal_value_from_nanos(literal_type.get_name(), nanos.ok()?).into())
+}
+
+/// Returns `value` as an integer of `data_type` holds it: the low bits of `value`, read with the sign of the
+/// type. The value stays as it is if `data_type` is not an integer.
+fn wrap_to_integer_type(value: i128, data_type: Option<&DataType>, index: &Index) -> i128 {
+    let (signed, unused_bits) =
+        match data_type.map(|it| index.get_intrinsic_type_by_name(it.get_name()).get_type_information()) {
+            Some(DataTypeInformation::Integer { signed, size, .. }) if (1..i128::BITS).contains(size) => {
+                (signed, i128::BITS - size)
+            }
+            _ => return value,
+        };
+
+    if *signed {
+        (value << unused_bits) >> unused_bits
+    } else {
+        ((value as u128) << unused_bits >> unused_bits) as i128
+    }
+}
+
+fn overlaps(left: &RangeInclusive<i128>, right: &RangeInclusive<i128>) -> bool {
+    left.start() <= right.end() && right.start() <= left.end()
+}
+
+fn overlapping_case_labels_message(label: &RangeInclusive<i128>, other: &RangeInclusive<i128>) -> String {
+    if label == other && label.start() == label.end() {
+        return format!("Duplicate condition value: {}. Occurred more than once!", label.start());
+    }
+
+    format!(
+        "Case condition {} overlaps with case condition {}",
+        case_label_text(label),
+        case_label_text(other)
+    )
+}
+
+fn case_label_text(values: &RangeInclusive<i128>) -> String {
+    if values.start() == values.end() {
+        values.start().to_string()
+    } else {
+        format!("{}..{}", values.start(), values.end())
+    }
 }
 
 /// Checks that the counter, start, end and step of a `FOR` loop are integers that fit in a `LINT`, the

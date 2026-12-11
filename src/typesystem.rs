@@ -1032,6 +1032,16 @@ impl<'a> DataTypeInformationProvider<'a> for &'a DataType {
     }
 }
 
+/// The value of a date or time literal of `nanos` nanoseconds in the type `type_name`: `DATE` and `DATE_AND_TIME`
+/// count seconds, `TIME` and `TIME_OF_DAY` count milliseconds, all other types count nanoseconds
+pub fn temporal_value_from_nanos(type_name: &str, nanos: i64) -> i64 {
+    match type_name {
+        DATE_TYPE | DATE_AND_TIME_TYPE => nanos / 1_000_000_000,
+        TIME_TYPE | TIME_OF_DAY_TYPE => nanos / 1_000_000,
+        _ => nanos,
+    }
+}
+
 /// Whether `bits` bits, signed or unsigned, hold the integer `value`
 pub fn integer_bits_hold(signed: bool, bits: u32, value: i128) -> bool {
     let bits = bits.min(127);
