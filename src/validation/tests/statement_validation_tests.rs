@@ -524,6 +524,8 @@ fn switch_case_conditions_without_shared_values() {
         FUNCTION main : DINT
         VAR
             input, res : DINT;
+            flag : BOOL;
+            small : BYTE;
         END_VAR
             // adjacent ranges and values
             CASE input OF
@@ -534,10 +536,26 @@ fn switch_case_conditions_without_shared_values() {
                 10, 20:     res := 5;
             END_CASE
 
-            // a range whose start is greater than its end matches no value
+            // a range of one value
             CASE input OF
-                9..1:       res := 1;
-                5:          res := 2;
+                5..5:       res := 1;
+                6:          res := 2;
+            END_CASE
+
+            // both values of a BOOL
+            CASE flag OF
+                TRUE:       res := 1;
+                FALSE:      res := 2;
+            END_CASE
+
+            // a bound that is computed in a type smaller than the evaluator's
+            CASE small OF
+                0..1:                   res := 1;
+                (NOT BYTE#0)..BYTE#255: res := 2;
+            END_CASE
+            CASE input OF
+                -1:         res := 1;
+                NOT BYTE#0: res := 2;
             END_CASE
         END_FUNCTION
       "#,
@@ -545,6 +563,229 @@ fn switch_case_conditions_without_shared_values() {
 
     // THEN no condition is reported
     assert!(diagnostics.is_empty(), "{diagnostics}");
+}
+
+#[test]
+fn switch_case_conditions_are_compared_in_the_selector_type() {
+    // GIVEN case statements whose conditions differ as written but are equal in the type of the selector
+    // WHEN they are validated
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        FUNCTION main : DINT
+        VAR
+            input, res : DINT;
+            unsigned : USINT;
+            signed : SINT;
+        END_VAR
+            // 256 is 0 in a USINT
+            CASE unsigned OF
+                0:          res := 1;
+                256:        res := 2;
+            END_CASE
+
+            // -1 is 255 in a USINT
+            CASE unsigned OF
+                255:        res := 1;
+                -1:         res := 2;
+            END_CASE
+
+            // 200 is -56 in a SINT
+            CASE signed OF
+                200..10:    res := 1;
+                0..3:       res := 2;
+            END_CASE
+
+            // NOT BYTE#0 is 255, also for a wider selector
+            CASE input OF
+                255:        res := 1;
+                NOT BYTE#0: res := 2;
+            END_CASE
+        END_FUNCTION
+      "#,
+    );
+
+    // THEN each condition is reported with its value in the type of the selector
+    assert_snapshot!(&diagnostics, @"
+    error[E078]: Duplicate condition value: 0. Occurred more than once!
+       ┌─ <internal>:11:17
+       │
+    11 │                 256:        res := 2;
+       │                 ^^^ Duplicate condition value: 0. Occurred more than once!
+
+    error[E078]: Duplicate condition value: 255. Occurred more than once!
+       ┌─ <internal>:17:17
+       │
+    17 │                 -1:         res := 2;
+       │                 ^^ Duplicate condition value: 255. Occurred more than once!
+
+    error[E078]: Case condition 0..3 overlaps with case condition -56..10
+       ┌─ <internal>:23:17
+       │
+    23 │                 0..3:       res := 2;
+       │                 ^^^^ Case condition 0..3 overlaps with case condition -56..10
+
+    error[E078]: Duplicate condition value: 255. Occurred more than once!
+       ┌─ <internal>:29:17
+       │
+    29 │                 NOT BYTE#0: res := 2;
+       │                 ^^^^^^^^^^ Duplicate condition value: 255. Occurred more than once!
+    ");
+}
+
+#[test]
+fn switch_case_duplicate_conditions_that_are_not_integer_literals() {
+    // GIVEN case statements with BOOL, time and date conditions that share a value
+    // WHEN they are validated
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        VAR_GLOBAL CONSTANT
+            ONE_SECOND : TIME := T#1s;
+        END_VAR
+
+        FUNCTION main : DINT
+        VAR
+            res : DINT;
+            flag : BOOL;
+            duration : TIME;
+            long_duration : LTIME;
+            day : DATE;
+        END_VAR
+            CASE flag OF
+                TRUE:           res := 1;
+                TRUE:           res := 2;
+            END_CASE
+
+            CASE duration OF
+                T#1s:           res := 1;
+                T#1000ms:       res := 2;
+            END_CASE
+
+            CASE duration OF
+                ONE_SECOND:     res := 1;
+                T#500ms..T#2s:  res := 2;
+            END_CASE
+
+            CASE long_duration OF
+                LTIME#1s:       res := 1;
+                LTIME#1000ms:   res := 2;
+            END_CASE
+
+            CASE day OF
+                D#2020-01-02:   res := 1;
+                D#2020-01-03:   res := 2;
+                D#2020-01-02:   res := 3;
+            END_CASE
+        END_FUNCTION
+      "#,
+    );
+
+    // THEN each condition that shares a value with an earlier condition is reported
+    assert_snapshot!(&diagnostics, @"
+    error[E078]: Duplicate condition value: 1. Occurred more than once!
+       ┌─ <internal>:16:17
+       │
+    16 │                 TRUE:           res := 2;
+       │                 ^^^^ Duplicate condition value: 1. Occurred more than once!
+
+    error[E078]: Duplicate condition value: 1000. Occurred more than once!
+       ┌─ <internal>:21:17
+       │
+    21 │                 T#1000ms:       res := 2;
+       │                 ^^^^^^^^ Duplicate condition value: 1000. Occurred more than once!
+
+    error[E078]: Case condition 500..2000 overlaps with case condition 1000
+       ┌─ <internal>:26:17
+       │
+    26 │                 T#500ms..T#2s:  res := 2;
+       │                 ^^^^^^^^^^^^^ Case condition 500..2000 overlaps with case condition 1000
+
+    error[E078]: Duplicate condition value: 1000000000. Occurred more than once!
+       ┌─ <internal>:31:17
+       │
+    31 │                 LTIME#1000ms:   res := 2;
+       │                 ^^^^^^^^^^^^ Duplicate condition value: 1000000000. Occurred more than once!
+
+    error[E078]: Duplicate condition value: 1577923200. Occurred more than once!
+       ┌─ <internal>:37:17
+       │
+    37 │                 D#2020-01-02:   res := 3;
+       │                 ^^^^^^^^^^^^ Duplicate condition value: 1577923200. Occurred more than once!
+    ");
+}
+
+#[test]
+fn switch_case_range_without_values() {
+    // GIVEN case statements with a range whose start is greater than its end
+    // WHEN they are validated
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        FUNCTION main : DINT
+        VAR
+            input, res : DINT;
+            unsigned : USINT;
+        END_VAR
+            CASE input OF
+                9..1:       res := 1;
+                5:          res := 2;
+            END_CASE
+
+            // 260 is 4 in a USINT
+            CASE unsigned OF
+                250..260:   res := 1;
+                3:          res := 2;
+            END_CASE
+        END_FUNCTION
+      "#,
+    );
+
+    // THEN each range is reported, and no later condition overlaps with it
+    assert_snapshot!(&diagnostics, @"
+    error[E080]: Case condition 9..1 matches no value, its start is greater than its end
+      ┌─ <internal>:8:17
+      │
+    8 │                 9..1:       res := 1;
+      │                 ^^^^ Case condition 9..1 matches no value, its start is greater than its end
+
+    error[E080]: Case condition 250..4 matches no value, its start is greater than its end
+       ┌─ <internal>:14:17
+       │
+    14 │                 250..260:   res := 1;
+       │                 ^^^^^^^^ Case condition 250..4 matches no value, its start is greater than its end
+    ");
+}
+
+#[test]
+fn switch_case_multiplied_statement_as_condition() {
+    // GIVEN a case statement with multiplied statements as conditions
+    // WHEN it is validated
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        FUNCTION main : DINT
+        VAR
+            input, res : DINT;
+        END_VAR
+            CASE input OF
+                4294967295(1):  res := 1;
+                2, 3(5):        res := 2;
+            END_CASE
+        END_FUNCTION
+      "#,
+    );
+
+    // THEN each multiplied statement is reported once, its element is not repeated
+    assert_snapshot!(&diagnostics, @"
+    error[E079]: Invalid case condition!
+      ┌─ <internal>:7:17
+      │
+    7 │                 4294967295(1):  res := 1;
+      │                 ^^^^^^^^^^^^^ Invalid case condition!
+
+    error[E079]: Invalid case condition!
+      ┌─ <internal>:8:20
+      │
+    8 │                 2, 3(5):        res := 2;
+      │                    ^^^^ Invalid case condition!
+    ");
 }
 
 #[test]
