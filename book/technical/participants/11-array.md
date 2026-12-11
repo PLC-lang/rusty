@@ -79,13 +79,13 @@ A repetition of at least 32 elements that fills a multi-dimensional array become
 
 ### Constant multipliers
 
-A constant can specify the repeat count: `[(N)(0.5)]`. The parser treats this as a call to a parenthesized expression. The lowerer looks up `N` in the enclosing POU or globals. If it is an integer constant, the call becomes a repetition node. This also applies to declaration initializers, which can then remain static data.
+A constant can specify the repeat count: `[(N)(0.5)]`. The parser treats this as a call to a parenthesized expression. The lowerer looks up `N` in the enclosing POU or globals. For an assignment in a constructor, the enclosing POU is the POU that the constructor initializes. If it is an integer constant, the call becomes a repetition node. This also applies to declaration initializers, which can then remain static data.
 
 The generated assignments, loops, indices, and counters carry internal source locations; the copied left side and the element expressions keep the locations they had.
 
 
 ## Interactions
 
-The [init participant](06-init.md) puts non-constant array initializers into constructors or the start of function bodies. These are top-level assignments, where this lowerer can find them. It also handles array literal assignments that the user writes at that level.
+The [init participant](06-init.md) puts non-constant array initializers into constructors or the start of function bodies. These are top-level assignments, where this lowerer can find them. The target is a member of the constructed POU or type (`self.readings`), a variable of the function, or a global variable in the constructor of the unit. It also handles array literal assignments that the user writes at that level.
 
 The [loop desugarer](01-loop-desugar.md) and the [control statement participant](04-control-statements.md) ran long before, so the generated `WHILE TRUE` loops and single-block `IF` guards are written directly in their final form.

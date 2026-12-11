@@ -84,7 +84,7 @@ Built-in types, generic types, and variable-length arrays get no constructor. Me
 
 ### References and pointers
 
-A `REFERENCE TO` variable, an `AT` alias, and a hardware-mapped variable are initialized with `REF=`, because their initial value is an address, not a value; a `REF(...)` call in the initializer is unwrapped. A pointer keeps its `:=` with the `ADR` or `REF` call. Inside a stateful POU, a bare name in the initializer that is a member of that POU is qualified with `self.`:
+A `REFERENCE TO` variable, an `AT` alias, and a hardware-mapped variable are initialized with `REF=`, because their initial value is an address, not a value; a `REF(...)` call in the initializer is unwrapped. A pointer keeps its `:=` with the `ADR` or `REF` call. Inside a stateful POU, a bare name in the initializer that is a `VAR`, `VAR_INPUT`, or `VAR_OUTPUT` member of that POU is qualified with `self.`. This applies to every such name in the initializer: an operand of an expression, an element of an array literal such as `[2(x)]`, and a member value of a struct literal:
 
 ```diff
  FUNCTION_BLOCK Refs

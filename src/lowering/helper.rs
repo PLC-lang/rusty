@@ -1,11 +1,13 @@
 use std::path::{Path, PathBuf};
 
-use crate::index::Index;
+use crate::index::{Index, VariableIndexEntry};
 use plc_ast::{
     ast::{
-        Assignment, AstFactory, AstId, AstNode, AstStatement, CompilationUnit, DataTypeDeclaration,
-        Implementation, LinkageType, Pou, PouType, ReferenceExpr, Variable, VariableBlock,
+        Assignment, AstFactory, AstId, AstNode, AstStatement, BinaryExpression, CompilationUnit,
+        DataTypeDeclaration, Implementation, LinkageType, MultipliedStatement, Pou, PouType, ReferenceAccess,
+        ReferenceExpr, UnaryExpression, Variable, VariableBlock,
     },
+    literals::{Array, AstLiteral},
     provider::IdProvider,
 };
 use plc_source::source_location::SourceLocation;
@@ -219,7 +221,9 @@ pub fn create_assignment_with_index(
 }
 
 /// Walks through an AST expression and qualifies any unqualified member references
-/// that resolve to local variables of the given POU with the base identifier (typically "self").
+/// that resolve to instance variables of the given POU with the base identifier (typically "self").
+/// An expression that contains such a reference keeps its ID, so the annotations of the
+/// declaration stay valid for the parts that do not resolve inside a constructor (e.g. `THIS`).
 fn qualify_local_references(
     node: &AstNode,
     base_ident: &str,
@@ -249,7 +253,7 @@ fn qualify_local_references(
             if let Some(var_name) = node.get_flat_reference_name() {
                 // Check if this resolves to a local variable in the current POU
                 if let Some(variable) = index.find_variable(Some(pou_name), &[var_name]) {
-                    if variable.is_local() {
+                    if is_instance_member(variable) {
                         // Qualify it with the base identifier
                         let qualified_base = create_member_reference(base_ident, id_provider.clone(), None);
                         return create_member_reference_with_location(
@@ -264,30 +268,102 @@ fn qualify_local_references(
             node.clone()
         }
 
-        // Handle ReferenceExpr: check if it's an unqualified reference to a local variable
-        AstStatement::ReferenceExpr(ReferenceExpr { access, base }) => {
-            // Only process unqualified references (base is None)
-            if base.is_none() {
-                if let Some(var_name) = node.get_flat_reference_name() {
-                    // Check if this resolves to a local variable in the current POU
-                    if let Some(variable) = index.find_variable(Some(pou_name), &[var_name]) {
-                        if variable.is_local() {
-                            // Qualify it with the base identifier
-                            let qualified_base =
-                                create_member_reference(base_ident, id_provider.clone(), None);
-                            return AstNode::new(
-                                AstStatement::ReferenceExpr(ReferenceExpr {
-                                    access: access.clone(),
-                                    base: Some(Box::new(qualified_base)),
-                                }),
-                                id_provider.next_id(),
-                                node.get_location(),
-                            );
-                        }
+        // Handle unqualified ReferenceExpr: check if it's a reference to a local variable
+        AstStatement::ReferenceExpr(ReferenceExpr { access, base: None }) => {
+            if let Some(var_name) = node.get_flat_reference_name() {
+                // Check if this resolves to a local variable in the current POU
+                if let Some(variable) = index.find_variable(Some(pou_name), &[var_name]) {
+                    if is_instance_member(variable) {
+                        // Qualify it with the base identifier
+                        let qualified_base = create_member_reference(base_ident, id_provider.clone(), None);
+                        return AstNode::new(
+                            AstStatement::ReferenceExpr(ReferenceExpr {
+                                access: access.clone(),
+                                base: Some(Box::new(qualified_base)),
+                            }),
+                            id_provider.next_id(),
+                            node.get_location(),
+                        );
                     }
                 }
             }
             node.clone()
+        }
+
+        // A member of the base identifier is already qualified
+        AstStatement::ReferenceExpr(ReferenceExpr {
+            access: ReferenceAccess::Member(_),
+            base: Some(base),
+        }) if is_unqualified_reference_to(base, base_ident) => node.clone(),
+
+        // Handle qualified ReferenceExpr: `a.b`, `a[i]`, `a^` start at `a`, and `a[i]` also reads `i`
+        AstStatement::ReferenceExpr(ReferenceExpr { access, base: Some(base) }) => {
+            let qualified_base =
+                qualify_local_references(base, base_ident, pou_name, index, id_provider.clone());
+            let qualified_access = match access {
+                ReferenceAccess::Index(subscript) => ReferenceAccess::Index(Box::new(
+                    qualify_local_references(subscript, base_ident, pou_name, index, id_provider.clone()),
+                )),
+                _ => access.clone(),
+            };
+            AstNode::new(
+                AstStatement::ReferenceExpr(ReferenceExpr {
+                    access: qualified_access,
+                    base: Some(Box::new(qualified_base)),
+                }),
+                node.get_id(),
+                node.get_location(),
+            )
+        }
+
+        // Handle array literals: qualify the elements
+        AstStatement::Literal(AstLiteral::Array(Array { elements: Some(elements) })) => {
+            let qualified_elements =
+                qualify_local_references(elements, base_ident, pou_name, index, id_provider.clone());
+            AstFactory::create_literal(
+                AstLiteral::new_array(Some(Box::new(qualified_elements))),
+                node.get_location(),
+                node.get_id(),
+            )
+        }
+
+        // Handle MultipliedStatement: `3(x)` where x needs qualification
+        AstStatement::MultipliedStatement(MultipliedStatement { multiplier, element }) => {
+            let qualified_element =
+                qualify_local_references(element, base_ident, pou_name, index, id_provider.clone());
+            AstFactory::create_multiplied_statement(
+                *multiplier,
+                qualified_element,
+                node.get_location(),
+                node.get_id(),
+            )
+        }
+
+        // Handle operators: qualify the operands
+        AstStatement::BinaryExpression(BinaryExpression { operator, left, right }) => {
+            let qualified_left =
+                qualify_local_references(left, base_ident, pou_name, index, id_provider.clone());
+            let qualified_right =
+                qualify_local_references(right, base_ident, pou_name, index, id_provider.clone());
+            AstFactory::create_binary_expression(qualified_left, *operator, qualified_right, node.get_id())
+        }
+        AstStatement::UnaryExpression(UnaryExpression { operator, value }) => {
+            let qualified_value =
+                qualify_local_references(value, base_ident, pou_name, index, id_provider.clone());
+            AstFactory::create_unary_expression(
+                *operator,
+                qualified_value,
+                node.get_location(),
+                node.get_id(),
+            )
+        }
+
+        // Handle Assignment: `field := x` inside a struct literal names the field on the left,
+        // only the value on the right needs qualification
+        AstStatement::Assignment(Assignment { left, right }) => {
+            let qualified_right =
+                qualify_local_references(right, base_ident, pou_name, index, id_provider.clone());
+            AstFactory::create_assignment(left.as_ref().clone(), qualified_right, node.get_id())
         }
 
         // Handle ExpressionList: qualify each element
@@ -317,6 +393,25 @@ fn qualify_local_references(
         // For other statement types, return as-is
         _ => node.clone(),
     }
+}
+
+/// Returns `true` if the node is the bare name `name`, without a base.
+fn is_unqualified_reference_to(node: &AstNode, name: &str) -> bool {
+    let is_unqualified = match node.get_stmt() {
+        AstStatement::Identifier(_) => true,
+        AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(_), base }) => {
+            base.is_none()
+        }
+        _ => false,
+    };
+    is_unqualified && node.get_flat_reference_name().is_some_and(|it| it.eq_ignore_ascii_case(name))
+}
+
+/// Returns `true` if the variable is stored in the instance of its POU, which a constructor
+/// reaches through its base identifier. Temporaries live on the stack, and a `VAR_IN_OUT` is not
+/// bound before the first call.
+fn is_instance_member(variable: &VariableIndexEntry) -> bool {
+    variable.is_local() || variable.is_input() || variable.is_output()
 }
 
 fn maybe_qualify_rhs(

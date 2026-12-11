@@ -1,4 +1,8 @@
-use plc_ast::{ast::AstStatement, control_statements::AstControlStatement};
+use plc_ast::{
+    ast::{AstNode, AstStatement},
+    control_statements::AstControlStatement,
+    literals::{Array, AstLiteral},
+};
 use plc_driver::parse_and_annotate;
 use plc_source::SourceCode;
 
@@ -22,6 +26,11 @@ fn find_impl_stmts<'a>(
         }
     }
     panic!("Implementation '{name}' not found");
+}
+
+/// Prints a statement list, one statement per line.
+fn print(stmts: &[AstNode]) -> String {
+    stmts.iter().map(AstNode::as_string).collect::<Vec<_>>().join("\n")
 }
 
 /// Returns the number of assignments in a statement list.
@@ -199,6 +208,39 @@ fn local_const_variable_as_multiplier_with_non_constant_element_is_lowered() {
     assert_eq!(count_assignments(stmts), 3 + 1); // 3 element assignments + return assignment
 }
 
+#[test]
+fn local_const_variable_as_multiplier_in_stateful_pou_is_rewritten() {
+    // The constructor of a stateful POU resolves `N` as a constant of that POU.
+    let project = lower(
+        "
+        PROGRAM prog
+        VAR CONSTANT
+            N : DINT := 3;
+        END_VAR
+        VAR
+            x : DINT;
+            constant_elements : ARRAY[0..2] OF DINT := [(N)(42)];
+            variable_elements : ARRAY[0..2] OF DINT := [(N)(x)];
+        END_VAR
+        END_PROGRAM
+        ",
+    );
+    let stmts = find_impl_stmts(&project, "prog__ctor");
+    let is_multiplied_literal = |stmt: &AstNode| {
+        let AstStatement::Assignment(data) = stmt.get_stmt() else { return false };
+        let AstStatement::Literal(AstLiteral::Array(Array { elements: Some(elements) })) =
+            data.right.get_stmt()
+        else {
+            return false;
+        };
+        matches!(elements.get_stmt(), AstStatement::MultipliedStatement(..))
+    };
+
+    // The constant elements stay one literal, the variable elements become 3 assignments
+    assert_eq!(stmts.iter().filter(|stmt| is_multiplied_literal(stmt)).count(), 1);
+    assert_eq!(count_assignments(stmts), 1 + 3);
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Function calls (ADR, etc.) — runtime values, must be lowered
 // ═══════════════════════════════════════════════════════════════════════════
@@ -283,6 +325,102 @@ fn fb_member_array_non_const_initializer_is_lowered() {
     assert!(!has_literal_array(stmts), "FB member non-const array should be lowered");
     // 3 indexed assignments for arr + 1 init for x
     assert_eq!(count_assignments(stmts), 4);
+}
+
+/// Verify that a global array with variable elements is lowered in the
+/// constructor of its unit.
+#[test]
+fn global_array_variable_elements_are_lowered() {
+    let project = lower(
+        "
+        VAR_GLOBAL
+            g : DINT;
+            garr : ARRAY[0..1] OF DINT := [2(g)];
+        END_VAR
+        ",
+    );
+    let unit_ctor = project
+        .units
+        .iter()
+        .flat_map(|unit| unit.get_unit().implementations.iter())
+        .find(|implementation| implementation.name.starts_with("__unit_"))
+        .expect("the unit has a constructor");
+
+    insta::assert_snapshot!(print(&unit_ctor.statements), @r"
+    __global_garr__ctor(garr)
+    garr[0] := g
+    garr[1] := g
+    ");
+}
+
+/// Verify that the variables of a stateful POU are qualified with `self` in
+/// the element assignments of its constructor.
+#[test]
+fn stateful_pou_array_variable_elements_are_qualified() {
+    let project = lower(
+        "
+        TYPE MyStruct : STRUCT
+            field : DINT;
+            values : ARRAY[0..1] OF DINT;
+        END_STRUCT
+        END_TYPE
+
+        VAR_GLOBAL
+            global : DINT;
+        END_VAR
+
+        FUNCTION_BLOCK Foo
+        VAR_INPUT
+            input : DINT;
+        END_VAR
+        VAR CONSTANT
+            fixed : DINT := 1;
+        END_VAR
+        VAR
+            local : DINT;
+            multiplied : ARRAY[0..1] OF DINT := [2(local)];
+            list : ARRAY[0..3] OF DINT := [local, input, fixed, global];
+            expression : ARRAY[0..1] OF DINT := [local + input, -local];
+            nested_access : ARRAY[0..1] OF DINT := [list[local], s.field];
+            structs : ARRAY[0..0] OF MyStruct := [(field := local)];
+            s : MyStruct := (values := [2(local)]);
+        END_VAR
+        VAR_TEMP
+            temp : ARRAY[0..1] OF DINT := [2(local)];
+        END_VAR
+        END_FUNCTION_BLOCK
+        ",
+    );
+
+    insta::assert_snapshot!(print(find_impl_stmts(&project, "Foo__ctor")), @r"
+    __Foo___vtable__ctor(self.__vtable)
+    __Foo_multiplied__ctor(self.multiplied)
+    self.multiplied[0] := self.local
+    self.multiplied[1] := self.local
+    __Foo_list__ctor(self.list)
+    self.list[0] := self.local
+    self.list[1] := self.input
+    self.list[2] := self.fixed
+    self.list[3] := global
+    __Foo_expression__ctor(self.expression)
+    self.expression[0] := self.local + self.input
+    self.expression[1] := -self.local
+    __Foo_nested_access__ctor(self.nested_access)
+    self.nested_access[0] := self.list[self.local]
+    self.nested_access[1] := self.s.field
+    __Foo_structs__ctor(self.structs)
+    self.structs[0] := (field := self.local)
+    MyStruct__ctor(self.s)
+    self.s.values[0] := self.local
+    self.s.values[1] := self.local
+    self.__vtable := ADR(__vtable_Foo_instance)
+    ");
+    // A temporary array is initialized in the body, where the names resolve without a qualifier
+    insta::assert_snapshot!(print(find_impl_stmts(&project, "Foo")), @r"
+    __Foo_temp__ctor(temp)
+    temp[0] := local
+    temp[1] := local
+    ");
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
