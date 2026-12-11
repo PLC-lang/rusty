@@ -3,6 +3,8 @@
 FUNCTION main : DINT
     VAR
         x : DINT;
+        small : USINT;
+        duration : TIME;
     END_VAR
 
     CASE x OF
@@ -21,6 +23,34 @@ FUNCTION main : DINT
         main := 5;
     ELSE
         main := 6;
+    END_CASE
+
+    // Conditions are compared in the type of the selector: 256 is 0 in a USINT
+    CASE small OF
+    0:
+        main := 1;
+    // CHECK: {{.*}}.st:[[@LINE+1]]:5:{{.*}}: error[E078]: Duplicate condition value: 0. Occurred more than once!
+    256:
+        main := 2;
+    END_CASE
+
+    CASE duration OF
+    T#1s:
+        main := 1;
+    // CHECK: {{.*}}.st:[[@LINE+1]]:5:{{.*}}: error[E078]: Duplicate condition value: 1000. Occurred more than once!
+    T#1000ms:
+        main := 2;
+    END_CASE
+
+    // A range whose start is greater than its end matches no value
+    CASE x OF
+    // CHECK: {{.*}}.st:[[@LINE+1]]:5:{{.*}}: error[E080]: Case condition 9..1 matches no value, its start is greater than its end
+    9..1:
+        main := 1;
+    // A multiplied statement is not a condition, its element is not repeated
+    // CHECK: {{.*}}.st:[[@LINE+1]]:5:{{.*}}: error[E079]: Invalid case condition!
+    4294967295(1):
+        main := 2;
     END_CASE
 
     // These are OK
