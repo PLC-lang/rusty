@@ -294,6 +294,9 @@ fn qualify_local_references(
             base: Some(base),
         }) if is_unqualified_reference_to(base, base_ident) => node.clone(),
 
+        // The base of a typed cast such as `DINT#x` names a type
+        AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Cast(_), .. }) => node.clone(),
+
         // Handle qualified ReferenceExpr: `a.b`, `a[i]`, `a^` start at `a`, and `a[i]` also reads `i`
         AstStatement::ReferenceExpr(ReferenceExpr { access, base: Some(base) }) => {
             let qualified_base =

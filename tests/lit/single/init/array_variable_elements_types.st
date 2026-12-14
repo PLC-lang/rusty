@@ -13,6 +13,8 @@ TYPE Holder : STRUCT
 END_STRUCT
 END_TYPE
 
+TYPE Wide : LINT; END_TYPE
+
 PROGRAM prog
 VAR CONSTANT
     CS : STRING := 'const';
@@ -35,6 +37,8 @@ VAR
     arr_from_array : ARRAY[0..1] OF DINT := [source[1], source[i - 5]];
     arr_ref : ARRAY[0..1] OF REF_TO DINT := [REF(i), REF(pt.y)];
     holder : Holder := (count := i, values := [2(i)]);
+    wide : SINT := 1;
+    arr_cast : ARRAY[0..1] OF LINT := [Wide#3000000000, wide];
 END_VAR
 END_PROGRAM
 
@@ -57,5 +61,8 @@ FUNCTION main : DINT
 
     // An array member of a struct literal
     printf('%d %d %d$N', prog.holder.count, prog.holder.values[0], prog.holder.values[1]);  // CHECK: 5 5 5
+
+    // A typed cast keeps its type when a variable has the same name
+    printf('%lld %lld$N', prog.arr_cast[0], prog.arr_cast[1]);  // CHECK: 3000000000 1
     main := 0;
 END_FUNCTION
