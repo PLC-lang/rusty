@@ -277,6 +277,46 @@ fn prg_members_initials_compile_time_evaluation() {
 }
 
 #[test]
+fn member_of_a_variable_is_not_resolved_to_a_constant_with_the_same_name() {
+    // GIVEN a struct member that has the name of a global constant
+    let (_, index) = index(
+        "
+        TYPE Point : STRUCT
+            x : DINT;
+        END_STRUCT END_TYPE
+
+        VAR_GLOBAL CONSTANT
+            x : DINT := 1;
+        END_VAR
+
+        FUNCTION_BLOCK Holder
+            VAR CONSTANT
+                LIMIT : DINT := 40;
+            END_VAR
+        END_FUNCTION_BLOCK
+
+        PROGRAM plc_prg
+            VAR
+                pt : Point;
+                from_variable : DINT := pt.x;
+                from_owner : DINT := Holder.LIMIT;
+            END_VAR
+        END_PROGRAM
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the member of the variable is not a constant
+    assert_eq!(unresolvable.len(), 1);
+    let from_variable = find_member_value(&index, "plc_prg", "from_variable").unwrap();
+    assert!(!matches!(from_variable.get_stmt(), AstStatement::Literal(_)));
+    // AND the constant that is qualified with its owner is resolved
+    debug_assert_eq!(&create_int_literal(40), find_member_value(&index, "plc_prg", "from_owner").unwrap());
+}
+
+#[test]
 fn const_references_to_negative_reference() {
     // GIVEN some INT index used as initializers
     let (_, index) = index(

@@ -700,18 +700,32 @@ fn restore_element_parens(raw: &AstNode, folded: AstNode) -> AstNode {
     folded
 }
 
-/// Finds the variable `name`, accessed through the optional `base`. The base is either a POU or type
-/// name (`fb.x`) or a chain of instance members (`__parent.x`, which is how `SUPER^.x` is lowered).
-/// Only constants are resolved through an instance chain.
-fn find_member_variable<'idx>(
+/// Finds the variable `name`, accessed through the optional `base`. The base is either the name of
+/// the POU, type, or enum that owns the variable (`fb.x`), or a chain of instance members
+/// (`__parent.x`, which is how `SUPER^.x` is lowered). Only constants are resolved through an
+/// instance chain. A name with any other base never resolves to a variable of the scope.
+pub fn find_member_variable<'idx>(
     base: Option<&AstNode>,
     name: &str,
     scope: Option<&str>,
     index: &'idx Index,
 ) -> Option<&'idx VariableIndexEntry> {
-    let qualifier = base.and_then(|it| it.get_flat_reference_name()).or(scope);
-    index.find_variable(qualifier, &[name]).or_else(|| {
-        let mut segments = get_member_segments(base?)?;
+    // `THIS^.x` is a variable of the scope, like `x`
+    let Some(base) = base.filter(|it| !it.is_this_deref()) else {
+        return index.find_variable(scope, &[name]);
+    };
+    let mut segments = get_member_segments(base)?;
+
+    let owned = match segments.as_slice() {
+        [owner] => index.find_member(owner, name).or_else(|| {
+            index.find_qualified_global_variable(Some(owner), name).filter(|it| {
+                it.get_qualifier().is_some_and(|qualifier| qualifier.eq_ignore_ascii_case(owner))
+            })
+        }),
+        _ => None,
+    };
+
+    owned.or_else(|| {
         segments.push(name);
         index.find_variable(scope, &segments).filter(|it| it.is_constant())
     })

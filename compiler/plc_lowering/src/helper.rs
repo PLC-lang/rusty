@@ -1,7 +1,7 @@
 //! Shared helpers for determining whether an expression tree is compile-time constant.
 
-use plc::index::Index;
-use plc_ast::ast::{AstNode, AstStatement, MultipliedStatement};
+use plc::{index::Index, resolver::const_evaluator::find_member_variable};
+use plc_ast::ast::{AstNode, AstStatement, MultipliedStatement, ReferenceExpr};
 
 /// Returns `true` if every leaf in the expression tree can be evaluated at
 /// compile time. Literals and references to constant variables (when `index`
@@ -24,13 +24,14 @@ pub fn is_const_expression(node: &AstNode, index: Option<&Index>, pou_name: Opti
     }
 }
 
-/// Returns `true` if the node is a reference to a constant variable.
+/// Returns `true` if the node is a reference to a constant variable. The name resolves like in
+/// the constant evaluator, so that both agree on what can be folded.
 fn is_const_reference(node: &AstNode, index: &Index, pou_name: Option<&str>) -> bool {
     let Some(name) = node.get_flat_reference_name() else { return false };
+    let base = match node.get_stmt() {
+        AstStatement::ReferenceExpr(ReferenceExpr { base, .. }) => base.as_deref(),
+        _ => None,
+    };
 
-    // Check as POU-local member first, then as global.
-    let variable =
-        pou_name.and_then(|pou| index.find_member(pou, name)).or_else(|| index.find_global_variable(name));
-
-    variable.is_some_and(|v| v.is_constant())
+    find_member_variable(base, name, pou_name, index).is_some_and(|variable| variable.is_constant())
 }

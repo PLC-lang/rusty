@@ -15,6 +15,12 @@ END_TYPE
 
 TYPE Wide : LINT; END_TYPE
 
+// A struct member is not the constant that has its name
+VAR_GLOBAL CONSTANT
+    x : DINT := 98;
+    y : DINT := 99;
+END_VAR
+
 PROGRAM prog
 VAR CONSTANT
     CS : STRING := 'const';

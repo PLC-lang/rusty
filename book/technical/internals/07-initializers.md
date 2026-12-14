@@ -115,6 +115,8 @@ main.t              DINT             Resolved(4)
 
 The evaluator processes a queue. Literals resolve after a range check. Constant references use the referenced value when available; otherwise they return to the queue. This allows expressions to depend on constants declared later.
 
+A qualified name resolves through its qualifier only. In `Holder.LIMIT` and `Color.red` the qualifier names the POU or the enum that owns the constant. In `pt.x` the qualifier is a variable, so the name is the member of that variable, and never a constant `x` of the scope. `THIS^.x` is the variable `x` of the POU.
+
 A reference to a variable that is not constant is unresolvable, "`x` is no const reference", unless the target is a pointer type; then it is an address. `ADR`, `REF`, and a bare reference that initializes a `REFERENCE TO` are addresses too. A call to a user function is a plain unresolvable, because the compiler does not execute code at compile time.
 
 Struct and array literals keep their shape: every element is folded on its own, but the literal as a whole stays a list instead of one value. An element that is not constant makes the whole literal unresolvable, as `readings` shows. Outside a `CONSTANT` block, a variable without an initializer has no entry at all, and its value comes from its type: the type's own default (`n: MyInt` starts at `7`), or zero.
