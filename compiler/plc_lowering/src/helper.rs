@@ -1,4 +1,5 @@
-//! Shared helpers for determining whether an expression tree is compile-time constant.
+//! Shared helpers that classify the expressions of an initializer: compile-time constants and
+//! reads of the instance of a POU.
 
 use plc::index::Index;
 use plc_ast::{
@@ -41,35 +42,34 @@ fn is_const_reference(node: &AstNode, index: &Index, pou_name: Option<&str>) -> 
     variable.is_some_and(|v| v.is_constant())
 }
 
-/// Returns the references in the expression to variables of `pou_name` that are not constant.
-pub fn find_variables_of_pou<'ast>(node: &'ast AstNode, index: &Index, pou_name: &str) -> Vec<&'ast AstNode> {
-    let mut variables = Vec::new();
-    collect_variables_of_pou(node, index, pou_name, &mut variables);
-    variables
+/// Returns the nodes in the expression that read the instance of `pou_name`: the references to its
+/// variables that are not constant, `THIS` and `SUPER`.
+pub fn find_instance_reads<'ast>(node: &'ast AstNode, index: &Index, pou_name: &str) -> Vec<&'ast AstNode> {
+    let mut reads = Vec::new();
+    collect_instance_reads(node, index, pou_name, &mut reads);
+    reads
 }
 
-fn collect_variables_of_pou<'ast>(
+fn collect_instance_reads<'ast>(
     node: &'ast AstNode,
     index: &Index,
     pou_name: &str,
-    variables: &mut Vec<&'ast AstNode>,
+    reads: &mut Vec<&'ast AstNode>,
 ) {
-    let mut collect = |node: &'ast AstNode| collect_variables_of_pou(node, index, pou_name, variables);
+    let mut collect = |node: &'ast AstNode| collect_instance_reads(node, index, pou_name, reads);
 
     match node.get_stmt() {
-        AstStatement::Identifier(name) => {
-            if index.find_member(pou_name, name).is_some_and(|variable| !variable.is_constant()) {
-                variables.push(node);
-            }
+        AstStatement::Identifier(name)
+            if index.find_member(pou_name, name).is_some_and(|variable| !variable.is_constant()) =>
+        {
+            reads.push(node)
         }
+        AstStatement::This | AstStatement::Super(_) => reads.push(node),
         AstStatement::ReferenceExpr(ReferenceExpr { access, base }) => match (access, base) {
             (ReferenceAccess::Member(member), None) => collect(member),
             // The operand of an enum cast names a variant, the base of every cast names a type
-            (ReferenceAccess::Cast(operand), Some(base)) => {
-                if !is_enum_type(base, index) {
-                    collect(operand);
-                }
-            }
+            (ReferenceAccess::Cast(operand), Some(base)) if !is_enum_type(base, index) => collect(operand),
+            (ReferenceAccess::Cast(_), Some(_)) => {}
             (ReferenceAccess::Index(element), Some(base)) => {
                 collect(base);
                 collect(element);
@@ -86,11 +86,14 @@ fn collect_variables_of_pou<'ast>(
             collect(right);
         }
         AstStatement::UnaryExpression(UnaryExpression { value, .. }) => collect(value),
-        AstStatement::CallStatement(CallStatement { parameters: Some(parameters), .. }) => {
-            collect(parameters)
+        // The operator is a variable in a repeat count `(count)(value)` and in a call of a member
+        AstStatement::CallStatement(CallStatement { operator, parameters }) => {
+            collect(operator);
+            parameters.iter().for_each(|parameters| collect(parameters));
         }
         // The left side names a struct member or a parameter
-        AstStatement::Assignment(Assignment { right, .. }) => collect(right),
+        AstStatement::Assignment(Assignment { right, .. })
+        | AstStatement::OutputAssignment(Assignment { right, .. }) => collect(right),
         _ => {}
     }
 }

@@ -39,7 +39,7 @@
 
 use std::rc::Rc;
 
-use crate::{helper::find_variables_of_pou, loops::helper as loop_helper};
+use crate::{helper::find_instance_reads, loops::helper as loop_helper};
 use plc::{
     index::{const_expressions::ConstId, FxIndexMap, Index},
     lowering::helper::{
@@ -270,16 +270,15 @@ impl AstVisitor for Initializer {
             .as_ref()
             .and_then(|it| self.folded_array_initializer(it, self.initial_value_id(variable.get_name())));
         let instance_reads = match self.context.current_pou.as_deref() {
-            Some(pou_name) if base.is_some() => {
+            Some(pou_name)
+                if base.is_some() && folded_initializer.is_none() && self.defines_constructor(pou_name) =>
+            {
                 instance_variables_in_array_literal(variable, index, pou_name)
             }
             _ => Vec::new(),
         };
-        let reads_instance = !instance_reads.is_empty();
         self.diagnostics.extend(instance_reads);
-        let initializer_to_use = if reads_instance {
-            None
-        } else if folded_initializer.is_some() {
+        let initializer_to_use = if folded_initializer.is_some() {
             folded_initializer.as_ref()
         } else if variable.initializer.is_some() {
             variable.initializer.as_ref()
@@ -842,6 +841,11 @@ impl Initializer {
         index.get_const_expressions().get_resolved_constant_statement(&const_id?).cloned()
     }
 
+    /// Returns `true` if this unit defines the body of the constructor of `pou_name`.
+    fn defines_constructor(&self, pou_name: &str) -> bool {
+        matches!(self.constructors.get(pou_name), Some(Body::Internal(_)))
+    }
+
     /// Finds the const-expression id of a variable's initial value (POU/struct member or global).
     fn initial_value_id(&self, variable_name: &str) -> Option<ConstId> {
         let index = self.index.as_ref()?;
@@ -1149,9 +1153,9 @@ fn strip_non_const_array_initializers(unit: &mut CompilationUnit, index: &Index)
     }
 }
 
-/// Returns a diagnostic for every variable of `pou_name` that the array literal initializer of
-/// `variable` reads. A constructor cannot read the instance in an array literal, so only constants
-/// are permitted there.
+/// Returns a diagnostic for every read of the instance of `pou_name` in the array literal
+/// initializer of `variable`. A constructor cannot read the instance in an array literal, so only
+/// constants are permitted there.
 fn instance_variables_in_array_literal(
     variable: &Variable,
     index: &Index,
@@ -1163,13 +1167,17 @@ fn instance_variables_in_array_literal(
         return Vec::new();
     };
 
-    find_variables_of_pou(initializer, index, pou_name)
+    find_instance_reads(initializer, index, pou_name)
         .into_iter()
         .map(|reference| {
+            let name = match reference.get_stmt() {
+                AstStatement::This => "THIS",
+                AstStatement::Super(_) => "SUPER",
+                _ => reference.get_flat_reference_name().unwrap_or_default(),
+            };
             Diagnostic::new(format!(
-                "Unresolved constant `{}` variable: `{}` is no const reference",
+                "Unresolved constant `{}` variable: `{name}` is no const reference",
                 variable.get_name(),
-                reference.get_flat_reference_name().unwrap_or_default()
             ))
             .with_error_code("E033")
             .with_location(reference.get_location())
