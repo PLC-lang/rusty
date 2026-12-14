@@ -501,6 +501,47 @@ fn stateful_pou_array_elements_reach_the_instance() {
     ");
 }
 
+/// Verify that the literal of an array of arrays is lowered level by level, and that the
+/// generated loop of each level has its own counter.
+#[test]
+fn nested_array_literal_is_lowered_at_every_level() {
+    let project = lower(
+        "
+        FUNCTION main : DINT
+        VAR
+            x : DINT;
+            rows : ARRAY[0..1] OF ARRAY[0..1] OF DINT := [[x, 1], [3, x]];
+            filled : ARRAY[0..39] OF ARRAY[1..40] OF DINT := [40([40(x)])];
+        END_VAR
+        END_FUNCTION
+        ",
+    );
+
+    insta::assert_snapshot!(print(find_impl_stmts(&project, "main")), @r"
+    __main_rows__ctor(rows)
+    rows[0][0] := x
+    rows[0][1] := 1
+    rows[1][0] := 3
+    rows[1][1] := x
+    __main_filled__ctor(filled)
+    __literal_idx := 0
+    WHILE TRUE DO
+        IF __literal_idx > 39 THEN
+            EXIT;
+        END_IF
+        __literal_idx_level1 := 1
+        WHILE TRUE DO
+            IF __literal_idx_level1 > 40 THEN
+                EXIT;
+            END_IF
+            filled[__literal_idx][__literal_idx_level1] := x
+            __literal_idx_level1 := __literal_idx_level1 + 1
+        END_WHILE
+        __literal_idx := __literal_idx + 1
+    END_WHILE
+    ");
+}
+
 /// Verify that an array literal assignment inside the body of a control statement is lowered.
 #[test]
 fn array_literal_in_control_statement_body_is_lowered() {

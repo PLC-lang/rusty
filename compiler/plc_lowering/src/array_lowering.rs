@@ -137,8 +137,8 @@ impl ArrayInfo {
     }
 
     /// Returns counter variable names for multi-dim nested loops.
-    fn nested_counter_names(&self) -> Vec<String> {
-        (0..self.dims.len()).map(|i| format!("__literal_idx_{i}")).collect()
+    fn nested_counter_names(&self, counter_name: &str) -> Vec<String> {
+        (0..self.dims.len()).map(|i| format!("{counter_name}_{i}")).collect()
     }
 }
 
@@ -222,7 +222,15 @@ fn lower_statements(
         match try_lower_array_assignment(&stmt, index, pou_type_name, id_provider, diagnostics) {
             Lowering::Lowered(lowered) => {
                 counters.extend(lowered.counter_names);
-                lowered_statements.extend(lowered.statements);
+                // An element of an array of arrays is an array literal again
+                lowered_statements.extend(lower_statements(
+                    lowered.statements,
+                    index,
+                    pou_type_name,
+                    id_provider,
+                    counters,
+                    diagnostics,
+                ));
                 continue;
             }
             Lowering::TooManyElements => {
@@ -464,7 +472,7 @@ fn try_lower_array_assignment(
     match count_elements(elements) {
         Some(found) if found > expected => return Lowering::TooManyElements,
         Some(found) if found < expected => diagnostics.push(Diagnostic::fewer_initial_array_values(
-            data.left.get_flat_reference_name().unwrap_or_default(),
+            indexed_variable_name(&data.left),
             expected as usize,
             found as usize,
             data.right.get_location(),
@@ -555,6 +563,19 @@ fn find_lhs_type_name(lhs: &AstNode, index: &Index, pou_type_name: &str) -> Opti
                     .find_member(pou_type_name, member_name)
                     .or_else(|| index.find_global_variable(member_name))
                     .map(|v| v.get_type_name().to_string())
+            }
+        }
+        // e.g. `arr[0]`: the element type of the array
+        AstStatement::ReferenceExpr(plc_ast::ast::ReferenceExpr {
+            access: plc_ast::ast::ReferenceAccess::Index(_),
+            base: Some(base),
+        }) => {
+            let base_type = find_lhs_type_name(base, index, pou_type_name)?;
+            match index.find_effective_type_info(&base_type)? {
+                plc::typesystem::DataTypeInformation::Array { inner_type_name, .. } => {
+                    Some(inner_type_name.to_string())
+                }
+                _ => None,
             }
         }
         AstStatement::Identifier(name) => {
@@ -650,6 +671,38 @@ fn lower_array_elements(
     LoweredResult { statements, counter_names }
 }
 
+/// Returns the name of the loop counter for an assignment to `lhs`. The elements of an array of
+/// arrays are assigned inside the loop of the outer array, so every nesting level has its own
+/// counter.
+fn counter_name(lhs: &AstNode) -> String {
+    match index_depth(lhs) {
+        0 => IDX_VAR.to_string(),
+        depth => format!("{IDX_VAR}_level{depth}"),
+    }
+}
+
+/// Returns the name of the variable in a reference such as `self.values[0]`.
+fn indexed_variable_name(node: &AstNode) -> &str {
+    match node.get_stmt() {
+        AstStatement::ReferenceExpr(plc_ast::ast::ReferenceExpr {
+            access: plc_ast::ast::ReferenceAccess::Index(_),
+            base: Some(base),
+        }) => indexed_variable_name(base),
+        _ => node.get_flat_reference_name().unwrap_or_default(),
+    }
+}
+
+/// Returns the number of index accesses in a reference such as `arr[1].values[2]`.
+fn index_depth(node: &AstNode) -> usize {
+    match node.get_stmt() {
+        AstStatement::ReferenceExpr(plc_ast::ast::ReferenceExpr { access, base: Some(base) }) => {
+            let is_index = matches!(access, plc_ast::ast::ReferenceAccess::Index(_));
+            usize::from(is_index) + index_depth(base)
+        }
+        _ => 0,
+    }
+}
+
 /// Lowers a `MultipliedStatement(count, element)` segment.
 /// Small counts → unrolled individual assignments.
 /// Large counts on single-dim → a counted `WHILE TRUE` loop.
@@ -674,13 +727,14 @@ fn lower_multiplied_segment(
         // Single-dim, large: emit a counted `WHILE TRUE` loop.
         let start = array_info.dims[0].start + flat_offset;
         let end = start + i64::from(count) - 1;
-        let statements = make_counted_while_loop(lhs, element, IDX_VAR, start, end, id_provider);
+        let counter_name = counter_name(lhs);
+        let statements = make_counted_while_loop(lhs, element, &counter_name, start, end, id_provider);
 
-        LoweredResult { statements, counter_names: BTreeSet::from([IDX_VAR.to_string()]) }
+        LoweredResult { statements, counter_names: BTreeSet::from([counter_name]) }
     } else if flat_offset == 0 && i64::from(count) == array_info.total_elements() {
         // Multi-dim, full fill: emit one counted `WHILE TRUE` loop per dimension.
         let statements = make_nested_while_loops(lhs, element, array_info, id_provider);
-        let counter_names = array_info.nested_counter_names().into_iter().collect();
+        let counter_names = array_info.nested_counter_names(&counter_name(lhs)).into_iter().collect();
 
         LoweredResult { statements, counter_names }
     } else {
@@ -820,7 +874,7 @@ fn make_nested_while_loops(
     id_provider: &mut IdProvider,
 ) -> Vec<AstNode> {
     let loc = SourceLocation::internal();
-    let counter_names = array_info.nested_counter_names();
+    let counter_names = array_info.nested_counter_names(&counter_name(lhs));
 
     // Create the indexed access using one counter variable per dimension.
     let idx_refs: Vec<AstNode> =

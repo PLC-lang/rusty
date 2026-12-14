@@ -190,7 +190,7 @@ define void @main__ctor(ptr %0) {
 A repetition written with a literal count, `[3(7)]`, is folded into the static data as well; only the constant-name spelling stays zero there. The constructor writes both, because it writes every variable initializer.
 
 > [!NOTE]
-> **Developer note.** A multi-dimensional array takes one flat initializer list. The nested form, `[[1, 2, 3], [4, 5, 6]]`, passes `--check` and then stops codegen with `Cannot generate literal initializer`. It is valid only for an array of arrays, which has an array type at each level.
+> **Developer note.** A multi-dimensional array takes one flat initializer list. The nested form, `[[1, 2, 3], [4, 5, 6]]`, passes `--check` and then stops codegen with `Cannot generate literal initializer`. It is valid only for an array of arrays, which has an array type at each level. There the inner literals can hold runtime values as well; the array lowerer handles one nesting level after the other.
 
 ### Element access
 

@@ -25,6 +25,10 @@ VAR
     repeated_text : ARRAY[0..2] OF DINT := [3(s)];
     // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:47:{{.*}}: error[E037]: Invalid assignment: cannot assign 'STRING' to 'DINT'
     looped_text : ARRAY[1..40] OF DINT := [40(s)];
+    // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:55:{{.*}}: error[E043]: Too many initial values for array `row_many`. Expected 2, found 3.
+    row_many : ARRAY[0..1] OF ARRAY[0..1] OF DINT := [[x, 1, 2], [2, x]];
+    // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:54:{{.*}}: warning[E127]: Fewer initial values for array `row_few` than expected. Expected 3, found 2.
+    row_few : ARRAY[0..1] OF ARRAY[0..2] OF DINT := [[x, 1], [2, x, 3]];
 END_VAR
 END_PROGRAM
 

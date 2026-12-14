@@ -10,7 +10,7 @@
 //! introduced to make the validation code as generic as possible.
 
 use plc_ast::{
-    ast::{AstNode, AstStatement, UserTypeDeclaration, Variable},
+    ast::{AstNode, AstStatement, ReferenceAccess, ReferenceExpr, UserTypeDeclaration, Variable},
     literals::AstLiteral,
 };
 use plc_diagnostics::diagnostics::Diagnostic;
@@ -287,7 +287,7 @@ impl<'a> StatementWrapper<'a> {
                 let AstStatement::Assignment(data) = &statement.stmt else { return "".to_string() };
                 // the target of a lowered initializer has no location to slice
                 if data.left.location.is_internal() {
-                    return data.left.get_flat_reference_name().unwrap_or_default().to_string();
+                    return indexed_variable_name(&data.left).to_string();
                 }
                 context.slice(&data.left.location)
             }
@@ -332,6 +332,17 @@ impl<'a> StatementWrapper<'a> {
             DataTypeInformation::Pointer { .. } => Some(context.index.find_elementary_pointer_type(ty)),
             _ => Some(ty),
         }
+    }
+}
+
+/// Returns the name of the variable in a reference such as `self.values[0]`.
+fn indexed_variable_name(node: &AstNode) -> &str {
+    match node.get_stmt() {
+        AstStatement::ReferenceExpr(ReferenceExpr {
+            access: ReferenceAccess::Index(_),
+            base: Some(base),
+        }) => indexed_variable_name(base),
+        _ => node.get_flat_reference_name().unwrap_or_default(),
     }
 }
 

@@ -42,7 +42,7 @@ A literal with only constant elements is left alone and takes the `memcpy` path 
 
 ### Repetition
 
-The spelling `n(value)` repeats one element `n` times. Fewer than 32 repetitions are unrolled into one assignment each, with the element expression copied into every one of them, so a call is called once per element. From 32 repetitions on, the participant emits a counted loop in the `WHILE TRUE` form that the [loop desugarer](01-loop-desugar.md) would have produced, since that participant will not run again. The counter is a `VAR_TEMP` variable of the POU named `__literal_idx`, one per POU and shared by all such loops in it:
+The spelling `n(value)` repeats one element `n` times. Fewer than 32 repetitions are unrolled into one assignment each, with the element expression copied into every one of them, so a call is called once per element. From 32 repetitions on, the participant emits a counted loop in the `WHILE TRUE` form that the [loop desugarer](01-loop-desugar.md) would have produced, since that participant will not run again. The counter is a `VAR_TEMP` variable of the POU named `__literal_idx`, one per POU and shared by all such loops of the same nesting level in it:
 
 ```diff
 +VAR_TEMP
@@ -76,6 +76,19 @@ For `grid: ARRAY[0..1, 0..2] OF DINT`, the positions of the flat literal are con
 ```
 
 A repetition of at least 32 elements that fills a multi-dimensional array becomes nested loops. Each dimension gets a counter, named `__literal_idx_0`, `__literal_idx_1`, and so on. For `[40(sample())]` on `ARRAY[0..7, 1..5]`, the counters run over `0..7` and `1..5`. The innermost body assigns `self.big[__literal_idx_0, __literal_idx_1]`. A repetition that fills only part of such an array is unrolled.
+
+### Arrays of arrays
+
+An array of arrays, `rows: ARRAY[0..1] OF ARRAY[0..1] OF DINT`, has one array literal per element. The lowerer first assigns every inner literal to its element, and then lowers these assignments in the same way, one nesting level after the other. An inner literal with only constant elements stays whole:
+
+```diff
+-self.rows := [[sample(), 1], [3, 4]];
++self.rows[0][0] := sample();
++self.rows[0][1] := 1;
++self.rows[1] := [3, 4];
+```
+
+A generated loop of an inner level runs inside the loop of the outer level, so every level has its own counter: `__literal_idx` for the outer array, `__literal_idx_level1` for its elements, and so on. The element count is checked per level. A flat list for an array of arrays is not supported; codegen rejects it.
 
 ### Constant multipliers
 
