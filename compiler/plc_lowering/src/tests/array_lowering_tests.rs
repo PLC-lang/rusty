@@ -542,6 +542,56 @@ fn nested_array_literal_is_lowered_at_every_level() {
     ");
 }
 
+/// Verify that a struct literal member with a runtime array literal is assigned on its own, and
+/// that the other members stay in the struct literal.
+#[test]
+fn struct_literal_member_with_runtime_array_literal_is_split() {
+    let project = lower(
+        "
+        TYPE Holder : STRUCT
+            count : DINT;
+            values : ARRAY[0..1] OF DINT;
+        END_STRUCT END_TYPE
+
+        TYPE Outer : STRUCT
+            id : DINT;
+            inner : Holder;
+        END_STRUCT END_TYPE
+
+        FUNCTION main : DINT
+        VAR
+            x : DINT;
+            holder : Holder;
+            holders : ARRAY[0..1] OF Holder;
+            outer : Outer;
+        END_VAR
+            holder := (count := 1, values := [x, 2]);
+            holder := (values := [3, 4]);
+            holders := [(count := x, values := [x, 2]), (count := 1)];
+            outer := (id := 1, inner := (count := 2, values := [x, x]));
+        END_FUNCTION
+        ",
+    );
+
+    insta::assert_snapshot!(print(find_impl_stmts(&project, "main")), @r"
+    Holder__ctor(holder)
+    __main_holders__ctor(holders)
+    Outer__ctor(outer)
+    holder := (count := 1)
+    holder.values[0] := x
+    holder.values[1] := 2
+    holder := (values := )
+    holders[0] := (count := x)
+    holders[0].values[0] := x
+    holders[0].values[1] := 2
+    holders[1] := (count := 1)
+    outer := (id := 1)
+    outer.inner := (count := 2)
+    outer.inner.values[0] := x
+    outer.inner.values[1] := x
+    ");
+}
+
 /// Verify that an array literal assignment inside the body of a control statement is lowered.
 #[test]
 fn array_literal_in_control_statement_body_is_lowered() {

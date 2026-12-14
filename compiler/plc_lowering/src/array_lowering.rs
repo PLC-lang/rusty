@@ -83,7 +83,7 @@ use std::collections::{BTreeSet, HashMap};
 use plc::index::Index;
 use plc_ast::{
     ast::{
-        AstFactory, AstNode, AstStatement, CallStatement, CompilationUnit, DataTypeDeclaration,
+        Assignment, AstFactory, AstNode, AstStatement, CallStatement, CompilationUnit, DataTypeDeclaration,
         MultipliedStatement, Operator, PouType, Variable, VariableBlock, VariableBlockType,
     },
     control_statements::{AstControlStatement, CaseStatement, ForLoopStatement, IfStatement, LoopStatement},
@@ -219,6 +219,18 @@ fn lower_statements(
     let mut lowered_statements = Vec::with_capacity(statements.len());
 
     for mut stmt in statements {
+        if let Some(split) = split_struct_literal(&stmt, id_provider) {
+            lowered_statements.extend(lower_statements(
+                split,
+                index,
+                pou_type_name,
+                id_provider,
+                counters,
+                diagnostics,
+            ));
+            continue;
+        }
+
         match try_lower_array_assignment(&stmt, index, pou_type_name, id_provider, diagnostics) {
             Lowering::Lowered(lowered) => {
                 counters.extend(lowered.counter_names);
@@ -256,6 +268,81 @@ fn lower_statements(
     }
 
     lowered_statements
+}
+
+/// Splits `lhs := (a := 1, b := [x, 2])` into `lhs := (a := 1)` and `lhs.b := [x, 2]` when a member
+/// value is an array literal that needs lowering, directly or in a nested struct literal. A struct
+/// literal changes only the members that it names, so the split keeps the result.
+fn split_struct_literal(stmt: &AstNode, id_provider: &mut IdProvider) -> Option<Vec<AstNode>> {
+    let AstStatement::Assignment(data) = stmt.get_stmt() else {
+        return None;
+    };
+    let members = struct_literal_members(&data.right)?;
+    if !members.iter().any(|member| member_needs_lowering(member)) {
+        return None;
+    }
+
+    // Keep the other members in the struct literal
+    let (lowered, mut kept): (Vec<_>, Vec<_>) =
+        members.into_iter().cloned().partition(|member| member_needs_lowering(member));
+    let mut statements = Vec::with_capacity(lowered.len() + 1);
+    if !kept.is_empty() {
+        let location = data.right.get_location();
+        let list = match kept.len() {
+            1 => kept.remove(0),
+            _ => AstFactory::create_expression_list(kept, location.clone(), id_provider.next_id()),
+        };
+        let literal = AstFactory::create_paren_expression(list, location, id_provider.next_id());
+        let mut assignment =
+            AstFactory::create_assignment(data.left.as_ref().clone(), literal, id_provider.next_id());
+        assignment.location = stmt.get_location();
+        statements.push(assignment);
+    }
+
+    // Assign every other member on its own
+    for member in lowered {
+        let AstStatement::Assignment(Assignment { left, right }) = member.get_stmt() else {
+            continue;
+        };
+        let name = left.get_flat_reference_name()?;
+        let target = AstFactory::create_member_reference(
+            AstFactory::create_identifier(name, SourceLocation::internal(), id_provider.next_id()),
+            Some(data.left.as_ref().clone()),
+            id_provider.next_id(),
+        );
+        statements.push(make_element_assignment(target, right, id_provider));
+    }
+
+    Some(statements)
+}
+
+/// Returns the member assignments of a struct literal such as `(a := 1, b := 2)`.
+fn struct_literal_members(node: &AstNode) -> Option<Vec<&AstNode>> {
+    let AstStatement::ParenExpression(inner) = node.get_stmt() else {
+        return None;
+    };
+    let members = match inner.get_stmt() {
+        AstStatement::ExpressionList(expressions) => expressions.iter().collect(),
+        _ => vec![inner.as_ref()],
+    };
+
+    members.iter().all(|member| member.is_assignment()).then_some(members)
+}
+
+/// Returns `true` if the value of a struct literal member is an array literal with runtime
+/// elements, or a struct literal that has such a member.
+fn member_needs_lowering(member: &AstNode) -> bool {
+    let AstStatement::Assignment(Assignment { right, .. }) = member.get_stmt() else {
+        return false;
+    };
+
+    match right.get_stmt() {
+        AstStatement::Literal(AstLiteral::Array(Array { elements: Some(elements) })) => {
+            contains_non_constant_expression(elements)
+        }
+        _ => struct_literal_members(right)
+            .is_some_and(|members| members.into_iter().any(member_needs_lowering)),
+    }
 }
 
 /// Returns the statement lists that `stmt` contains: the bodies of a control statement, or the

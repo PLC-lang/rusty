@@ -90,6 +90,19 @@ An array of arrays, `rows: ARRAY[0..1] OF ARRAY[0..1] OF DINT`, has one array li
 
 A generated loop of an inner level runs inside the loop of the outer level, so every level has its own counter: `__literal_idx` for the outer array, `__literal_idx_level1` for its elements, and so on. The element count is checked per level. A flat list for an array of arrays is not supported; codegen rejects it.
 
+### Struct literal members
+
+A struct literal can hold an array literal as the value of a member, `holder := (count := 1, values := [sample(), 2])`. Codegen cannot build such a member from runtime values, so the lowerer takes it out of the struct literal and assigns it on its own. A struct literal changes only the members that it names, so the result is the same. The new assignment is then lowered like every other array literal assignment:
+
+```diff
+-holder := (count := 1, values := [sample(), 2]);
++holder := (count := 1);
++holder.values[0] := sample();
++holder.values[1] := 2;
+```
+
+A struct literal in a struct literal is split in the same way, level by level. A struct literal with no member left is removed.
+
 ### Constant multipliers
 
 A constant can specify the repeat count: `[(N)(0.5)]`. The parser treats this as a call to a parenthesized expression. The lowerer looks up `N` in the enclosing POU or globals. For an assignment in a constructor, the enclosing POU is the POU that the constructor initializes. If it is an integer constant, the call becomes a repetition node. This also applies to declaration initializers, which can then remain static data.
