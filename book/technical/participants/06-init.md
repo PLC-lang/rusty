@@ -84,7 +84,7 @@ Built-in types, generic types, and variable-length arrays get no constructor. Me
 
 ### References and pointers
 
-A `REFERENCE TO` variable, an `AT` alias, and a hardware-mapped variable are initialized with `REF=`, because their initial value is an address, not a value; a `REF(...)` call in the initializer is unwrapped. A pointer keeps its `:=` with the `ADR` or `REF` call. Inside a stateful POU, a bare name in the initializer that is a `VAR`, `VAR_INPUT`, or `VAR_OUTPUT` member of that POU is qualified with `self.`. This applies to every such name in the initializer: an operand of an expression, an element of an array literal such as `[2(x)]`, and a member value of a struct literal:
+A `REFERENCE TO` variable, an `AT` alias, and a hardware-mapped variable are initialized with `REF=`, because their initial value is an address, not a value; a `REF(...)` call in the initializer is unwrapped. A pointer keeps its `:=` with the `ADR` or `REF` call. Inside a stateful POU, a bare name in the initializer that is a member of that POU is qualified with `self.`:
 
 ```diff
  FUNCTION_BLOCK Refs
@@ -138,6 +138,30 @@ An array whose element type has a constructor gets a loop that constructs every 
 ```
 
 An array of a built-in type gets an empty constructor. An array literal that is not constant, such as `[five(), 2]`, cannot be static data: the participant assigns it in the constructor and removes it from the declaration, so codegen emits zeros for the global. A constant array literal stays in the declaration and is additionally assigned in the constructor, from the version the constant evaluator folded.
+
+The elements of a literal that is not constant can read the instance. A name that is a `VAR`, `VAR_INPUT`, or `VAR_OUTPUT` member of the POU is qualified with `self.`, also as an operand of an expression, a call argument, an array index, the base of a member access, or a member value of a struct literal:
+
+```diff
+ FUNCTION_BLOCK Ramp
+     VAR
+         start: DINT := 5;
+         steps: ARRAY[0..1] OF DINT := [start, start + 1];
+     END_VAR
+ END_FUNCTION_BLOCK
++FUNCTION Ramp__ctor
++    VAR_IN_OUT
++        self: Ramp;
++    END_VAR
++
++    __Ramp___vtable__ctor(self.__vtable);
++    self.start := 5;
++    __Ramp_steps__ctor(self.steps);
++    self.steps := [self.start, self.start + 1];
++    self.__vtable := ADR(__vtable_Ramp_instance);
++END_FUNCTION
+```
+
+The qualification does not reach the name of a called method, an output argument (`=>`), the operand of a typed cast such as `DINT#start`, or a variable index of a bit access; an element that needs one of these fails in codegen. The assignments keep the order of the declarations, so an element that names a variable declared after the array reads that variable before the constructor has assigned it.
 
 ### Stack variables
 

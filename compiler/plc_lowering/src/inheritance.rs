@@ -58,6 +58,7 @@ use plc_ast::{
         LinkageType, Pou, PouType, ReferenceAccess, ReferenceExpr, Variable, VariableBlock,
         VariableBlockType,
     },
+    literals::{Array, AstLiteral},
     mut_visitor::{AstVisitorMut, WalkerMut},
     provider::IdProvider,
     try_from_mut,
@@ -265,6 +266,15 @@ impl AstVisitorMut for InheritanceLowerer {
                 std::mem::swap(base, &mut owned_base);
             }
         };
+    }
+
+    fn visit_literal(&mut self, node: &mut AstNode) {
+        // The elements of an array literal can reference members of the base class
+        if let AstStatement::Literal(AstLiteral::Array(Array { elements: Some(elements) })) =
+            node.get_stmt_mut()
+        {
+            self.visit(elements);
+        }
     }
 
     fn visit_assignment(&mut self, node: &mut AstNode) {

@@ -33,6 +33,16 @@ fn print(stmts: &[AstNode]) -> String {
     stmts.iter().map(AstNode::as_string).collect::<Vec<_>>().join("\n")
 }
 
+/// Returns true if the statement assigns an array literal that still has a repeat count.
+fn is_multiplied_literal(stmt: &AstNode) -> bool {
+    let AstStatement::Assignment(data) = stmt.get_stmt() else { return false };
+    let AstStatement::Literal(AstLiteral::Array(Array { elements: Some(elements) })) = data.right.get_stmt()
+    else {
+        return false;
+    };
+    matches!(elements.get_stmt(), AstStatement::MultipliedStatement(..))
+}
+
 /// Returns the number of assignments in a statement list.
 fn count_assignments(stmts: &[plc_ast::ast::AstNode]) -> usize {
     stmts.iter().filter(|s| matches!(s.get_stmt(), AstStatement::Assignment(..))).count()
@@ -226,19 +236,31 @@ fn local_const_variable_as_multiplier_in_stateful_pou_is_rewritten() {
         ",
     );
     let stmts = find_impl_stmts(&project, "prog__ctor");
-    let is_multiplied_literal = |stmt: &AstNode| {
-        let AstStatement::Assignment(data) = stmt.get_stmt() else { return false };
-        let AstStatement::Literal(AstLiteral::Array(Array { elements: Some(elements) })) =
-            data.right.get_stmt()
-        else {
-            return false;
-        };
-        matches!(elements.get_stmt(), AstStatement::MultipliedStatement(..))
-    };
 
     // The constant elements stay one literal, the variable elements become 3 assignments
     assert_eq!(stmts.iter().filter(|stmt| is_multiplied_literal(stmt)).count(), 1);
     assert_eq!(count_assignments(stmts), 1 + 3);
+}
+
+#[test]
+fn local_const_variable_as_multiplier_is_rewritten_next_to_a_variable_named_self() {
+    // Only a constructor has a `self` that names the type to resolve `N` in.
+    let project = lower(
+        "
+        FUNCTION main : DINT
+        VAR CONSTANT
+            N : DINT := 3;
+        END_VAR
+        VAR
+            self : DINT;
+            arr : ARRAY[0..2] OF DINT := [(N)(42)];
+        END_VAR
+        END_FUNCTION
+        ",
+    );
+    let stmts = find_impl_stmts(&project, "main");
+
+    assert_eq!(stmts.iter().filter(|stmt| is_multiplied_literal(stmt)).count(), 1);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

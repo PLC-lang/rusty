@@ -112,6 +112,20 @@ A list that is shorter than the array fills the rest with the default value of t
 
 Values that are addresses, such as `REF(x)`, are not constants and cannot be written into the static data of a program. Such a variable starts as a null pointer, and the compiler emits start-up code that sets it before the first call of your code. The [pointers](pointers.md) chapter explains `REF` and the types that hold an address.
 
+The elements of an array list can also read a variable. The start-up code copies the value that the variable has at that time, and a later change of the variable does not change the array:
+
+```iecst
+PROGRAM mainProg
+VAR
+    start: INT := 5;
+    values: ARRAY[0..2] OF INT := [3(start)];           (* 5, 5, 5 *)
+    steps: ARRAY[0..1] OF INT := [start, start + 1];    (* 5, 6 *)
+END_VAR
+END_PROGRAM
+```
+
+Declare the variable before the array. The start-up code assigns the initial values in the order of the declarations, so an element can read a variable that is declared later before that variable has its initial value.
+
 
 ## What's next
 

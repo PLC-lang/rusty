@@ -222,8 +222,6 @@ pub fn create_assignment_with_index(
 
 /// Walks through an AST expression and qualifies any unqualified member references
 /// that resolve to instance variables of the given POU with the base identifier (typically "self").
-/// An expression that contains such a reference keeps its ID, so the annotations of the
-/// declaration stay valid for the parts that do not resolve inside a constructor (e.g. `THIS`).
 fn qualify_local_references(
     node: &AstNode,
     base_ident: &str,
