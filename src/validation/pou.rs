@@ -1,6 +1,10 @@
 use itertools::Itertools;
-use plc_ast::ast::{
-    ArgumentProperty, AstId, Identifier, Implementation, Interface, Pou, PouType, Variable, VariableBlockType,
+use plc_ast::{
+    ast::{
+        ArgumentProperty, AstId, AstNode, AstStatement, Identifier, Implementation, Interface, Pou, PouType,
+        Variable, VariableBlockType,
+    },
+    control_statements::{AstControlStatement, LoopStatement},
 };
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
@@ -304,6 +308,36 @@ pub fn visit_implementation<T: AnnotationMap>(
         implementation.statements.iter().for_each(|s| {
             visit_statement(validator, s, &context.with_qualifier(implementation.name.as_str()))
         });
+    } else if implementation.pou_type.is_generated() && !implementation.linkage.is_external_or_included() {
+        let context = context.with_qualifier(implementation.name.as_str());
+        visit_located_statements(validator, &implementation.statements, &context);
+    }
+}
+
+/// Visits the statements of a generated body that have a source location. A generated body is
+/// trusted, but an array initializer with runtime elements exists only there: the lowering removed
+/// it from its declaration and gave its statements the location of the initializer.
+fn visit_located_statements<T: AnnotationMap>(
+    validator: &mut Validator,
+    statements: &[AstNode],
+    context: &ValidationContext<'_, T>,
+) {
+    for statement in statements {
+        if !statement.location.is_internal() {
+            visit_statement(validator, statement, context);
+            continue;
+        }
+
+        // generated loops and statement groups can hold such statements
+        match statement.get_stmt() {
+            AstStatement::ExpressionList(statements) => {
+                visit_located_statements(validator, statements, context)
+            }
+            AstStatement::ControlStatement(AstControlStatement::WhileLoop(LoopStatement {
+                body, ..
+            })) => visit_located_statements(validator, body, context),
+            _ => {}
+        }
     }
 }
 

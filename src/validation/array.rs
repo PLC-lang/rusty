@@ -113,14 +113,12 @@ fn validate_array<T: AnnotationMap>(
         );
     } else if len_rhs < len_lhs {
         let name = statement.lhs_name(validator.context);
-        let location = stmt_rhs.get_location();
-        validator.push_diagnostic(
-            Diagnostic::new(format!(
-                "Fewer initial values for array `{name}` than expected. Expected {len_lhs}, found {len_rhs}."
-            ))
-            .with_error_code("E127")
-            .with_location(location),
-        );
+        validator.push_diagnostic(Diagnostic::fewer_initial_array_values(
+            &name,
+            len_lhs,
+            len_rhs,
+            stmt_rhs.get_location(),
+        ));
     }
 }
 
@@ -268,13 +266,15 @@ fn array_element_length<T: AnnotationMap>(
     statement: &AstNode,
 ) -> Option<usize> {
     match statement.get_stmt() {
-        AstStatement::ReferenceExpr(_) => {
+        AstStatement::ReferenceExpr(_) | AstStatement::CallStatement(_) => {
             let len = context
                 .annotations
                 .get_type(statement, context.index)
                 .and_then(|it| it.information.get_array_length(context.index));
             Some(len.unwrap_or(1))
         }
+        // an operation yields one value
+        AstStatement::BinaryExpression(_) | AstStatement::UnaryExpression(_) => Some(1),
         _ => statement_to_array_length(context, statement),
     }
 }
@@ -285,6 +285,10 @@ impl<'a> StatementWrapper<'a> {
             StatementWrapper::Variable(variable) => variable.name.clone(),
             StatementWrapper::Statement(statement) => {
                 let AstStatement::Assignment(data) = &statement.stmt else { return "".to_string() };
+                // the target of a lowered initializer has no location to slice
+                if data.left.location.is_internal() {
+                    return data.left.get_flat_reference_name().unwrap_or_default().to_string();
+                }
                 context.slice(&data.left.location)
             }
             StatementWrapper::TypeDeclaration(utd) => {

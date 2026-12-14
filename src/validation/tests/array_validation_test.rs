@@ -979,6 +979,15 @@ fn nested_struct_array_initializers_without_parens_are_reported_after_lowering()
     );
 
     assert_snapshot!(diagnostics, @r"
+    warning[E127]: Fewer initial values for array `varArr` than expected. Expected 3, found 1.
+       ┌─ <internal>:14:52
+       │  
+    14 │               varArr : ARRAY[0..2] OF StructArray := [
+       │ ╭────────────────────────────────────────────────────^
+    15 │ │                 (arr := [value := 1000, value := 3000, value := 7000])
+    16 │ │             ];
+       │ ╰─────────────^ Fewer initial values for array `varArr` than expected. Expected 3, found 1.
+
     error[E043]: Struct initializers within arrays have to be wrapped by `()`
        ┌─ <internal>:15:26
        │

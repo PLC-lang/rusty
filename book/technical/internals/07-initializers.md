@@ -219,7 +219,7 @@ The validator turns the states of the store into diagnostics. An `Unresolvable` 
 
 An `Overflow` reason is a warning. An `Address` reason is not an error; the validator checks instead that the pointed-to type matches the declared pointer type. A separate rule rejects the address of a temporary kept in a member variable (E109). It fires when the initializer names the temporary directly, as an `AT` alias or a `REF=` binding, but not for `ADR` or `REF`: it reads the argument of the call directly, and by then lowering has put that argument in an expression list.
 
-A scalar initializer containing a call is rejected. The same call inside an array literal can pass because init lowering removes that initializer before validation. Array lowering then turns it into element assignments.
+A scalar initializer containing a call is rejected. The same call inside an array literal can pass because init lowering removes that initializer before validation. Array lowering then turns it into element assignments, and the validator checks those assignments in the constructor: the type of each element, the names in it, and, together with the array lowerer, the number of elements (see [Array](../participants/11-array.md), Validation).
 
 
 ## At a glance

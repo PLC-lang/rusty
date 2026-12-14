@@ -885,8 +885,11 @@ fn visit_array_access<T: AnnotationMap>(
     access: &AstNode,
     context: &ValidationContext<T>,
 ) {
-    let Some(target_type) =
-        context.annotations.get_type(reference, context.index).map(|it| it.get_type_information())
+    // The constructor of an array alias indexes a variable of the alias type
+    let Some(target_type) = context
+        .annotations
+        .get_type(reference, context.index)
+        .map(|it| context.index.find_effective_type_info(it.get_name()).unwrap_or(it.get_type_information()))
     else {
         return;
     };

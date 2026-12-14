@@ -242,24 +242,35 @@ impl PipelineParticipantMut for InitParticipant {
 
 pub struct ArrayLowerer {
     id_provider: IdProvider,
+    diagnostics: Vec<Diagnostic>,
 }
 
 impl ArrayLowerer {
     pub fn new(id_provider: IdProvider) -> Self {
-        Self { id_provider }
+        Self { id_provider, diagnostics: Vec::new() }
     }
 }
 
 impl PipelineParticipantMut for ArrayLowerer {
     fn post_annotate(&mut self, annotated_project: AnnotatedProject) -> AnnotatedProject {
-        let AnnotatedProject { mut units, index, .. } = annotated_project;
+        let AnnotatedProject { mut units, index, diagnostics, .. } = annotated_project;
         for unit in &mut units {
-            array_lowering::lower_literal_arrays(&mut unit.unit, &index, &mut self.id_provider);
+            self.diagnostics.extend(array_lowering::lower_literal_arrays(
+                &mut unit.unit,
+                &index,
+                &mut self.id_provider,
+            ));
         }
         // Re-index since we modified the AST (new statements, possible new alloca variables)
         let project =
             ParsedProject { units: units.into_iter().map(|AnnotatedUnit { unit, .. }| unit).collect() };
-        project.index(self.id_provider.clone()).annotate(self.id_provider.clone())
+        let mut project = project.index(self.id_provider.clone()).annotate(self.id_provider.clone());
+        project.diagnostics = diagnostics;
+        project
+    }
+
+    fn diagnostics(&mut self) -> Vec<Diagnostic> {
+        std::mem::take(&mut self.diagnostics)
     }
 }
 

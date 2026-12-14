@@ -157,7 +157,7 @@ the body of `main` produces one diagnostic per statement, each from a different 
                    ^^^^^          E095  annotation: the reference resolves to the action Buffer.reset, but the statement is not a call
 ```
 
-Declarations with external or include linkage belong to another compilation and are skipped. Generated nodes with internal locations are trusted. Built-ins use placeholder parameter types, so general argument checks do not always apply. Built-ins such as `ADR`, `REF`, and `SEL` provide their own validation rules. `MOD`, `AND`, `OR`, `XOR`, and `NOT` check the natures of their arguments themselves: an argument that is neither a number nor a duration for `MOD`, or neither a bit value nor an integer for the other four, is E062. `MOD` reports E156 as well for a duration paired with a number or with a duration of the other type.
+Declarations with external or include linkage belong to another compilation and are skipped. Generated nodes with internal locations are trusted. The body of a generated constructor is trusted in the same way: the validator visits only its statements that have a source location. Such a statement comes from an array initializer with runtime elements. The init participant removes that initializer from its declaration, so it cannot be checked there, and the [array lowerer](../participants/11-array.md) gives each element assignment the location of its element. The validator checks these assignments like statements of the user. Built-ins use placeholder parameter types, so general argument checks do not always apply. Built-ins such as `ADR`, `REF`, and `SEL` provide their own validation rules. `MOD`, `AND`, `OR`, `XOR`, and `NOT` check the natures of their arguments themselves: an argument that is neither a number nor a duration for `MOD`, or neither a bit value nor an integer for the other four, is E062. `MOD` reports E156 as well for a duration paired with a number or with a duration of the other type.
 
 
 ## Severity and reporting
@@ -177,7 +177,7 @@ The validator reports diagnostics after global validation and after each unit. T
 
 Not every rule can wait for this stage. Some checks must run before lowering removes the original construct. Properties become methods, interface variables become pointer structs, and generic calls become concrete calls. The final validator cannot recover all original rules from those forms.
 
-Those rules are checked by the participant itself, before it rewrites the tree. The participant keeps its diagnostics until the last `post_annotate` hook has run, and the stage handles them before global validation, so they appear at the top of the output.
+Those rules are checked by the participant itself, before it rewrites the tree. The array lowerer is one example: a literal with fewer elements than its array is gone after the lowering, so the lowerer creates the warning (E127) itself. The participant keeps its diagnostics until the last `post_annotate` hook has run, and the stage handles them before global validation, so they appear at the top of the output.
 
 A participant can also keep the original construct as metadata on the node that replaces it. The [loop desugarer](../participants/01-loop-desugar.md) does this for the header of a `FOR` and the condition of a `WHILE`, so the validator checks them in the lowered tree, with their final types.
 

@@ -290,6 +290,17 @@ impl Diagnostic {
             .with_location(location)
     }
 
+    pub fn fewer_initial_array_values<T>(name: &str, expected: usize, found: usize, location: T) -> Diagnostic
+    where
+        T: Into<SourceLocation>,
+    {
+        Diagnostic::new(format!(
+            "Fewer initial values for array `{name}` than expected. Expected {expected}, found {found}."
+        ))
+        .with_error_code("E127")
+        .with_location(location)
+    }
+
     pub fn invalid_polymorphic_assignment<T>(right_type: &str, left_type: &str, location: T) -> Diagnostic
     where
         T: Into<SourceLocation>,

@@ -90,6 +90,7 @@ use plc_ast::{
     literals::{Array, AstLiteral},
     provider::IdProvider,
 };
+use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 
 /// The minimum multiplier count at which we emit a counted loop instead of
@@ -149,14 +150,28 @@ struct LoweredResult {
     counter_names: BTreeSet<String>,
 }
 
+/// What the lowerer does with a statement.
+enum Lowering {
+    /// The statement is no array literal assignment that needs lowering.
+    NotNeeded,
+    /// The literal has more elements than its array. It stays for validation to reject it.
+    TooManyElements,
+    Lowered(LoweredResult),
+}
+
 // ── Public entry point ──────────────────────────────────────────────────────
 
 /// Walks every implementation in the compilation unit and rewrites assignments whose
 /// right-hand side is an array literal (`LiteralArray`) into indexed assignments
 /// and/or canonical `WHILE TRUE` loops.
-pub fn lower_literal_arrays(unit: &mut CompilationUnit, index: &Index, id_provider: &mut IdProvider) {
+pub fn lower_literal_arrays(
+    unit: &mut CompilationUnit,
+    index: &Index,
+    id_provider: &mut IdProvider,
+) -> Vec<Diagnostic> {
     // Track which POUs need which counter variables for generated loops.
     let mut pou_counters: HashMap<String, BTreeSet<String>> = HashMap::new();
+    let mut diagnostics = Vec::new();
 
     // First pass: rewrite `(CONST)(value)` call statements inside array literal
     // initializers into proper `MultipliedStatement` nodes.  The parser produces a
@@ -175,6 +190,7 @@ pub fn lower_literal_arrays(unit: &mut CompilationUnit, index: &Index, id_provid
             &implementation.type_name,
             id_provider,
             &mut counters,
+            &mut diagnostics,
         );
 
         if !counters.is_empty() {
@@ -186,6 +202,8 @@ pub fn lower_literal_arrays(unit: &mut CompilationUnit, index: &Index, id_provid
     if !pou_counters.is_empty() {
         add_counter_variables(unit, &pou_counters);
     }
+
+    diagnostics
 }
 
 /// Lowers the array literal assignments in a list of statements, including the statement lists
@@ -196,18 +214,35 @@ fn lower_statements(
     pou_type_name: &str,
     id_provider: &mut IdProvider,
     counters: &mut BTreeSet<String>,
+    diagnostics: &mut Vec<Diagnostic>,
 ) -> Vec<AstNode> {
     let mut lowered_statements = Vec::with_capacity(statements.len());
 
     for mut stmt in statements {
-        if let Some(lowered) = try_lower_array_assignment(&stmt, index, pou_type_name, id_provider) {
-            counters.extend(lowered.counter_names);
-            lowered_statements.extend(lowered.statements);
-            continue;
+        match try_lower_array_assignment(&stmt, index, pou_type_name, id_provider, diagnostics) {
+            Lowering::Lowered(lowered) => {
+                counters.extend(lowered.counter_names);
+                lowered_statements.extend(lowered.statements);
+                continue;
+            }
+            Lowering::TooManyElements => {
+                // Validation checks a statement of a constructor only when it has a location
+                if let AstStatement::Assignment(data) = stmt.get_stmt() {
+                    stmt.location = data.right.get_location();
+                }
+            }
+            Lowering::NotNeeded => {}
         }
 
         for nested in nested_statement_lists(&mut stmt) {
-            *nested = lower_statements(std::mem::take(nested), index, pou_type_name, id_provider, counters);
+            *nested = lower_statements(
+                std::mem::take(nested),
+                index,
+                pou_type_name,
+                id_provider,
+                counters,
+                diagnostics,
+            );
         }
         lowered_statements.push(stmt);
     }
@@ -403,31 +438,52 @@ fn try_lower_array_assignment(
     index: &Index,
     pou_type_name: &str,
     id_provider: &mut IdProvider,
-) -> Option<LoweredResult> {
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Lowering {
     let AstStatement::Assignment(data) = stmt.get_stmt() else {
-        return None;
+        return Lowering::NotNeeded;
     };
 
     let AstStatement::Literal(AstLiteral::Array(Array { elements: Some(elements) })) = data.right.get_stmt()
     else {
-        return None;
+        return Lowering::NotNeeded;
     };
 
     // Only lower if the array contains non-constant expressions (function calls).
     // Constant array literals are handled at codegen via memcpy from a global.
     if !contains_non_constant_expression(elements) {
-        return None;
+        return Lowering::NotNeeded;
     }
 
-    // Look up the LHS variable type to get array dimensions.
-    let lhs_type_name = find_lhs_type_name(data.left.as_ref(), index, pou_type_name)?;
+    let Some(array_info) = find_array_info(data.left.as_ref(), index, pou_type_name) else {
+        return Lowering::NotNeeded;
+    };
+
+    // A literal with too few elements is gone after the lowering, so its warning is created here.
+    let expected = array_info.total_elements();
+    match count_elements(elements) {
+        Some(found) if found > expected => return Lowering::TooManyElements,
+        Some(found) if found < expected => diagnostics.push(Diagnostic::fewer_initial_array_values(
+            data.left.get_flat_reference_name().unwrap_or_default(),
+            expected as usize,
+            found as usize,
+            data.right.get_location(),
+        )),
+        _ => {}
+    }
+
+    Lowering::Lowered(lower_array_elements(data.left.as_ref(), elements, &array_info, id_provider))
+}
+
+/// Looks up the type of the assignment target and returns its array dimensions.
+fn find_array_info(lhs: &AstNode, index: &Index, pou_type_name: &str) -> Option<ArrayInfo> {
+    let lhs_type_name = find_lhs_type_name(lhs, index, pou_type_name)?;
     let type_info = index.find_effective_type_info(&lhs_type_name)?;
 
     let plc::typesystem::DataTypeInformation::Array { dimensions, .. } = type_info else {
         return None;
     };
 
-    // Build ArrayInfo from all dimensions.
     let mut dims = Vec::new();
     for dim in dimensions {
         let start = dim.start_offset.as_int_value(index).ok()?;
@@ -439,10 +495,26 @@ fn try_lower_array_assignment(
         dims.push(DimInfo { start, size });
     }
 
-    let array_info = ArrayInfo { dims };
-    let lowered = lower_array_elements(data.left.as_ref(), elements, &array_info, id_provider);
+    Some(ArrayInfo { dims })
+}
 
-    Some(lowered)
+/// Returns the number of array elements that the lowering of a literal fills. Returns `None` for
+/// a struct member without parentheses, such as `[x := 1]`, which validation rejects.
+fn count_elements(elements: &AstNode) -> Option<i64> {
+    match elements.get_stmt() {
+        AstStatement::ExpressionList(expressions) => expressions.iter().map(count_element).sum(),
+        _ => count_element(elements),
+    }
+}
+
+fn count_element(element: &AstNode) -> Option<i64> {
+    match element.get_stmt() {
+        AstStatement::MultipliedStatement(MultipliedStatement { multiplier, .. }) => {
+            Some(i64::from(*multiplier))
+        }
+        AstStatement::Assignment(_) => None,
+        _ => Some(1),
+    }
 }
 
 /// Returns `true` if the expression tree contains any non-constant expression
@@ -561,9 +633,7 @@ fn lower_array_elements(
                     _ => {
                         let indexed_lhs =
                             make_array_element_access(lhs, current_flat_offset, array_info, id_provider);
-                        let assignment =
-                            AstFactory::create_assignment(indexed_lhs, expr.clone(), id_provider.next_id());
-                        statements.push(assignment);
+                        statements.push(make_element_assignment(indexed_lhs, expr, id_provider));
                         current_flat_offset += 1;
                     }
                 }
@@ -573,9 +643,7 @@ fn lower_array_elements(
         // Single value (unusual but valid: `[val]`)
         _ => {
             let indexed_lhs = make_array_element_access(lhs, current_flat_offset, array_info, id_provider);
-            let assignment =
-                AstFactory::create_assignment(indexed_lhs, elements.clone(), id_provider.next_id());
-            statements.push(assignment);
+            statements.push(make_element_assignment(indexed_lhs, elements, id_provider));
         }
     }
 
@@ -635,13 +703,26 @@ fn unroll_to_assignments(
         .map(|i| {
             let indexed_lhs =
                 make_array_element_access(lhs, flat_offset + i64::from(i), array_info, id_provider);
-            AstFactory::create_assignment(indexed_lhs, element.clone(), id_provider.next_id())
+            // One copy at the location of the element is enough for validation to check it once
+            if i == 0 {
+                make_element_assignment(indexed_lhs, element, id_provider)
+            } else {
+                AstFactory::create_assignment(indexed_lhs, element.clone(), id_provider.next_id())
+            }
         })
         .collect();
     LoweredResult { statements, counter_names: BTreeSet::new() }
 }
 
 // ── AST construction helpers ────────────────────────────────────────────────
+
+/// Creates `lhs := element` at the location of the element. The indexed target has no location of
+/// its own, and validation checks an assignment only when it has one.
+fn make_element_assignment(lhs: AstNode, element: &AstNode, id_provider: &mut IdProvider) -> AstNode {
+    let mut assignment = AstFactory::create_assignment(lhs, element.clone(), id_provider.next_id());
+    assignment.location = element.get_location();
+    assignment
+}
 
 /// Creates the appropriate indexed access for a given flat offset.
 /// For single-dim arrays: `lhs[start + flat_offset]`.
@@ -709,7 +790,7 @@ fn make_counted_while_loop(
     );
 
     // Generate the element store inside the counted loop.
-    let body_assignment = AstFactory::create_assignment(indexed_lhs, element.clone(), id_provider.next_id());
+    let body_assignment = make_element_assignment(indexed_lhs, element, id_provider);
 
     make_canonical_counting_loop(counter_name, start, end, vec![body_assignment], id_provider)
 }
@@ -749,7 +830,7 @@ fn make_nested_while_loops(
         AstFactory::create_index_reference(idx_expr, Some(lhs.clone()), id_provider.next_id(), loc.clone());
 
     // Build the final element store, then wrap it in one counted loop per dimension.
-    let assignment = AstFactory::create_assignment(indexed_lhs, element.clone(), id_provider.next_id());
+    let assignment = make_element_assignment(indexed_lhs, element, id_provider);
     let mut statements = vec![assignment];
 
     for i in (0..array_info.dims.len()).rev() {

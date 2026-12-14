@@ -18,7 +18,7 @@ flowchart LR
     style post_annotate fill:#bfdbfe,stroke:#000,stroke-width:1px,stroke-dasharray:4 3,color:#0f172a
 ```
 
-The participant runs once at `post_annotate`, after all other participants. It uses the index for target array types, evaluated bounds, and constant names. It does not need annotations.
+The participant runs once at `post_annotate`, after all other participants. It uses the index for target array types, evaluated bounds, and constant names. It does not need annotations, so it treats every element as one value.
 
 For each unit, it first resolves the `(N)(value)` repetition form in declarations and bodies. It then lowers the array literal assignments of each body, including those inside the body of a control statement and inside a statement group that an earlier participant created. Finally, it adds a `VAR_TEMP` block for generated loop counters.
 
@@ -81,7 +81,13 @@ A repetition of at least 32 elements that fills a multi-dimensional array become
 
 A constant can specify the repeat count: `[(N)(0.5)]`. The parser treats this as a call to a parenthesized expression. The lowerer looks up `N` in the enclosing POU or globals. For an assignment in a constructor, the enclosing POU is the POU that the constructor initializes. If it is an integer constant, the call becomes a repetition node. This also applies to declaration initializers, which can then remain static data.
 
-The generated assignments, loops, indices, and counters carry internal source locations; the copied left side and the element expressions keep the locations they had.
+The generated loops, indices, and counters carry internal source locations; the copied left side and the element expressions keep the locations they had. An element assignment gets the location of its element. For a repetition that is unrolled, only the first copy gets it; the other copies are internal.
+
+### Validation
+
+The literal does not exist after the lowering, so the checks of a literal are split. The validator checks every element assignment that has a location like a statement of the user: the type of the element against the element type of the array, and the names in the element. This also applies in a constructor, where the declaration no longer holds the initializer. One checked copy per repetition avoids repeated diagnostics.
+
+The lowerer counts the elements. A literal with more elements than the array is not lowered. Its assignment gets the location of the literal, and the validator rejects it as an array literal (E043). A literal with fewer elements is lowered, the remaining elements keep their default value, and the lowerer creates the warning (E127). The participant hands its diagnostics to the driver, which reports them before the validation results.
 
 
 ## Interactions
