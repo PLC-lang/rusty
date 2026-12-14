@@ -352,7 +352,13 @@ fn try_rewrite_call_as_multiplied(node: &AstNode, index: &Index, pou_name: Optio
     let multiplier = u32::try_from(*value).ok()?;
     let location = operator.get_location().span(&parameters.get_location());
 
-    Some(AstFactory::create_multiplied_statement(multiplier, *parameters.clone(), location, node.get_id()))
+    // The lowering of calls wraps a single argument in an expression list
+    let element = match parameters.get_stmt() {
+        AstStatement::ExpressionList(expressions) if expressions.len() == 1 => expressions[0].clone(),
+        _ => parameters.as_ref().clone(),
+    };
+
+    Some(AstFactory::create_multiplied_statement(multiplier, element, location, node.get_id()))
 }
 
 // ── Counter variable insertion ──────────────────────────────────────────────

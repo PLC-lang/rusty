@@ -29,6 +29,8 @@ VAR
 END_VAR
     assigned := [from_parent, from_grandparent];
     printf('body: %d %d$N', assigned[0], assigned[1]);
+    assigned := [SUPER^.from_parent + 1, SUPER^.unset];
+    printf('super: %d %d$N', assigned[0], assigned[1]);
 END_METHOD
 END_FUNCTION_BLOCK
 
@@ -59,5 +61,7 @@ END_VAR
     printf('global looped: %d %d$N', global_instance.looped[0], global_instance.looped[39]);
 
     // CHECK: body: 11 5
+    // CHECK: super: 12 0
     stack_instance.print_from_body();
+    main := 0;
 END_FUNCTION

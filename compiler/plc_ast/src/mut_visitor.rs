@@ -12,7 +12,7 @@ use crate::ast::{
 use crate::control_statements::{
     AstControlStatement, ConditionalBlock, ForLoopStatement, LoopStatement, ReturnStatement,
 };
-use crate::literals::AstLiteral;
+use crate::literals::{Array, AstLiteral};
 use crate::provider::IdProvider;
 use crate::try_from_mut;
 
@@ -266,11 +266,13 @@ pub trait AstVisitorMut: Sized {
 }
 
 impl WalkerMut for AstLiteral {
-    fn walk<V>(&mut self, _visitor: &mut V)
+    fn walk<V>(&mut self, visitor: &mut V)
     where
         V: AstVisitorMut,
     {
-        // do nothing
+        if let AstLiteral::Array(Array { elements: Some(elements) }) = self {
+            visitor.visit(elements);
+        }
     }
 }
 
