@@ -445,6 +445,55 @@ fn stateful_pou_array_variable_elements_are_qualified() {
     ");
 }
 
+/// Verify that an array literal assignment inside the body of a control statement is lowered.
+#[test]
+fn array_literal_in_control_statement_body_is_lowered() {
+    let project = lower(
+        "
+        FUNCTION main : DINT
+        VAR
+            x : DINT;
+            arr : ARRAY[0..1] OF DINT;
+        END_VAR
+            IF x > 0 THEN
+                arr := [x, 1];
+            ELSE
+                arr := [2(x)];
+            END_IF
+            CASE x OF
+                1: arr := [x, 2];
+            END_CASE
+            WHILE x < 2 DO
+                arr := [x, 3];
+            END_WHILE
+        END_FUNCTION
+        ",
+    );
+
+    insta::assert_snapshot!(print(find_impl_stmts(&project, "main")), @r"
+    __main_arr__ctor(arr)
+    IF x > 0 THEN
+        arr[0] := x
+        arr[1] := 1
+    ELSE
+        arr[0] := x
+        arr[1] := x
+    END_IF
+    CASE x OF
+        1:
+            arr[0] := x
+            arr[1] := 2
+    END_CASE
+    WHILE TRUE DO
+        IF NOT x < 2 THEN
+            EXIT;
+        END_IF
+        arr[0] := x
+        arr[1] := 3
+    END_WHILE
+    ");
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Struct literals — constant data but codegen can't handle them in arrays yet
 // ═══════════════════════════════════════════════════════════════════════════

@@ -86,6 +86,7 @@ use plc_ast::{
         AstFactory, AstNode, AstStatement, CallStatement, CompilationUnit, DataTypeDeclaration,
         MultipliedStatement, Operator, PouType, Variable, VariableBlock, VariableBlockType,
     },
+    control_statements::{AstControlStatement, CaseStatement, ForLoopStatement, IfStatement, LoopStatement},
     literals::{Array, AstLiteral},
     provider::IdProvider,
 };
@@ -166,30 +167,73 @@ pub fn lower_literal_arrays(unit: &mut CompilationUnit, index: &Index, id_provid
     rewrite_const_multiplied_initializers(unit, index);
 
     for implementation in &mut unit.implementations {
-        let mut new_statements = Vec::new();
         let mut counters: BTreeSet<String> = BTreeSet::new();
 
-        for stmt in std::mem::take(&mut implementation.statements) {
-            if let Some(lowered) =
-                try_lower_array_assignment(&stmt, index, &implementation.type_name, id_provider)
-            {
-                counters.extend(lowered.counter_names);
-                new_statements.extend(lowered.statements);
-            } else {
-                new_statements.push(stmt);
-            }
-        }
+        implementation.statements = lower_statements(
+            std::mem::take(&mut implementation.statements),
+            index,
+            &implementation.type_name,
+            id_provider,
+            &mut counters,
+        );
 
         if !counters.is_empty() {
             pou_counters.insert(implementation.name.clone(), counters);
         }
-
-        implementation.statements = new_statements;
     }
 
     // Add VAR_TEMP counter variables to POUs that need them for generated loops.
     if !pou_counters.is_empty() {
         add_counter_variables(unit, &pou_counters);
+    }
+}
+
+/// Lowers the array literal assignments in a list of statements, including the statement lists
+/// that these statements contain.
+fn lower_statements(
+    statements: Vec<AstNode>,
+    index: &Index,
+    pou_type_name: &str,
+    id_provider: &mut IdProvider,
+    counters: &mut BTreeSet<String>,
+) -> Vec<AstNode> {
+    let mut lowered_statements = Vec::with_capacity(statements.len());
+
+    for mut stmt in statements {
+        if let Some(lowered) = try_lower_array_assignment(&stmt, index, pou_type_name, id_provider) {
+            counters.extend(lowered.counter_names);
+            lowered_statements.extend(lowered.statements);
+            continue;
+        }
+
+        for nested in nested_statement_lists(&mut stmt) {
+            *nested = lower_statements(std::mem::take(nested), index, pou_type_name, id_provider, counters);
+        }
+        lowered_statements.push(stmt);
+    }
+
+    lowered_statements
+}
+
+/// Returns the statement lists that `stmt` contains: the bodies of a control statement, or the
+/// statements that an earlier lowering grouped in an expression list.
+fn nested_statement_lists(stmt: &mut AstNode) -> Vec<&mut Vec<AstNode>> {
+    match stmt.get_stmt_mut() {
+        AstStatement::ExpressionList(statements) => vec![statements],
+        AstStatement::ControlStatement(AstControlStatement::If(IfStatement {
+            blocks, else_block, ..
+        }))
+        | AstStatement::ControlStatement(AstControlStatement::Case(CaseStatement {
+            case_blocks: blocks,
+            else_block,
+            ..
+        })) => blocks.iter_mut().map(|block| &mut block.body).chain([else_block]).collect(),
+        AstStatement::ControlStatement(AstControlStatement::ForLoop(ForLoopStatement { body, .. }))
+        | AstStatement::ControlStatement(
+            AstControlStatement::WhileLoop(LoopStatement { body, .. })
+            | AstControlStatement::RepeatLoop(LoopStatement { body, .. }),
+        ) => vec![body],
+        _ => Vec::new(),
     }
 }
 

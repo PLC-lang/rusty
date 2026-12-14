@@ -20,7 +20,7 @@ flowchart LR
 
 The participant runs once at `post_annotate`, after all other participants. It uses the index for target array types, evaluated bounds, and constant names. It does not need annotations.
 
-For each unit, it first resolves the `(N)(value)` repetition form in declarations and bodies. It then lowers array literal assignments at the top level of each body. Finally, it adds a `VAR_TEMP` block for generated loop counters.
+For each unit, it first resolves the `(N)(value)` repetition form in declarations and bodies. It then lowers the array literal assignments of each body, including those inside the body of a control statement and inside a statement group that an earlier participant created. Finally, it adds a `VAR_TEMP` block for generated loop counters.
 
 The participant rebuilds the index and annotations. Validation and codegen use these final results.
 
@@ -86,6 +86,6 @@ The generated assignments, loops, indices, and counters carry internal source lo
 
 ## Interactions
 
-The [init participant](06-init.md) puts non-constant array initializers into constructors or the start of function bodies. These are top-level assignments, where this lowerer can find them. The target is a member of the constructed POU or type (`self.readings`), a variable of the function, or a global variable in the constructor of the unit. It also handles array literal assignments that the user writes at that level.
+The [init participant](06-init.md) puts non-constant array initializers into constructors or the start of function bodies. The target is a member of the constructed POU or type (`self.readings`), a variable of the function, or a global variable in the constructor of the unit. The lowerer also handles the array literal assignments that the user writes in a body, at any nesting depth.
 
 The [loop desugarer](01-loop-desugar.md) and the [control statement participant](04-control-statements.md) ran long before, so the generated `WHILE TRUE` loops and single-block `IF` guards are written directly in their final form.
