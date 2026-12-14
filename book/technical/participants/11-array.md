@@ -15,14 +15,15 @@ the init participant moves the initializer into `main__ctor` as `self.readings :
 ```mermaid
 flowchart LR
     pre_index[pre_index] --> index[Index] --> post_index[post_index] --> pre_annotate[pre_annotate] --> annotate[Annotate] --> post_annotate[post_annotate]
+    style post_index fill:#bfdbfe,stroke:#000,stroke-width:1px,stroke-dasharray:4 3,color:#0f172a
     style post_annotate fill:#bfdbfe,stroke:#000,stroke-width:1px,stroke-dasharray:4 3,color:#0f172a
 ```
 
-The participant runs once at `post_annotate`, after all other participants. It uses the index for target array types, evaluated bounds, and constant names. It does not need annotations.
+The participant runs at `post_index` and at `post_annotate`, each time after all other participants. It uses the index for target array types, evaluated bounds, and constant names. It does not need annotations.
 
-For each unit, it first resolves the `(N)(value)` repetition form in declarations and bodies. It then lowers array literal assignments at the top level of each body. Finally, it adds a `VAR_TEMP` block for generated loop counters.
+At `post_index` it resolves the `(N)(value)` repetition form in declarations. If it changed a declaration, it rebuilds the index, so that the constant evaluator sees the repetition and can fold the initializer.
 
-The participant rebuilds the index and annotations. Validation and codegen use these final results.
+At `post_annotate` it resolves the `(N)(value)` form in bodies for each unit. It then lowers array literal assignments at the top level of each body. Finally, it adds a `VAR_TEMP` block for generated loop counters. It rebuilds the index and annotations. Validation and codegen use these final results.
 
 
 ## Transformation
@@ -79,7 +80,7 @@ A repetition of at least 32 elements that fills a multi-dimensional array become
 
 ### Constant multipliers
 
-A constant can specify the repeat count: `[(N)(0.5)]`. The parser treats this as a call to a parenthesized expression. The lowerer looks up `N` in the enclosing POU or globals. If it is an integer constant, the call becomes a repetition node. This also applies to declaration initializers, which can then remain static data.
+A constant can specify the repeat count: `[(N)(0.5)]`. The parser treats this as a call to a parenthesized expression. The lowerer looks up `N` in the enclosing POU or globals. If it is an integer constant, the call becomes a repetition node. This also applies to declaration initializers, which can then remain static data. Declarations are resolved early, at `post_index`: the constant evaluator cannot fold the call form, and the [init participant](06-init.md) needs the folded literal for the constructor of a program or function block, which cannot read a constant such as `VALUE` in `[(N)(VALUE)]` at run time.
 
 The generated assignments, loops, indices, and counters carry internal source locations; the copied left side and the element expressions keep the locations they had.
 

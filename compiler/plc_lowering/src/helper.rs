@@ -1,7 +1,13 @@
 //! Shared helpers for determining whether an expression tree is compile-time constant.
 
 use plc::index::Index;
-use plc_ast::ast::{AstNode, AstStatement, MultipliedStatement};
+use plc_ast::{
+    ast::{
+        Assignment, AstNode, AstStatement, BinaryExpression, CallStatement, MultipliedStatement,
+        ReferenceAccess, ReferenceExpr, UnaryExpression,
+    },
+    literals::{Array, AstLiteral},
+};
 
 /// Returns `true` if every leaf in the expression tree can be evaluated at
 /// compile time. Literals and references to constant variables (when `index`
@@ -33,4 +39,64 @@ fn is_const_reference(node: &AstNode, index: &Index, pou_name: Option<&str>) -> 
         pou_name.and_then(|pou| index.find_member(pou, name)).or_else(|| index.find_global_variable(name));
 
     variable.is_some_and(|v| v.is_constant())
+}
+
+/// Returns the references in the expression to variables of `pou_name` that are not constant.
+pub fn find_variables_of_pou<'ast>(node: &'ast AstNode, index: &Index, pou_name: &str) -> Vec<&'ast AstNode> {
+    let mut variables = Vec::new();
+    collect_variables_of_pou(node, index, pou_name, &mut variables);
+    variables
+}
+
+fn collect_variables_of_pou<'ast>(
+    node: &'ast AstNode,
+    index: &Index,
+    pou_name: &str,
+    variables: &mut Vec<&'ast AstNode>,
+) {
+    let mut collect = |node: &'ast AstNode| collect_variables_of_pou(node, index, pou_name, variables);
+
+    match node.get_stmt() {
+        AstStatement::Identifier(name) => {
+            if index.find_member(pou_name, name).is_some_and(|variable| !variable.is_constant()) {
+                variables.push(node);
+            }
+        }
+        AstStatement::ReferenceExpr(ReferenceExpr { access, base }) => match (access, base) {
+            (ReferenceAccess::Member(member), None) => collect(member),
+            // The operand of an enum cast names a variant, the base of every cast names a type
+            (ReferenceAccess::Cast(operand), Some(base)) => {
+                if !is_enum_type(base, index) {
+                    collect(operand);
+                }
+            }
+            (ReferenceAccess::Index(element), Some(base)) => {
+                collect(base);
+                collect(element);
+            }
+            (_, Some(base)) => collect(base),
+            _ => {}
+        },
+        AstStatement::Literal(AstLiteral::Array(Array { elements: Some(elements) })) => collect(elements),
+        AstStatement::ExpressionList(expressions) => expressions.iter().for_each(collect),
+        AstStatement::MultipliedStatement(MultipliedStatement { element, .. }) => collect(element),
+        AstStatement::ParenExpression(inner) => collect(inner),
+        AstStatement::BinaryExpression(BinaryExpression { left, right, .. }) => {
+            collect(left);
+            collect(right);
+        }
+        AstStatement::UnaryExpression(UnaryExpression { value, .. }) => collect(value),
+        AstStatement::CallStatement(CallStatement { parameters: Some(parameters), .. }) => {
+            collect(parameters)
+        }
+        // The left side names a struct member or a parameter
+        AstStatement::Assignment(Assignment { right, .. }) => collect(right),
+        _ => {}
+    }
+}
+
+fn is_enum_type(node: &AstNode, index: &Index) -> bool {
+    node.get_flat_reference_name()
+        .and_then(|name| index.find_effective_type_info(name))
+        .is_some_and(|information| information.is_enum())
 }

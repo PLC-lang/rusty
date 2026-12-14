@@ -39,7 +39,7 @@
 
 use std::rc::Rc;
 
-use crate::loops::helper as loop_helper;
+use crate::{helper::find_variables_of_pou, loops::helper as loop_helper};
 use plc::{
     index::{const_expressions::ConstId, FxIndexMap, Index},
     lowering::helper::{
@@ -59,6 +59,7 @@ use plc_ast::{
     provider::IdProvider,
     visitor::{AstVisitor, Walker},
 };
+use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 
 #[derive(Debug, Clone)]
@@ -86,6 +87,8 @@ pub struct Initializer {
     context: Context,
     /// Flag to mark external functions for generation
     generate_externals: bool,
+    /// Initializers that a constructor cannot assign
+    diagnostics: Vec<Diagnostic>,
 }
 
 #[derive(Default, Debug)]
@@ -266,7 +269,17 @@ impl AstVisitor for Initializer {
             .initializer
             .as_ref()
             .and_then(|it| self.folded_array_initializer(it, self.initial_value_id(variable.get_name())));
-        let initializer_to_use = if folded_initializer.is_some() {
+        let instance_reads = match self.context.current_pou.as_deref() {
+            Some(pou_name) if base.is_some() => {
+                instance_variables_in_array_literal(variable, index, pou_name)
+            }
+            _ => Vec::new(),
+        };
+        let reads_instance = !instance_reads.is_empty();
+        self.diagnostics.extend(instance_reads);
+        let initializer_to_use = if reads_instance {
+            None
+        } else if folded_initializer.is_some() {
             folded_initializer.as_ref()
         } else if variable.initializer.is_some() {
             variable.initializer.as_ref()
@@ -630,6 +643,7 @@ impl Initializer {
             global_constructor: Default::default(),
             context: Default::default(),
             generate_externals,
+            diagnostics: Default::default(),
         }
     }
 
@@ -637,7 +651,12 @@ impl Initializer {
     /// Adds a new constructor for each struct/POU with initialization logic
     /// Adds constructor calls for stack variables to each function
     /// Adds a global constructor function with global variable initializations
-    pub fn apply_initialization(mut self, mut unit: CompilationUnit, index: Rc<Index>) -> CompilationUnit {
+    /// Returns the unit and the diagnostics for initializers that a constructor cannot assign
+    pub fn apply_initialization(
+        mut self,
+        mut unit: CompilationUnit,
+        index: Rc<Index>,
+    ) -> (CompilationUnit, Vec<Diagnostic>) {
         // Set the index
         self.index = Some(index.clone());
         // Pre-pass: register all constructors for all types before visiting variables
@@ -711,7 +730,7 @@ impl Initializer {
             unit.implementations.push(implementation);
         }
 
-        unit
+        (unit, self.diagnostics)
     }
 
     /// Returns the appropriate constructor body variant based on the type's linkage.
@@ -1128,6 +1147,34 @@ fn strip_non_const_array_initializers(unit: &mut CompilationUnit, index: &Index)
             }
         }
     }
+}
+
+/// Returns a diagnostic for every variable of `pou_name` that the array literal initializer of
+/// `variable` reads. A constructor cannot read the instance in an array literal, so only constants
+/// are permitted there.
+fn instance_variables_in_array_literal(
+    variable: &Variable,
+    index: &Index,
+    pou_name: &str,
+) -> Vec<Diagnostic> {
+    let Some(initializer) =
+        variable.initializer.as_ref().filter(|it| is_non_const_array_literal(it, index, Some(pou_name)))
+    else {
+        return Vec::new();
+    };
+
+    find_variables_of_pou(initializer, index, pou_name)
+        .into_iter()
+        .map(|reference| {
+            Diagnostic::new(format!(
+                "Unresolved constant `{}` variable: `{}` is no const reference",
+                variable.get_name(),
+                reference.get_flat_reference_name().unwrap_or_default()
+            ))
+            .with_error_code("E033")
+            .with_location(reference.get_location())
+        })
+        .collect()
 }
 
 /// Returns `true` if `node` is an array literal containing non-constant expressions.

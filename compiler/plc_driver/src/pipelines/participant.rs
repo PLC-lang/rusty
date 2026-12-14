@@ -213,11 +213,12 @@ impl<T: SourceContainer + Send> PipelineParticipant for CodegenParticipant<T> {
 pub struct InitParticipant {
     id_provider: IdProvider,
     generate_externals: bool,
+    diagnostics: Vec<Diagnostic>,
 }
 
 impl InitParticipant {
     pub fn new(id_provider: IdProvider, generate_externals: bool) -> Self {
-        Self { id_provider, generate_externals }
+        Self { id_provider, generate_externals, diagnostics: Vec::new() }
     }
 }
 
@@ -230,13 +231,18 @@ impl PipelineParticipantMut for InitParticipant {
         let destructor = Destructor::new(self.id_provider.clone(), index.clone(), self.generate_externals);
         for unit in units {
             let initializer = Initializer::new(self.id_provider.clone(), self.generate_externals);
-            let unit = initializer.apply_initialization(unit.unit, index.clone());
+            let (unit, diagnostics) = initializer.apply_initialization(unit.unit, index.clone());
+            self.diagnostics.extend(diagnostics);
             let unit = destructor.apply_destruction(unit);
             resulting_units.push(unit);
         }
         // Append new units, constructors and destructors to the ast and re-index
         let project = ParsedProject { units: resulting_units };
         project.index(self.id_provider.clone()).annotate(self.id_provider.clone())
+    }
+
+    fn diagnostics(&mut self) -> Vec<Diagnostic> {
+        std::mem::take(&mut self.diagnostics)
     }
 }
 
@@ -251,6 +257,22 @@ impl ArrayLowerer {
 }
 
 impl PipelineParticipantMut for ArrayLowerer {
+    fn post_index(&mut self, indexed_project: IndexedProject) -> IndexedProject {
+        let IndexedProject { mut project, index, _unresolvables } = indexed_project;
+
+        // The constant evaluator folds `[(CONST)(value)]` only as a multiplied statement
+        let mut changed = false;
+        for unit in &mut project.units {
+            changed |= array_lowering::rewrite_const_multiplied_declarations(unit, &index);
+        }
+
+        if changed {
+            project.index(self.id_provider.clone())
+        } else {
+            IndexedProject { project, index, _unresolvables }
+        }
+    }
+
     fn post_annotate(&mut self, annotated_project: AnnotatedProject) -> AnnotatedProject {
         let AnnotatedProject { mut units, index, .. } = annotated_project;
         for unit in &mut units {
