@@ -445,6 +445,62 @@ fn stateful_pou_array_variable_elements_are_qualified() {
     ");
 }
 
+/// Verify that calls, `THIS`, `SUPER`, output arguments and bit accesses in the elements of a
+/// stateful POU reach the instance through `self`.
+#[test]
+fn stateful_pou_array_elements_reach_the_instance() {
+    let project = lower(
+        "
+        FUNCTION_BLOCK Base
+        VAR
+            inherited : DINT;
+        END_VAR
+        END_FUNCTION_BLOCK
+
+        FUNCTION_BLOCK Inner
+        METHOD get : DINT
+        END_METHOD
+        END_FUNCTION_BLOCK
+
+        FUNCTION_BLOCK Foo EXTENDS Base
+        VAR
+            local : DINT;
+            flags : DWORD;
+            inner : Inner;
+            methods : ARRAY[0..1] OF DINT := [own(local), inner.get()];
+            keywords : ARRAY[0..1] OF DINT := [THIS^.local, SUPER^.inherited];
+            outputs : ARRAY[0..0] OF DINT := [own(a := 1, o => local)];
+            bits : ARRAY[0..0] OF BOOL := [flags.%Xlocal];
+        END_VAR
+        METHOD own : DINT
+        VAR_INPUT
+            a : DINT;
+        END_VAR
+        VAR_OUTPUT
+            o : DINT;
+        END_VAR
+        END_METHOD
+        END_FUNCTION_BLOCK
+        ",
+    );
+
+    insta::assert_snapshot!(print(find_impl_stmts(&project, "Foo__ctor")), @r"
+    Base__ctor(self.__Base)
+    Inner__ctor(self.inner)
+    __Foo_methods__ctor(self.methods)
+    self.methods[0] := self.own(self.local)
+    self.methods[1] := self.inner.get()
+    __Foo_keywords__ctor(self.keywords)
+    self.keywords[0] := self.local
+    self.keywords[1] := self.__Base.inherited
+    __Foo_outputs__ctor(self.outputs)
+    self.outputs[0] := self.own(a := 1, o => self.local)
+    __Foo_bits__ctor(self.bits)
+    self.bits[0] := self.flags.self.local
+    self.__Base.__vtable := ADR(__vtable_Foo_instance)
+    ");
+}
+
 /// Verify that an array literal assignment inside the body of a control statement is lowered.
 #[test]
 fn array_literal_in_control_statement_body_is_lowered() {

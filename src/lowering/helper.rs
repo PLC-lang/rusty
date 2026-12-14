@@ -4,8 +4,8 @@ use crate::index::{Index, VariableIndexEntry};
 use plc_ast::{
     ast::{
         Assignment, AstFactory, AstId, AstNode, AstStatement, BinaryExpression, CompilationUnit,
-        DataTypeDeclaration, Implementation, LinkageType, MultipliedStatement, Pou, PouType, ReferenceAccess,
-        ReferenceExpr, UnaryExpression, Variable, VariableBlock,
+        DataTypeDeclaration, DirectAccess, Implementation, LinkageType, MultipliedStatement, Pou, PouType,
+        ReferenceAccess, ReferenceExpr, UnaryExpression, Variable, VariableBlock,
     },
     literals::{Array, AstLiteral},
     provider::IdProvider,
@@ -229,19 +229,39 @@ fn qualify_local_references(
     index: &Index,
     mut id_provider: IdProvider,
 ) -> AstNode {
+    // `THIS^` is the constructed instance
+    if node.is_this_deref() {
+        return create_member_reference_with_location(base_ident, id_provider, None, node.get_location());
+    }
+
     match node.get_stmt() {
-        // Handle CallStatement: REF(i) where i needs qualification
+        // Handle CallStatement: `REF(i)` where i needs qualification, `get()` where get is a method
         AstStatement::CallStatement(call) => {
+            let qualified_operator =
+                qualify_call_operator(&call.operator, base_ident, pou_name, index, id_provider.clone());
             let qualified_params = call.parameters.as_ref().map(|params| {
                 Box::new(qualify_local_references(params, base_ident, pou_name, index, id_provider.clone()))
             });
 
             AstNode::new(
                 AstStatement::CallStatement(plc_ast::ast::CallStatement {
-                    operator: call.operator.clone(),
+                    operator: Box::new(qualified_operator),
                     parameters: qualified_params,
                 }),
                 id_provider.next_id(),
+                node.get_location(),
+            )
+        }
+
+        // `SUPER^` is the instance of the base class inside the constructed instance
+        AstStatement::Super(Some(_)) => {
+            let Some(base_class) = index.find_pou(pou_name).and_then(|pou| pou.get_super_class()) else {
+                return node.clone();
+            };
+            create_member_reference_with_location(
+                &format!("__{base_class}"),
+                id_provider.clone(),
+                Some(create_member_reference(base_ident, id_provider.clone(), None)),
                 node.get_location(),
             )
         }
@@ -305,6 +325,18 @@ fn qualify_local_references(
                 ReferenceAccess::Index(subscript) => ReferenceAccess::Index(Box::new(
                     qualify_local_references(subscript, base_ident, pou_name, index, id_provider.clone()),
                 )),
+                // `a.%Xi` reads `i`
+                ReferenceAccess::Member(member)
+                    if matches!(member.get_stmt(), AstStatement::DirectAccess(_)) =>
+                {
+                    ReferenceAccess::Member(Box::new(qualify_local_references(
+                        member,
+                        base_ident,
+                        pou_name,
+                        index,
+                        id_provider.clone(),
+                    )))
+                }
                 _ => access.clone(),
             };
             AstNode::new(
@@ -326,6 +358,13 @@ fn qualify_local_references(
                 node.get_location(),
                 node.get_id(),
             )
+        }
+
+        // Handle bit access: `%Xi` where i needs qualification
+        AstStatement::DirectAccess(DirectAccess { access, index: bit_index }) => {
+            let qualified_index =
+                qualify_local_references(bit_index, base_ident, pou_name, index, id_provider.clone());
+            AstFactory::create_direct_access(*access, qualified_index, node.get_id(), node.get_location())
         }
 
         // Handle MultipliedStatement: `3(x)` where x needs qualification
@@ -359,12 +398,18 @@ fn qualify_local_references(
             )
         }
 
-        // Handle Assignment: `field := x` inside a struct literal names the field on the left,
-        // only the value on the right needs qualification
+        // Handle Assignment: `field := x` inside a struct literal and `param := x` or `param => x`
+        // in a call name the field or the parameter on the left, only the right side needs
+        // qualification
         AstStatement::Assignment(Assignment { left, right }) => {
             let qualified_right =
                 qualify_local_references(right, base_ident, pou_name, index, id_provider.clone());
             AstFactory::create_assignment(left.as_ref().clone(), qualified_right, node.get_id())
+        }
+        AstStatement::OutputAssignment(Assignment { left, right }) => {
+            let qualified_right =
+                qualify_local_references(right, base_ident, pou_name, index, id_provider.clone());
+            AstFactory::create_output_assignment(left.as_ref().clone(), qualified_right, node.get_id())
         }
 
         // Handle ExpressionList: qualify each element
@@ -394,6 +439,37 @@ fn qualify_local_references(
         // For other statement types, return as-is
         _ => node.clone(),
     }
+}
+
+/// Qualifies the operator of a call. A method of the POU (`get()`) and a call that starts at a
+/// variable of the POU (`inst.get()`, `inst()`) need the base identifier. A function, and the
+/// repeat count of `(N)(x)`, stay as they are.
+fn qualify_call_operator(
+    operator: &AstNode,
+    base_ident: &str,
+    pou_name: &str,
+    index: &Index,
+    mut id_provider: IdProvider,
+) -> AstNode {
+    let AstStatement::ReferenceExpr(ReferenceExpr { access, base }) = operator.get_stmt() else {
+        return operator.clone();
+    };
+
+    let is_own_method = base.is_none()
+        && operator.get_flat_reference_name().is_some_and(|name| index.find_method(pou_name, name).is_some());
+    if !is_own_method {
+        return qualify_local_references(operator, base_ident, pou_name, index, id_provider);
+    }
+
+    let qualified_base = create_member_reference(base_ident, id_provider.clone(), None);
+    AstNode::new(
+        AstStatement::ReferenceExpr(ReferenceExpr {
+            access: access.clone(),
+            base: Some(Box::new(qualified_base)),
+        }),
+        id_provider.next_id(),
+        operator.get_location(),
+    )
 }
 
 /// Returns `true` if the node is the bare name `name`, without a base.

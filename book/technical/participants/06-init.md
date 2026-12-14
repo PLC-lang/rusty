@@ -139,7 +139,7 @@ An array whose element type has a constructor gets a loop that constructs every 
 
 An array of a built-in type gets an empty constructor. An array literal that is not constant, such as `[five(), 2]`, cannot be static data: the participant assigns it in the constructor and removes it from the declaration, so codegen emits zeros for the global. A constant array literal stays in the declaration and is additionally assigned in the constructor, from the version the constant evaluator folded.
 
-The elements of a literal that is not constant can read the instance. A name that is a `VAR`, `VAR_INPUT`, or `VAR_OUTPUT` member of the POU is qualified with `self.`, also as an operand of an expression, a call argument, an array index, the base of a member access, or a member value of a struct literal:
+The elements of a literal that is not constant can read the instance. A name that is a `VAR`, `VAR_INPUT`, or `VAR_OUTPUT` member of the POU is qualified with `self.`, also as an operand of an expression, a call argument (positional, named, or an output argument with `=>`), an array index, the index of a bit access, the base of a member access, or a member value of a struct literal. The operator of a call is qualified when it is a method of the POU or starts at a member: `get()` becomes `self.get()`, and `inner.get()` becomes `self.inner.get()`. A property read is such a call, because the property lowering has replaced it by its getter. `THIS^` becomes `self`, and `SUPER^` becomes the base member, `self.__Base`.
 
 ```diff
  FUNCTION_BLOCK Ramp
@@ -161,7 +161,7 @@ The elements of a literal that is not constant can read the instance. A name tha
 +END_FUNCTION
 ```
 
-The qualification does not reach the name of a called method, an output argument (`=>`), the operand of a typed cast such as `DINT#start`, or a variable index of a bit access; an element that needs one of these fails in codegen. The assignments keep the order of the declarations, so an element that names a variable declared after the array reads that variable before the constructor has assigned it.
+The qualification does not reach the operand of a typed cast such as `DINT#start`; an element that needs it fails in codegen. A `VAR_TEMP` or `VAR_IN_OUT` variable is not stored in the instance, so a constructor cannot read it; its name stays unqualified, and validation reports it as an unresolved reference (E048). The assignments keep the order of the declarations. An element that names a variable declared after the array reads that variable before the constructor has assigned it, and a method that an element calls runs on an instance whose later members do not have their initial values yet.
 
 ### Stack variables
 
