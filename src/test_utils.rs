@@ -332,6 +332,9 @@ pub mod tests {
             return diagnostics;
         }
 
+        // Desugar loops as the pipeline does before annotation, so validation sees the lowered loops.
+        LoopDesugarer::new(ctxt.provider()).desugar(std::slice::from_mut(&mut unit));
+
         let (mut index, ..) = evaluate_constants(index);
         let (mut annotations, ..) = TypeAnnotator::visit_unit(&index, &unit, ctxt.provider());
         index.import(std::mem::take(&mut annotations.new_index));
