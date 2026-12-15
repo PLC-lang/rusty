@@ -207,7 +207,7 @@ In a function, `VAR_IN_OUT` and `VAR_OUTPUT` parameters are pointers, and an agg
 
 Functions are created in two passes, like structs: first a declaration for every POU the unit depends on, including POUs from other units, then the bodies of the POUs declared in this unit. If `scale` were in a second file, the module of `main` would contain `declare i32 @scale(i32, i16, ptr, ptr)` with no body.
 
-A body starts by making every variable addressable, so the statements can treat both kinds alike. A function copies each argument into a stack slot and starts its return variable at zero; a stateful POU computes one pointer per member into the instance:
+A body starts by making every variable addressable, so the statements can treat both kinds alike. A function copies each argument into a stack slot, starts its return variable at zero, and starts each output at its initial value, or zero, through the address the caller passed (a variable length array output keeps the caller's bounds, and a `REFERENCE TO` or alias output is bound by the body, so neither is reset); a stateful POU computes one pointer per member into the instance:
 
 ```llvm
 define i32 @scale(i32 %0, i16 %1, ptr %2, ptr %3) {
@@ -222,6 +222,8 @@ entry:
   %overflow = alloca ptr              ; output: same
   store ptr %3, ptr %overflow
   store i32 0, ptr %scale             ; the return variable starts at zero
+  %4 = load ptr, ptr %overflow        ; the output starts at zero, in the caller's variable
+  store i8 0, ptr %4
   ...
   %scale_ret = load i32, ptr %scale   ; read the return variable
   ret i32 %scale_ret                  ; and return it
@@ -289,9 +291,9 @@ Whenever a value flows into a place of a different type, codegen compares the an
 store i8 %2, ptr %sintVar                ; write sintVar
 ```
 
-Literals are created directly in the hinted type, so `factor := 3` for an `INT` parameter produces `i16 3` and no cast.
+A numeric literal is created directly in its hinted type, so `factor := 3` for an `INT` parameter produces `i16 3` and no cast. When the hint is of another type class, such as `REAL` for an integer literal, the literal is created in its own type and converted like any other value.
 
-Binary and unary expressions become the matching integer or float instruction. Comparisons produce an `i1`, which is widened to `i8` because that is the width of `BOOL`; where a branch needs a condition, the `i8` is compared against zero to get an `i1` back. For `overflow := scale > 100`:
+Binary and unary expressions become the matching integer or float instruction. For `/`, `MOD`, and the relational operators the integer instruction depends on the signedness of the promoted operand type: a signed type gives `sdiv`, `srem`, and `icmp sgt`, an unsigned type, such as `UDINT` or `DWORD`, gives `udiv`, `urem`, and `icmp ugt`. Comparisons produce an `i1`, which is widened to `i8` because that is the width of `BOOL`; where a branch needs a condition, the `i8` is compared against zero to get an `i1` back. For `overflow := scale > 100`:
 
 ```llvm
 %tmpVar5 = icmp sgt i32 %load_scale4, 100   ; scale > 100, as i1
@@ -316,7 +318,7 @@ call void @llvm.memcpy.p0.p0.i32(ptr align 1 %text, ptr align 1 @utf08_literal_1
 
 ### Calls to functions
 
-Codegen places named and positional arguments in parameter order and fills omitted parameters with defaults. It passes scalar inputs by value and `VAR_IN_OUT` and `VAR_OUTPUT` arguments by address. The callee writes through these addresses. For `i := scale(i, factor := 3, total := counter, overflow => flag)`:
+Codegen places named and positional arguments in parameter order. A parameter without an argument, which validation allows for a trailing input with a default of a function and for any input or output of a method but never for a `VAR_IN_OUT` or a `REFERENCE TO` input, and an output whose argument is written empty (`overflow =>`), gets its default, or zero; a by-address parameter then receives a temporary holding that value. It passes scalar inputs by value and `VAR_IN_OUT` and `VAR_OUTPUT` arguments by address. The callee writes through these addresses. For `i := scale(i, factor := 3, total := counter, overflow => flag)`:
 
 ```llvm
 %call = call i32 @scale(i32 %load_i, i16 3, ptr @counter, ptr %flag)   ; value, factor, address of total, address of overflow
@@ -353,7 +355,7 @@ continue:
 
 ### `CASE`
 
-`CASE` becomes a `switch` for literal labels and a chain of comparisons for range labels. The enum variants are constants, so both labels end up in the switch:
+`CASE` becomes a `switch` for literal labels and a chain of comparisons for range labels. A range label compares the selector with its bounds by the signedness of the selector's type, so `11..254` on a `USINT` uses `icmp uge` and `icmp ule`. The enum variants are constants, so both labels end up in the switch:
 
 ```llvm
   switch i32 %load_speed, label %else [   ; no label matched: ELSE (empty here)
@@ -396,6 +398,8 @@ entry:
 
 `main__ctor` receives the instance, calls the constructor of the embedded `Buffer`, and stores the initial values of `i` and `text`. The unit constructor calls it for the global instance, and the `llvm.global_ctors` entry runs the unit constructor before the program starts.
 
+Cleanup works the same way in the other direction. For a type that declares `FB_EXIT` or holds an instance of such a type, the init participant created a destructor with a `__dtor` suffix, and for a unit whose programs or globals need cleanup a unit destructor. Codegen registers the unit destructor in `llvm.global_dtors` with the same priority, so it runs when the program ends or the shared library is unloaded. The example declares no `FB_EXIT`, so it has neither.
+
 > [!NOTE]
 > The unoptimized IR includes redundant work. It computes unused member pointers, repeats some initialization, and emits offset arithmetic such as multiplication by one. LLVM removes much of this at `-O1` and above. Method table members remain part of function block layouts.
 
@@ -406,6 +410,8 @@ For an object file, LLVM runs its optimization passes at the chosen `-O` level a
 
 > [!NOTE]
 > `-Onone` is not free of optimization: the backend still runs at level `Less`, for example for stack coloring, and can interleave the instructions of neighbouring statements. So that a debugger still stops once per statement, in source order, the debug builder marks the last side effect of each statement (a store, a call, or a branch) with LLVM's Key Instructions metadata, and LLVM sets `is_stmt` only there.
+>
+> The backend at `Less` also deletes and merges stores, for example a store that the next statement overwrites before any load. A statement whose instructions are all gone has no `is_stmt` row left, so a debugger cannot stop on it, and the key instruction cannot help. At `-Onone`, the debug builder therefore also makes a key instruction `volatile` when it is a store at a source line. The backend keeps a volatile store and its order, so every statement that ends in a store keeps its row; calls keep theirs anyway, and branches are not covered. Only these stores lose their optimizations, and a value the next statement needs is loaded again instead of reused from a register.
 
 
 ## Where it lives

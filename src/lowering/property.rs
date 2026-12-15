@@ -9,6 +9,9 @@
 //!     PROPERTY_GET foo: DINT
 //!         // ...
 //!         foo := <expr>;
+//!         IF <condition> THEN
+//!             RETURN;
+//!         END_IF
 //!         // ...
 //!     END_PROPERTY
 //!
@@ -31,6 +34,10 @@
 //!
 //!         // ...
 //!         foo := <expr>;
+//!         IF <condition> THEN
+//!             __get_foo := foo; // Patched in by the lowerer
+//!             RETURN;
+//!         END_IF
 //!         // ...
 //!         __get_foo := foo; // Patched in by the lowerer
 //!     END_METHOD
@@ -90,6 +97,14 @@ pub struct PropertyLowerer {
     pub diagnostics: Vec<Diagnostic>,
 }
 
+/// Inserts `__get_<property> := <property>` before every RETURN of a getter, so that an early RETURN
+/// returns the current value of the property variable
+struct GetterReturnLowerer {
+    id_provider: IdProvider,
+    return_name: String,
+    property_name: String,
+}
+
 impl PropertyLowerer {
     pub fn new(id_provider: IdProvider) -> PropertyLowerer {
         PropertyLowerer { id_provider, annotations: None, diagnostics: Vec::new() }
@@ -106,7 +121,7 @@ impl PropertyLowerer {
         // Lower properties defined in a POU (e.g. a FUNCTION_BLOCK).
         for pou in &mut unit.pous {
             for property in &mut pou.properties {
-                let (pous, impls) = lower_to_pou(self.id_provider.clone(), &pou.name, property);
+                let (pous, impls) = lower_to_pou(self.id_provider.clone(), &pou.name, pou.linkage, property);
 
                 local_pous.extend(pous);
                 local_impls.extend(impls);
@@ -116,7 +131,12 @@ impl PropertyLowerer {
         // Lower properties defined in an interface.
         for interface in &mut unit.interfaces {
             for property in &mut interface.properties {
-                let (pous, _) = lower_to_pou(self.id_provider.clone(), &interface.ident.name, property);
+                let (pous, _) = lower_to_pou(
+                    self.id_provider.clone(),
+                    &interface.ident.name,
+                    interface.linkage,
+                    property,
+                );
 
                 interface.methods.extend(pous);
             }
@@ -236,10 +256,33 @@ impl AstVisitorMut for PropertyLowerer {
     }
 }
 
+impl AstVisitorMut for GetterReturnLowerer {
+    fn visit_statement_list(&mut self, stmts: &mut Vec<AstNode>) {
+        let mut lowered = Vec::with_capacity(stmts.len());
+
+        for mut node in std::mem::take(stmts) {
+            self.visit(&mut node);
+
+            if matches!(node.stmt, AstStatement::ReturnStatement(_)) {
+                lowered.push(create_internal_assignment(
+                    &mut self.id_provider,
+                    self.return_name.as_str(),
+                    self.property_name.as_str(),
+                ));
+            }
+
+            lowered.push(node);
+        }
+
+        *stmts = lowered;
+    }
+}
+
 /// The actual logic for lowering properties into methods and their implementations counterpart
 pub fn lower_to_pou(
     mut provider: IdProvider,
     parent: &str,
+    linkage: LinkageType,
     property: &mut PropertyBlock,
 ) -> (Vec<Pou>, Vec<Implementation>) {
     let mut pous = Vec::new();
@@ -266,7 +309,7 @@ pub fn lower_to_pou(
             name_location: location.clone(),
             poly_mode: None,
             generics: Vec::new(),
-            linkage: LinkageType::Internal,
+            linkage,
             super_class: None,
             interfaces: Vec::new(),
             is_const: false,
@@ -311,6 +354,12 @@ pub fn lower_to_pou(
 
                 let name_lhs = format!("__{kind}_{name}");
 
+                GetterReturnLowerer {
+                    id_provider: provider.clone(),
+                    return_name: name_lhs.clone(),
+                    property_name: name.to_string(),
+                }
+                .visit_statement_list(&mut implementation.statements);
                 implementation.statements.push(create_internal_assignment(&mut provider, name_lhs, name));
             }
 
@@ -511,7 +560,17 @@ mod tests {
     }
 
     mod ast {
-        use crate::lowering::property::tests::{lower, lower_properties_to_pous};
+        use plc_ast::{ast::LinkageType, provider::IdProvider};
+        use plc_source::source_location::SourceLocationFactory;
+
+        use crate::{
+            lexer::lex_with_ids,
+            lowering::property::{
+                tests::{lower, lower_properties_to_pous},
+                PropertyLowerer,
+            },
+            parser::parse,
+        };
 
         #[test]
         fn get_is_lowered_to_method_with_local_variable_and_tail_return_statement() {
@@ -624,6 +683,105 @@ mod tests {
                 interfaces: [],
                 properties: [],
             }
+            "#);
+        }
+
+        #[test]
+        fn get_assigns_return_value_before_every_return_statement() {
+            let source = r"
+            FUNCTION_BLOCK fb
+                PROPERTY_GET foo: DINT
+                    IF TRUE THEN
+                        foo := 5;
+                        RETURN;
+                    END_IF
+                    foo := 6;
+                END_PROPERTY
+            END_FUNCTION_BLOCK
+            ";
+
+            let (unit, _) = lower_properties_to_pous(source);
+            insta::assert_debug_snapshot!(unit.implementations[1].statements, @r#"
+            [
+                IfStatement {
+                    blocks: [
+                        ConditionalBlock {
+                            condition: LiteralBool {
+                                value: true,
+                            },
+                            body: [
+                                Assignment {
+                                    left: ReferenceExpr {
+                                        kind: Member(
+                                            Identifier {
+                                                name: "foo",
+                                            },
+                                        ),
+                                        base: None,
+                                    },
+                                    right: LiteralInteger {
+                                        value: 5,
+                                    },
+                                },
+                                Assignment {
+                                    left: ReferenceExpr {
+                                        kind: Member(
+                                            Identifier {
+                                                name: "__get_foo",
+                                            },
+                                        ),
+                                        base: None,
+                                    },
+                                    right: ReferenceExpr {
+                                        kind: Member(
+                                            Identifier {
+                                                name: "foo",
+                                            },
+                                        ),
+                                        base: None,
+                                    },
+                                },
+                                ReturnStatement {
+                                    condition: None,
+                                },
+                                EmptyStatement,
+                            ],
+                        },
+                    ],
+                    else_block: [],
+                },
+                Assignment {
+                    left: ReferenceExpr {
+                        kind: Member(
+                            Identifier {
+                                name: "foo",
+                            },
+                        ),
+                        base: None,
+                    },
+                    right: LiteralInteger {
+                        value: 6,
+                    },
+                },
+                Assignment {
+                    left: ReferenceExpr {
+                        kind: Member(
+                            Identifier {
+                                name: "__get_foo",
+                            },
+                        ),
+                        base: None,
+                    },
+                    right: ReferenceExpr {
+                        kind: Member(
+                            Identifier {
+                                name: "foo",
+                            },
+                        ),
+                        base: None,
+                    },
+                },
+            ]
             "#);
         }
 
@@ -793,6 +951,72 @@ mod tests {
             assert_eq!(unit.pous[6].name, "fb.__set_baz");
             assert_eq!(unit.pous[7].name, "fb.__get_qux");
             assert_eq!(unit.pous[8].name, "fb.__set_qux");
+        }
+
+        #[test]
+        fn properties_take_the_linkage_of_their_parent_pou() {
+            let source = r"
+            FUNCTION_BLOCK fb
+                PROPERTY_GET foo: DINT END_PROPERTY
+                PROPERTY_SET foo: DINT END_PROPERTY
+            END_FUNCTION_BLOCK
+            ";
+
+            let id_provider = IdProvider::default();
+            let (mut unit, _) = parse(
+                lex_with_ids(source, id_provider.clone(), SourceLocationFactory::internal(source)),
+                LinkageType::Include,
+                "test.st",
+            );
+            PropertyLowerer::new(id_provider).properties_to_pous(&mut unit);
+
+            let pous = unit.pous.iter().map(|it| (it.name.as_str(), it.linkage)).collect::<Vec<_>>();
+            let impls =
+                unit.implementations.iter().map(|it| (it.name.as_str(), it.linkage)).collect::<Vec<_>>();
+            assert_eq!(
+                pous,
+                vec![
+                    ("fb", LinkageType::Include),
+                    ("fb.__get_foo", LinkageType::Include),
+                    ("fb.__set_foo", LinkageType::Include)
+                ]
+            );
+            assert_eq!(
+                impls,
+                vec![
+                    ("fb", LinkageType::Include),
+                    ("fb.__get_foo", LinkageType::Include),
+                    ("fb.__set_foo", LinkageType::Include)
+                ]
+            );
+        }
+
+        #[test]
+        fn interface_properties_take_the_linkage_of_their_interface() {
+            let source = r"
+            INTERFACE foo
+                PROPERTY_GET bar: DINT END_PROPERTY
+                PROPERTY_SET bar: DINT END_PROPERTY
+            END_INTERFACE
+            ";
+
+            let id_provider = IdProvider::default();
+            let (mut unit, _) = parse(
+                lex_with_ids(source, id_provider.clone(), SourceLocationFactory::internal(source)),
+                LinkageType::Include,
+                "test.st",
+            );
+            PropertyLowerer::new(id_provider).properties_to_pous(&mut unit);
+
+            let methods = unit.interfaces[0]
+                .methods
+                .iter()
+                .map(|it| (it.name.as_str(), it.linkage))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                methods,
+                vec![("foo.__get_bar", LinkageType::Include), ("foo.__set_bar", LinkageType::Include)]
+            );
         }
 
         #[test]

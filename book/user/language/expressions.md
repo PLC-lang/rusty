@@ -32,7 +32,7 @@ Note that the test for equality is a single `=`, because `:=` is the assignment.
 
 ## Boolean and bit operators
 
-`AND`, `OR`, `XOR`, and `NOT` do two jobs. On `BOOL` values they are the logical operators; on the bit string types they work bit by bit. `&` is another spelling of `AND`.
+`AND`, `OR`, `XOR`, and `NOT` do two jobs. On `BOOL` values they are the logical operators; on the bit string types and on integers they work bit by bit. `&` is another spelling of `AND`. Each of them, and `MOD` as well, also has a function form, such as `AND(a, b, c)`; see [Built-in Functions](../reference/built-in-functions.md#names-that-are-also-operators).
 
 ```iecst
 ready := motorOn AND NOT alarm;
@@ -69,7 +69,7 @@ So `a + b * c` multiplies first, and `x < 1 AND y > 2` compares first. A sign is
 
 ## Mixed types
 
-Precedence says how an expression is grouped. The types of its operands say in which type it is computed, and that type does not come from the target of the assignment. Every integer narrower than `DINT` is widened to `DINT` first, and a pair of different types is computed in the wider of the two. The result then moves to the target: a move to a wider type is silent, and a move to a narrower one compiles with a warning, because the value can change.
+Precedence says how an expression is grouped. The types of its operands say in which type it is computed, and that type does not come from the target of the assignment. Every integer narrower than `DINT` is widened to 32 bits first, to `UDINT` when both operands are unsigned and to `DINT` otherwise, and a pair of different types is computed in the wider of the two. An integer literal without a type prefix takes the type of the other operand when that type has 32 bits or more and the value fits it, so for a `UDINT` variable `u`, `u / 2` and `u > 5` are computed as `UDINT`. A literal too large for `DINT`, as in `u + 3000000000`, moves the operation to `ULINT`. A unary `-` widens its operand to a signed type: `-a` for a `USINT` `a` of 200 is the `DINT` -200, and the negation of an unsigned type of 32 bits or more is a `LINT`. The result then moves to the target: a move to a wider type is silent, and a move to a narrower one compiles with a warning, because the value can change.
 
 ```iecst
 VAR
@@ -84,6 +84,20 @@ d := i * j;   (* 60000, because the product is computed in 32 bits *)
 k := i * j;   (* -5536, the same product cut down to the 16 bits of k *)
 s := i;       (* warning[E067]: Implicit downcast from 'INT' to 'SINT'. *)
 ```
+
+A signed and an unsigned operand are computed in a signed type. When that type is no wider than the unsigned operand, a large unsigned value turns negative before the operation sees it. The compiler warns at that operand (E161), and when a signed result moves to an unsigned target (E160):
+
+```iecst
+VAR
+    signed: DINT := 1;
+    unsigned: UDINT := 3000000000;
+    smaller: BOOL;
+END_VAR
+
+smaller := signed < unsigned;   (* warning[E161]: Operand of type 'UDINT' is converted to 'DINT', which may change its sign. *)
+```
+
+The comparison is `FALSE`, because 3000000000 is read as the `DINT` -1294967296. Convert both operands to a type that holds both, such as `LINT`, when the values can be that large.
 
 An integer and a real mix the same way, and the expression is then computed in the real type. The [basic types](basic-types.md) chapter shows what each conversion costs.
 

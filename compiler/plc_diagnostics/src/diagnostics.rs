@@ -327,6 +327,32 @@ impl Diagnostic {
         .with_location(location)
     }
 
+    pub fn invalid_interface_binding<T>(
+        expected: &str,
+        received: &str,
+        hint: Option<&str>,
+        location: T,
+    ) -> Diagnostic
+    where
+        T: Into<SourceLocation>,
+    {
+        let message = format!("Type mismatch: expected type '{expected}' but received '{received}'");
+        let message = match hint {
+            Some(hint) => format!("{message}; {hint}"),
+            None => message,
+        };
+        Diagnostic::new(message).with_error_code("E126").with_location(location)
+    }
+
+    pub fn interface_binding_note<T>(binding: &str, expected: &str, location: T) -> Diagnostic
+    where
+        T: Into<SourceLocation>,
+    {
+        Diagnostic::new(format!("{binding} and needs a variable of type '{expected}'"))
+            .with_error_code("E159")
+            .with_location(location)
+    }
+
     pub fn invalid_direct_interface_call<T>(location: T) -> Diagnostic
     where
         T: Into<SourceLocation>,
@@ -533,6 +559,17 @@ impl Diagnostic {
             "Cannot determine a type for generic block `{block}`: no input decides its type"
         ))
         .with_error_code("E149")
+        .with_location(location)
+    }
+
+    pub fn invalid_execution_order<T>(location: T) -> Diagnostic
+    where
+        T: Into<SourceLocation>,
+    {
+        Diagnostic::new(
+            "Element has an execution order of 0, which is invalid; execution orders start at 1, the project may be corrupted",
+        )
+        .with_error_code("E158")
         .with_location(location)
     }
 }

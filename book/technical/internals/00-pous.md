@@ -134,7 +134,7 @@ pub struct ImplementationIndexEntry {
     /// The class or function block a method belongs to
     associated_class: Option<String>,
 
-    /// Program, Function, FunctionBlock, Class, Method, Action, or a generated constructor
+    /// Program, Function, FunctionBlock, Class, Method, Action, or a generated constructor or destructor
     implementation_type: ImplementationType,
 
     // ... other omitted fields
@@ -215,7 +215,7 @@ Inside the callee the return member is an ordinary variable: `scale := tmp` in `
 
 ## Lowering
 
-The index and the annotations above describe the POUs as the parser read them. Several participants then change the declarations, and each one runs the affected stages again before the next one sees the tree. The [polymorphism lowerer](../participants/03-polymorphism.md) adds method tables and a `__vtable` member to root classes and function blocks. Derived types access that member through the base inserted by the [inheritance lowerer](../participants/10-inheritance.md). The [init participant](../participants/06-init.md) creates constructors. The [aggregate-return lowerer](../participants/09-aggregate-return.md) adds result parameters for strings, arrays, and structs.
+The index and the annotations above describe the POUs as the parser read them. Several participants then change the declarations, and each one runs the affected stages again before the next one sees the tree. The [polymorphism lowerer](../participants/03-polymorphism.md) adds method tables and a `__vtable` member to root classes and function blocks. Derived types access that member through the base inserted by the [inheritance lowerer](../participants/10-inheritance.md). The [init participant](../participants/06-init.md) creates constructors, and destructors for the types that need cleanup. The [aggregate-return lowerer](../participants/09-aggregate-return.md) adds result parameters for strings, arrays, and structs.
 
 After lowering, `Counter` has four instance fields instead of three. `scratch` remains a stack variable. The unit also contains ten type and POU constructors of kind `Init`, plus one unit constructor.
 
@@ -273,7 +273,7 @@ entry:
 
 The `%this` slot provides the instance pointer for `THIS^` in function blocks and their methods and actions. Programs and classes do not get this slot. A method or action of `Counter` computes the same member pointers, so `reset` writes directly to the instance. An action also gets a fresh stack slot for each `VAR_TEMP` of its owner, so a temp never carries a value from one call to the next. A method cannot reach a `VAR_TEMP` of its owner at all.
 
-A function allocates stack slots for its parameters, locals, and return variable. It stores the incoming arguments in those slots, gives each local its initial value, and zeroes the return variable:
+A function allocates stack slots for its parameters, locals, and return variable. It stores the incoming arguments in those slots, gives each local its initial value, zeroes the return variable, and starts each output at its initial value, or zero, through the address the caller passed, except a variable length array, `REFERENCE TO`, or alias output, which keeps what the caller passed:
 
 ```llvm
 define i32 @scale(i32 %0, i16 %1, ptr %2, ptr %3) {
@@ -290,13 +290,15 @@ entry:
   %tmp = alloca i32, align 4
   store i32 0, ptr %tmp, align 4
   store i32 0, ptr %scale, align 4
+  %4 = load ptr, ptr %overflow, align 8
+  store i8 0, ptr %4, align 1
   ...
   %scale_ret = load i32, ptr %scale, align 4
   ret i32 %scale_ret
 }
 ```
 
-`count` and `overflow` hold pointers, and every access loads the pointer first and then the value behind it; that is the auto-dereference the resolver marked. Writing `overflow` writes the caller's `flag` directly.
+`count` and `overflow` hold pointers, and every access loads the pointer first and then the value behind it; that is the auto-dereference the resolver marked. Writing `overflow` writes the caller's `flag` directly, and the reset at entry has already written zero there, so `flag` holds the output's default even on a path that never assigns it.
 
 ### Calls
 

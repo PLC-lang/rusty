@@ -38,10 +38,9 @@ use crate::{
     },
     resolver::{AnnotationMap, AstAnnotations, StatementAnnotation},
     typesystem::{
-        self, is_same_type_class, DataType, DataTypeInformation, DataTypeInformationProvider, Dimension,
-        StringEncoding, VarArgs, DATE_AND_TIME_TYPE, DATE_TYPE, DEFAULT_STRING_LEN, DINT_TYPE,
-        LONG_DATE_AND_TIME_TYPE, LONG_DATE_TYPE, LONG_TIME_OF_DAY_TYPE, LONG_TIME_TYPE, TIME_OF_DAY_TYPE,
-        TIME_TYPE,
+        self, DataType, DataTypeInformation, DataTypeInformationProvider, Dimension, StringEncoding, VarArgs,
+        DATE_AND_TIME_TYPE, DATE_TYPE, DEFAULT_STRING_LEN, DINT_TYPE, LONG_DATE_AND_TIME_TYPE,
+        LONG_DATE_TYPE, LONG_TIME_OF_DAY_TYPE, LONG_TIME_TYPE, TIME_OF_DAY_TYPE, TIME_TYPE,
     },
 };
 
@@ -356,7 +355,7 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
         let const_expression = self
             .index
             // try to find a constant variable
-            .find_variable(None, &qualified_name.split('.').collect::<Vec<_>>())
+            .find_fully_qualified_variable(qualified_name)
             // or else try to find an enum element
             .or_else(|| self.index.find_enum_variant_by_qualified_name(qualified_name))
             // if this is no constant we have a problem
@@ -1322,22 +1321,16 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
         declared_parameter: Option<&VariableIndexEntry>,
     ) -> Result<BasicValueEnum<'ink>, CodegenError> {
         if argument.is_empty_statement() {
-            // Uninitialized var_output / var_in_out
+            // an explicitly empty by-ref argument gets an initialized temporary, like an omitted one
+            if let Some(parameter) = declared_parameter {
+                return self.generate_empty_expression(parameter);
+            }
             let v_type = self
                 .llvm_index
                 .find_associated_type(type_name)
                 .ok_or_else(|| Diagnostic::unknown_type(type_name, argument))?;
-
             let ptr_value = self.llvm.builder.build_alloca(v_type, "")?;
-            if let Some(p) = declared_parameter {
-                if let Some(initial_value) =
-                    self.get_initial_value(&p.initial_value, &self.get_parameter_type(p))
-                {
-                    let value = self.generate_expression(initial_value)?;
-                    self.llvm.builder.build_store(ptr_value, value)?;
-                }
-            }
-
+            self.llvm.builder.build_store(ptr_value, v_type.const_zero())?;
             return Ok(ptr_value.into());
         }
 
@@ -1357,10 +1350,9 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
             }
         };
 
-        // ...check if we can bitcast a reference to their hinted type
+        // ...wrap it into a fat pointer when the parameter is a variable length array
         if let Some(hint) = self.annotations.get_type_hint(argument, self.index) {
             let actual_type = self.annotations.get_type_or_void(argument, self.index);
-            let actual_type_info = self.index.find_elementary_pointer_type(&actual_type.information);
             let target_type_info = self.index.find_elementary_pointer_type(&hint.information);
 
             if target_type_info.is_vla() {
@@ -1375,23 +1367,10 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
                     self.annotations.get(argument)
                 );
             };
-
-            // From https://llvm.org/docs/LangRef.html#bitcast-to-instruction: The ‘bitcast’ instruction takes
-            // a value to cast, which must be a **non-aggregate** first class value, and a type to cast it to,
-            // which must also be a non-aggregate first class type.
-            if !actual_type_info.is_aggregate()
-                && !target_type_info.is_aggregate()
-                && actual_type_info != target_type_info
-            {
-                return Ok(self.llvm.builder.build_bit_cast(
-                    value,
-                    self.llvm_index.get_associated_type(hint.get_name())?,
-                    "",
-                )?);
-            }
         }
 
-        // ...otherwise no bitcasting was needed, thus return the generated element pointer as is
+        // ...otherwise the element pointer is passed as is: with opaque pointers a cast between
+        // pointer types is a no-op, and a cast to the value type is invalid
         Ok(value.into())
     }
 
@@ -1595,9 +1574,14 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
             .find_effective_type_info(parameter.get_type_name())
             .is_some_and(|it| it.is_reference_to());
 
+        // a missing argument gets its declared initial value, or zero
+        let initial_value = self.get_initial_value(&parameter.initial_value, &parameter_type_name);
+
         match declaration_type {
             ArgumentType::ByVal(..) if parameter_is_reference_to => {
+                // REFERENCE TO parameters expect an address; pass the address of a zeroed temporary
                 let ptr_value = self.llvm.builder.build_alloca(parameter_type, "")?;
+                self.llvm.builder.build_store(ptr_value, parameter_type.const_zero())?;
                 Ok(ptr_value.as_basic_value_enum())
             }
             ArgumentType::ByVal(..)
@@ -1605,36 +1589,25 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
             {
                 // Aggregate VAR_INPUT defaults are passed by reference in function signatures.
                 let ptr_value = self.llvm.builder.build_alloca(parameter_type, "")?;
-                if let Some(initial_value) =
-                    self.get_initial_value(&parameter.initial_value, &parameter_type_name)
-                {
-                    let value = self.generate_expression(initial_value)?;
-                    self.llvm.builder.build_store(ptr_value, value)?;
-                }
+                let value = match initial_value {
+                    Some(initial_value) => self.generate_expression(initial_value)?,
+                    None => parameter_type.const_zero(),
+                };
+                self.llvm.builder.build_store(ptr_value, value)?;
                 Ok(ptr_value.as_basic_value_enum())
             }
-            ArgumentType::ByVal(..) => {
-                if let Some(initial_value) =
-                    self.get_initial_value(&parameter.initial_value, &parameter_type_name)
-                {
-                    self.generate_expression(initial_value)
-                } else {
-                    let ptr_value = self.llvm.builder.build_alloca(parameter_type, "")?;
-                    let pointee = parameter_type;
-                    Ok(self.llvm.load_pointer(pointee, &ptr_value, "")?)
-                }
-            }
+            ArgumentType::ByVal(..) => match initial_value {
+                Some(initial_value) => self.generate_expression(initial_value),
+                None => Ok(parameter_type.const_zero()),
+            },
             _ => {
+                // by-ref parameters receive the address of an initialized temporary
                 let ptr_value = self.llvm.builder.build_alloca(parameter_type, "")?;
-
-                // if default value is given for an output
-                // we need to initialize the pointer value before returning
-                if let Some(initial_value) =
-                    self.get_initial_value(&parameter.initial_value, &parameter_type_name)
-                {
-                    let value = self.generate_expression(initial_value)?;
-                    self.llvm.builder.build_store(ptr_value, value)?;
-                }
+                let value = match initial_value {
+                    Some(initial_value) => self.generate_expression(initial_value)?,
+                    None => parameter_type.const_zero(),
+                };
+                self.llvm.builder.build_store(ptr_value, value)?;
                 Ok(ptr_value.as_basic_value_enum())
             }
         }
@@ -1699,9 +1672,8 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
                 .expect("POU type for parameter struct must exist");
             let pointer_to_param = self.build_parameter_struct_gep(pointee, param_context);
 
-            let parameter = self
-                .index
-                .find_parameter(param_context.declaring_pou, index)
+            let parameter_entry = self.index.find_parameter(param_context.declaring_pou, index);
+            let parameter = parameter_entry
                 .and_then(|var| self.index.find_effective_type_by_name(var.get_type_name()))
                 .map(|var| var.get_type_information())
                 .unwrap_or_else(|| self.index.get_void_type().get_type_information());
@@ -1710,11 +1682,19 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
                 //this is a VAR_IN_OUT assignment, so don't load the value, assign the pointer
                 //expression may be empty -> generate a local variable for it
                 let generated_exp = if expression.is_empty_statement() {
-                    let temp_type = self
-                        .llvm_index
-                        .find_associated_type(inner_type_name)
-                        .ok_or_else(|| Diagnostic::unknown_type(parameter.get_name(), expression))?;
-                    builder.build_alloca(temp_type, "empty_varinout")?.as_basic_value_enum()
+                    match parameter_entry {
+                        // the temporary starts at the parameter's default, or zero
+                        Some(parameter_entry) => self.generate_empty_expression(parameter_entry)?,
+                        None => {
+                            let temp_type = self
+                                .llvm_index
+                                .find_associated_type(inner_type_name)
+                                .ok_or_else(|| Diagnostic::unknown_type(parameter.get_name(), expression))?;
+                            let temp = builder.build_alloca(temp_type, "empty_varinout")?;
+                            builder.build_store(temp, temp_type.const_zero())?;
+                            temp.as_basic_value_enum()
+                        }
+                    }
                 } else {
                     self.generate_lvalue(expression)?.as_basic_value_enum()
                 };
@@ -2318,20 +2298,25 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
                 self.llvm.builder.build_int_compare(IntPredicate::NE, int_lvalue, int_rvalue, "tmpVar")?
             }
 
-            Operator::Less => {
-                self.llvm.builder.build_int_compare(IntPredicate::SLT, int_lvalue, int_rvalue, "tmpVar")?
-            }
+            Operator::Less | Operator::Greater | Operator::LessOrEqual | Operator::GreaterOrEqual => {
+                let Some(is_signed) = is_signed else {
+                    return Err(CodegenError::GenericError(
+                        "Sign information is required for integer comparison!".to_string(),
+                        SourceLocation::undefined(),
+                    ));
+                };
 
-            Operator::Greater => {
-                self.llvm.builder.build_int_compare(IntPredicate::SGT, int_lvalue, int_rvalue, "tmpVar")?
-            }
-
-            Operator::LessOrEqual => {
-                self.llvm.builder.build_int_compare(IntPredicate::SLE, int_lvalue, int_rvalue, "tmpVar")?
-            }
-
-            Operator::GreaterOrEqual => {
-                self.llvm.builder.build_int_compare(IntPredicate::SGE, int_lvalue, int_rvalue, "tmpVar")?
+                let predicate = match (operator, is_signed) {
+                    (Operator::Less, true) => IntPredicate::SLT,
+                    (Operator::Less, false) => IntPredicate::ULT,
+                    (Operator::Greater, true) => IntPredicate::SGT,
+                    (Operator::Greater, false) => IntPredicate::UGT,
+                    (Operator::LessOrEqual, true) => IntPredicate::SLE,
+                    (Operator::LessOrEqual, false) => IntPredicate::ULE,
+                    (_, true) => IntPredicate::SGE,
+                    (_, false) => IntPredicate::UGE,
+                };
+                self.llvm.builder.build_int_compare(predicate, int_lvalue, int_rvalue, "tmpVar")?
             }
             Operator::Xor => self.llvm.builder.build_xor(int_lvalue, int_rvalue, "tmpVar")?,
             Operator::And => self.llvm.builder.build_and(int_lvalue, int_rvalue, "tmpVar")?,
@@ -2418,18 +2403,10 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
         stmt: &AstNode,
         number: &str,
     ) -> Result<BasicValueEnum<'ink>, CodegenError> {
-        let type_hint = self.get_type_hint_for(stmt)?;
-        let actual_type = self.annotations.get_type_or_void(stmt, self.index);
-        let literal_type_name = if is_same_type_class(
-            type_hint.get_type_information(),
-            actual_type.get_type_information(),
-            self.index,
-        ) {
-            type_hint.get_name()
-        } else {
-            actual_type.get_name()
-        };
-        let literal_type = self.llvm_index.get_associated_type(literal_type_name)?;
+        let literal_type = self.annotations.get_literal_type(stmt, self.index).ok_or_else(|| {
+            Diagnostic::codegen_error(format!("no type hint available for {}", stmt.as_string()), stmt)
+        })?;
+        let literal_type = self.llvm_index.get_associated_type(literal_type.get_name())?;
         self.llvm.create_const_numeric(&literal_type, number, stmt.get_location())
     }
 

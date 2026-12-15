@@ -1,6 +1,9 @@
 use anyhow::{bail, Result};
 // Copyright (c) 2021 Ghaith Hachem and Mathias Rieder
-use clap::{ArgGroup, Parser, Subcommand};
+use clap::{
+    builder::{PossibleValuesParser, TypedValueParser},
+    ArgGroup, Parser, Subcommand,
+};
 use encoding_rs::Encoding;
 use log::LevelFilter;
 use plc_diagnostics::diagnostics::{diagnostics_registry::DiagnosticsConfiguration, Diagnostic};
@@ -24,7 +27,7 @@ pub struct PrefixMapArg {
     pub new: PathBuf,
 }
 
-#[derive(clap::ArgEnum, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LogLevel {
     Off,
     Error,
@@ -50,8 +53,12 @@ impl From<LogLevel> for LevelFilter {
 #[derive(Parser, Debug)]
 #[clap(
     group = ArgGroup::new("format"),
-    group = ArgGroup::new("relocation-model").args(&["fpic", "fno-pic"]),
+    group = ArgGroup::new("relocation-model").args(["fpic", "fno_pic"]),
     about = "IEC61131-3 Structured Text compiler powered by Rust & LLVM ",
+    name = "plc",
+    version,
+    long_version = crate::build::CLAP_LONG_VERSION,
+    propagate_version = true,
 )]
 #[clap(subcommand_negates_reqs = true)]
 #[clap(subcommand_precedence_over_arg = true)]
@@ -65,7 +72,7 @@ pub struct CompileParameters {
         global = true,
         help = "Set log verbosity (off, error, warn, info, debug, trace)",
         conflicts_with = "verbose",
-        arg_enum
+        value_enum
     )]
     pub log_level: Option<LogLevel>,
 
@@ -93,9 +100,6 @@ pub struct CompileParameters {
     )]
     pub print_ast_lowered: bool,
 
-    #[clap(long = "version", group = "format", global = true)]
-    pub build_info: bool,
-
     #[clap(
         long = "ir",
         group = "format",
@@ -110,7 +114,7 @@ pub struct CompileParameters {
     #[clap(
         long = "pic",
         group = "format",
-        conflicts_with = "fno-pic",
+        conflicts_with = "fno_pic",
         global = true,
         help = "[deprecated: use --shared --fpic] Emit a PIC shared object"
     )]
@@ -164,7 +168,7 @@ pub struct CompileParameters {
         name = "encoding",
         help = "The file encoding used to read the input-files, as defined by the Encoding Standard",
         global = true,
-        parse(try_from_str = parse_encoding),
+        value_parser = parse_encoding,
     )]
     pub encoding: Option<&'static Encoding>,
 
@@ -172,7 +176,7 @@ pub struct CompileParameters {
         name = "input-files",
         help = "Read input from <input-files>, may be a glob expression like 'src/**/*' or a sequence of files",
         // required = true,
-        min_values = 1
+        num_args = 1..
     )]
     // having a vec allows bash to resolve *.st itself
     pub input: Vec<String>,
@@ -211,7 +215,7 @@ pub struct CompileParameters {
         name = "generate-external-constructors",
         long,
         global = true,
-        help = "Generate constructor for units marked as {external} but not for any included files (with '-i') or any library. This is useful when compiling external libraries."
+        help = "Generate constructors and destructors for units marked as {external} but not for any included files (with '-i') or any library. This is useful when compiling external libraries."
     )]
     pub generate_external_constructors: bool,
 
@@ -219,7 +223,7 @@ pub struct CompileParameters {
         name = "constructors-only",
         long,
         global = true,
-        help = "Emit only compiler-generated constructors (no user-defined bodies). Implies --generate-external-constructors."
+        help = "Emit only compiler-generated constructors and destructors (no user-defined bodies). Implies --generate-external-constructors."
     )]
     pub constructors_only: bool,
 
@@ -230,7 +234,7 @@ pub struct CompileParameters {
         help = "[deprecated, use --hwmap-file] Generate Hardware configuration files to the given location.
     Format is detected by extension.
     Supported formats : json, toml",
-    parse(try_from_str = validate_config)
+    value_parser = validate_config
     ) ]
     pub hardware_config: Option<String>,
 
@@ -246,8 +250,7 @@ pub struct CompileParameters {
     <output>.hwmap.json. Format is detected by extension. Supported formats : json, toml.
     Note: when supplying a path, use `--hwmap-file=PATH` (the `=` is required);
     `--hwmap-file PATH` is rejected as a parse error.",
-        min_values = 0,
-        max_values = 1,
+        num_args = 0..=1,
         require_equals = true
     )]
     pub hwmap_file: Option<Option<String>>,
@@ -257,7 +260,7 @@ pub struct CompileParameters {
         long,
         short = 'O',
         help = "Optimization level",
-        arg_enum,
+        value_enum,
         default_value = "default",
         global = true
     )]
@@ -267,7 +270,7 @@ pub struct CompileParameters {
         name = "error-format",
         long,
         help = "Set format for error reporting",
-        arg_enum,
+        value_enum,
         default_value = "rich",
         global = true
     )]
@@ -344,8 +347,7 @@ pub struct CompileParameters {
         global = true,
         group = "dbg",
         conflicts_with = "debug",
-        max_values = 1,
-        possible_values = &["2", "3", "4", "5"],
+        value_parser = dwarf_version_parser(),
     )]
     pub gdwarf_version: Option<usize>,
 
@@ -357,8 +359,7 @@ pub struct CompileParameters {
         global = true,
         group = "dbg",
         conflicts_with = "debug-variables",
-        max_values = 1,
-        possible_values = &["2", "3", "4", "5"],
+        value_parser = dwarf_version_parser(),
     )]
     pub gdwarf_varinfo_version: Option<usize>,
 
@@ -370,7 +371,7 @@ pub struct CompileParameters {
         help = "Remap debug/source paths: rewrites paths starting with OLD to start with NEW. \
                 NEW is taken as a literal replacement (no current-directory expansion). \
                 Repeat to add more mappings; later occurrences win on equal-length matches.",
-        parse(try_from_str = parse_prefix_map)
+        value_parser = parse_prefix_map
     )]
     pub prefix_maps: Vec<PrefixMapArg>,
 
@@ -379,7 +380,7 @@ pub struct CompileParameters {
         value_name = "dir",
         global = true,
         help = "Override the DWARF compilation directory",
-        parse(try_from_str = parse_debug_compilation_dir)
+        value_parser = parse_debug_compilation_dir
     )]
     pub debug_compilation_dir: Option<PathBuf>,
 
@@ -389,7 +390,7 @@ pub struct CompileParameters {
         short = 'j',
         help = "Set the number of threads to use for the compilation",
         global = true,
-        parse(try_from_str = get_parallel_threads)
+        value_parser = get_parallel_threads
     )]
     pub threads: Option<Threads>,
 
@@ -443,7 +444,7 @@ pub enum SubCommands {
     ///
     Build {
         #[clap(
-            parse(try_from_str = validate_config)
+            value_parser = validate_config
         )]
         build_config: Option<String>,
 
@@ -458,7 +459,7 @@ pub enum SubCommands {
     /// Used to trigger a check, but not compile action.
     Check {
         #[clap(
-            parse(try_from_str = validate_config)
+            value_parser = validate_config
         )]
         build_config: Option<String>,
     },
@@ -478,7 +479,7 @@ pub enum SubCommands {
         option: ConfigOption,
 
         #[clap(
-            parse(try_from_str = validate_config)
+            value_parser = validate_config
         )]
         build_config: Option<String>,
     },
@@ -495,7 +496,7 @@ pub enum SubCommands {
     ///     Header : Generates the Header files
     Generate {
         #[clap(
-            parse(try_from_str = validate_config)
+            value_parser = validate_config
         )]
         build_config: Option<String>,
 
@@ -506,9 +507,9 @@ pub enum SubCommands {
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Subcommand)]
 pub enum ConfigOption {
-    #[clap(help = "Prints the plc.json's schema used for validation")]
+    #[clap(about = "Prints the plc.json's schema used for validation")]
     Schema,
-    #[clap(help = "Prints the configuration for the project")]
+    #[clap(about = "Prints the configuration for the project")]
     Diagnostics,
 }
 
@@ -525,7 +526,7 @@ pub enum GenerateOption {
         #[clap(
             name = "header-language",
             long,
-            arg_enum,
+            value_enum,
             help = "The language used to generate the header file. Currently supported language(s) are: C",
             default_value = "c"
         )]
@@ -551,6 +552,10 @@ impl SubCommands {
         };
         build_config.as_deref()
     }
+}
+
+fn dwarf_version_parser() -> impl TypedValueParser<Value = usize> {
+    PossibleValuesParser::new(["2", "3", "4", "5"]).try_map(|version| version.parse())
 }
 
 fn parse_encoding(encoding: &str) -> Result<&'static Encoding, String> {
@@ -827,7 +832,7 @@ mod cli_tests {
     use crate::cli::{ConfigOption, GenerateLanguage, GenerateOption};
 
     use super::{CompileParameters, SubCommands};
-    use clap::ErrorKind;
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
     use plc::{
         output::{FormatOption, RelocationPreference},
         ConfigFormat, ErrorFormat, OptimizationLevel,
@@ -1180,9 +1185,11 @@ mod cli_tests {
 
     #[test]
     fn cli_supports_version() {
-        match CompileParameters::parse(vec_of_strings!("input.st", "--version")) {
-            Ok(version) => assert!(version.build_info),
-            _ => panic!("expected the build info flag to be true"),
+        for flag in ["-V", "--version"] {
+            match CompileParameters::parse(vec_of_strings!("input.st", flag)) {
+                Ok(_) => panic!("expected version output, but found OK"),
+                Err(e) => assert_eq!(e.kind(), ErrorKind::DisplayVersion),
+            }
         }
     }
 
@@ -1469,28 +1476,25 @@ mod cli_tests {
     fn invalid_dwarf_version() {
         let error = CompileParameters::parse(vec_of_strings!("input.st", "--gdwarf", "1")).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidValue);
-        let inner = &error.info;
-        assert_eq!(inner[1], "1");
+        assert_eq!(error.get(ContextKind::InvalidValue), Some(&ContextValue::String("1".into())));
 
         let error =
             CompileParameters::parse(vec_of_strings!("input.st", "--gdwarf-variables", "99")).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidValue);
-        let inner = &error.info;
-        assert_eq!(inner[1], "99");
+        assert_eq!(error.get(ContextKind::InvalidValue), Some(&ContextValue::String("99".into())));
 
         let error = CompileParameters::parse(vec_of_strings!("input.st", "--gdwarf", "abc")).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::InvalidValue);
-        let inner = &error.info;
-        assert_eq!(inner[1], "abc");
+        assert_eq!(error.get(ContextKind::InvalidValue), Some(&ContextValue::String("abc".into())));
     }
 
     #[test]
     fn dwarf_version_override_arg_requries_value() {
         let error = CompileParameters::parse(vec_of_strings!("input.st", "--gdwarf")).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::EmptyValue);
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
 
         let error = CompileParameters::parse(vec_of_strings!("input.st", "--gdwarf-variables")).unwrap_err();
-        assert_eq!(error.kind(), ErrorKind::EmptyValue);
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
     }
 
     #[test]

@@ -63,6 +63,7 @@ pub struct Interface {
     pub methods: Vec<Pou>,
     pub extensions: Vec<Identifier>,
     pub properties: Vec<PropertyBlock>,
+    pub linkage: LinkageType,
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Hash, Serialize, Deserialize)]
@@ -413,6 +414,8 @@ pub enum PouType {
     },
     Init,
     ProjectInit,
+    Exit,
+    ProjectExit,
 }
 
 impl Display for PouType {
@@ -426,6 +429,8 @@ impl Display for PouType {
             PouType::Method { .. } => write!(f, "Method"),
             PouType::Init => write!(f, "Init"),
             PouType::ProjectInit => write!(f, "ProjectInit"),
+            PouType::Exit => write!(f, "Exit"),
+            PouType::ProjectExit => write!(f, "ProjectExit"),
         }
     }
 }
@@ -440,8 +445,13 @@ impl PouType {
         }
     }
 
-    pub fn is_function_method_or_init(&self) -> bool {
-        matches!(self, PouType::Function | PouType::Init | PouType::ProjectInit | PouType::Method { .. })
+    /// Returns true for the constructors and destructors that the compiler generates.
+    pub fn is_generated(&self) -> bool {
+        matches!(self, PouType::Init | PouType::ProjectInit | PouType::Exit | PouType::ProjectExit)
+    }
+
+    pub fn is_function_method_or_generated(&self) -> bool {
+        matches!(self, PouType::Function | PouType::Method { .. }) || self.is_generated()
     }
 
     pub fn is_stateful(&self) -> bool {
@@ -555,6 +565,10 @@ impl VariableBlockType {
 
     pub fn is_inout(&self) -> bool {
         matches!(self, VariableBlockType::InOut)
+    }
+
+    pub fn is_output(&self) -> bool {
+        matches!(self, VariableBlockType::Output)
     }
 }
 
@@ -835,6 +849,8 @@ pub enum DataType {
         name: Option<String>, //maybe empty for inline enums
         numeric_type: String,
         elements: AstNode, //a single Ref, or an ExpressionList with Refs
+        /// `true` when the declaration has no explicit numeric type and `numeric_type` holds the default.
+        numeric_type_is_default: bool,
     },
     SubRangeType {
         name: Option<String>,

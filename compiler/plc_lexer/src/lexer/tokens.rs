@@ -4,11 +4,10 @@ use plc_ast::ast::{DirectAccessType, HardwareAccessType};
 
 #[derive(Debug, PartialEq, Eq, Logos, Clone, Copy)]
 pub enum Token {
-    #[error]
     #[regex(r"\(\*", |lex| super::parse_comments(lex))]
     #[regex(r"/\*", |lex| super::parse_comments(lex))]
     #[regex(r"\{", |lex| super::parse_pragma(lex))]
-    #[regex(r"//.*", logos::skip)]
+    #[regex(r"//.*", logos::skip, allow_greedy = true)]
     #[regex(r"(?m)\r", logos::skip)]
     Error,
 
@@ -481,6 +480,12 @@ impl Token {
 
             Token::KeywordString | Token::KeywordWideString => &[BuiltinDatatype],
 
+            Token::OperatorAnd
+            | Token::OperatorOr
+            | Token::OperatorXor
+            | Token::OperatorModulo
+            | Token::OperatorNot => &[OperatorFunction],
+
             _ => &[],
         }
     }
@@ -494,4 +499,6 @@ pub enum TokenClass {
     ControlFlowJump,
     /// Built-in datatype keyword.
     BuiltinDatatype,
+    /// Operator keyword that also names a builtin function, e.g. `AND` in `AND(a, b)`.
+    OperatorFunction,
 }

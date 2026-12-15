@@ -7,6 +7,7 @@ use std::{
 };
 
 use crate::{
+    build,
     cli::{self, CompileParameters, ConfigOption, GenerateOption, SubCommands},
     get_project, CompileOptions, LinkOptions, LinkerScript,
 };
@@ -205,14 +206,7 @@ impl<T: SourceContainer> BuildPipeline<T> {
                 debug_compilation_dir: params.debug_compilation_dir.clone(),
                 single_module: params.single_module,
                 constructors_only: params.constructors_only,
-                // Resolved at *this crate's* build time via `build.rs`; if
-                // `RUSTY_BUILD_INFO` was not set we skip rather than embed a
-                // placeholder.
-                build_info: if params.fno_ident {
-                    None
-                } else {
-                    option_env!("RUSTY_BUILD_INFO").map(|info| format!("plc version {info}"))
-                },
+                build_info: (!params.fno_ident).then(ident),
             }
         })
     }
@@ -393,11 +387,6 @@ impl<T: SourceContainer> Pipeline for BuildPipeline<T> {
         {
             return self.print_config_options(options);
         }
-        if let Some(CompileParameters { build_info: true, .. }) = self.compile_parameters {
-            println!("{}", option_env!("RUSTY_BUILD_INFO").unwrap_or("version information unavailable"));
-            return Ok(());
-        }
-
         if let Some(CompileParameters { commands: Some(SubCommands::Explain { error }), .. }) =
             &self.compile_parameters
         {
@@ -481,7 +470,7 @@ impl<T: SourceContainer> Pipeline for BuildPipeline<T> {
     }
 
     fn parse(&mut self) -> Result<ParsedProject, Diagnostic> {
-        let project = ParsedProject::parse(&self.context, &self.project, &mut self.diagnostician)?;
+        let project = ParsedProject::parse(&mut self.context, &self.project, &mut self.diagnostician)?;
         Ok(project)
     }
 
@@ -597,6 +586,15 @@ impl<T: SourceContainer> Pipeline for BuildPipeline<T> {
     }
 }
 
+/// Identifies the compiler in the `.comment` section of compiled artifacts. Omits the build
+/// time so that rebuilding the same source with the same compiler gives identical artifacts.
+fn ident() -> String {
+    match build::SHORT_COMMIT {
+        "" => format!("plc version {}", build::PKG_VERSION),
+        commit => format!("plc version {} ({}, {commit})", build::PKG_VERSION, build::COMMIT_DATE),
+    }
+}
+
 fn write_header_file(generated_header: Box<dyn GeneratedHeader>) -> Result<(), Diagnostic> {
     if !generated_header.is_empty() {
         // Create the directories to the output path (if it is necessary to do so)
@@ -624,10 +622,19 @@ impl ParsedProject {
     /// Parses a giving project, transforming it to a `ParsedProject`
     /// Reports parsing diagnostics such as Syntax error on the fly
     pub fn parse<T: SourceContainer + Sync>(
-        ctxt: &GlobalContext,
+        ctxt: &mut GlobalContext,
         project: &Project<T>,
         diagnostician: &mut Diagnostician,
     ) -> Result<Self, Diagnostic> {
+        // Text locations of a CFC file point into its declaration, so slices must read that text
+        let declarations = ctxt
+            .sources_cfc()
+            .filter_map(|source| Some((source.get_location_str(), plc_cfc::declaration_text(source)?)))
+            .collect::<Vec<_>>();
+        for (path, text) in declarations {
+            ctxt.register_text(path, text);
+        }
+
         //TODO in parallel
         //Parse the source files
         let mut units = vec![];
@@ -1112,6 +1119,17 @@ impl GeneratedProject {
                 for lib in &link_options.libraries {
                     linker.add_lib(lib);
                 }
+
+                // A floating-point remainder becomes a call into libm, which a driver does not link
+                let is_final_link = matches!(
+                    link_options.format,
+                    FormatOption::Static | FormatOption::Shared | FormatOption::PIC | FormatOption::NoPIC
+                );
+                let is_linux = target_triple.as_str().to_string_lossy().contains("linux");
+                if is_final_link && is_linux && !link_options.no_libc {
+                    linker.add_math_library();
+                }
+
                 if let Some(sysroot) = self.target.get_sysroot() {
                     linker.add_sysroot(sysroot);
                 }

@@ -61,7 +61,7 @@ pub fn parse_file(
     //TODO: We should reduce the clone here
     diagnostician.register_file(source.get_location_str().to_string(), source.source.clone()); // TODO: Remove clone here, generally passing the GlobalContext instead of the actual source here or in the handle method should be sufficient
     if diagnostician.handle(&errors) == Severity::Error {
-        Err(Diagnostic::new("Compilation aborted due to critical parse errors").with_sub_diagnostics(errors))
+        Err(Diagnostic::new("Compilation aborted due to critical parse errors"))
     } else {
         Ok(unit)
     }
@@ -88,7 +88,7 @@ pub fn parse(mut lexer: ParseSession, lnk: LinkageType, file_name: &'static str)
             }
             KeywordInterface => {
                 // We ignore any method implementations in interfaces as we do not support default impls yet
-                let (interfaces, _) = parse_interface(&mut lexer);
+                let (interfaces, _) = parse_interface(&mut lexer, lnk);
                 unit.interfaces.push(interfaces);
             }
             KeywordVarGlobal => unit.global_vars.push(parse_variable_block(&mut lexer, linkage)),
@@ -183,7 +183,7 @@ fn parse_actions(
 }
 
 /// Parses an interface and its methods / properties
-fn parse_interface(lexer: &mut ParseSession) -> (Interface, Vec<Implementation>) {
+fn parse_interface(lexer: &mut ParseSession, linkage: LinkageType) -> (Interface, Vec<Implementation>) {
     let location_start = lexer.range().start;
     lexer.try_consume_or_report(KeywordInterface);
 
@@ -217,7 +217,7 @@ fn parse_interface(lexer: &mut ParseSession) -> (Interface, Vec<Implementation>)
         match lexer.token {
             KeywordMethod => {
                 if let Some((method, imp)) =
-                    parse_method(lexer, &name, DeclarationKind::Abstract, LinkageType::Internal, false)
+                    parse_method(lexer, &name, DeclarationKind::Abstract, linkage, false)
                 {
                     // This is temporary? At some point we'll support them but for now it's a diagnostic
                     if !imp.statements.is_empty() {
@@ -263,6 +263,7 @@ fn parse_interface(lexer: &mut ParseSession) -> (Interface, Vec<Implementation>)
             extensions,
             location: lexer.source_range_factory.create_range(location_start..location_end),
             properties: properties.into_values().collect(),
+            linkage,
         },
         implementations,
     )
@@ -313,9 +314,9 @@ fn parse_pou(
             PouType::Class => "a class name",
             PouType::Action => "an action name",
             PouType::Method { .. } => "a method name",
-            PouType::Init | PouType::ProjectInit => "a POU name",
+            PouType::Init | PouType::ProjectInit | PouType::Exit | PouType::ProjectExit => "a POU name",
         };
-        let (name, name_location) = expect_name_slot(lexer, pou_slot_label)
+        let (name, name_location) = parse_pou_name(lexer, linkage, pou_slot_label)
             .unwrap_or_else(|| ("".to_string(), SourceLocation::undefined()));
 
         let generics = parse_generics(lexer);
@@ -942,6 +943,21 @@ fn expect_name_slot(lexer: &mut ParseSession, slot_label: &'static str) -> Optio
     None
 }
 
+/// Consumes the name of a POU. A builtin may take the name of an operator keyword, e.g. `FUNCTION AND`,
+/// user code may not.
+fn parse_pou_name(
+    lexer: &mut ParseSession,
+    linkage: LinkageType,
+    slot_label: &'static str,
+) -> Option<(String, SourceLocation)> {
+    if linkage == LinkageType::BuiltIn && lexer.token.classes().contains(&TokenClass::OperatorFunction) {
+        let name = lexer.slice_and_advance();
+        return Some((name, lexer.last_location()));
+    }
+
+    expect_name_slot(lexer, slot_label)
+}
+
 fn parse_implementation(
     lexer: &mut ParseSession,
     linkage: LinkageType,
@@ -1232,6 +1248,7 @@ fn parse_type_reference_type_definition(
                         name,
                         numeric_type: referenced_type,
                         elements: AstFactory::create_expression_list(expressions, location, id),
+                        numeric_type_is_default: false,
                     }),
                     location: lexer.source_range_factory.create_range(start..end),
                     scope: lexer.scope.clone(),
@@ -1247,6 +1264,7 @@ fn parse_type_reference_type_definition(
                         name,
                         numeric_type: referenced_type,
                         elements: bounds.unwrap(),
+                        numeric_type_is_default: false,
                     }),
                     location: lexer.source_range_factory.create_range(start..end),
                     scope: lexer.scope.clone(),
@@ -1335,7 +1353,12 @@ fn parse_string_type_definition(
             // This looks like an enum definition with STRING/WSTRING as the type
             // Create an EnumType so validation can catch it as invalid
             Some(DataTypeDeclaration::Definition {
-                data_type: Box::new(DataType::EnumType { name, numeric_type: text, elements: size }),
+                data_type: Box::new(DataType::EnumType {
+                    name,
+                    numeric_type: text,
+                    elements: size,
+                    numeric_type_is_default: false,
+                }),
                 location,
                 scope: lexer.scope.clone(),
             })
@@ -1378,12 +1401,17 @@ fn parse_enum_type_definition(
     let elements = parse_any_in_region(lexer, vec![KeywordParensClose], parse_enum_elements)?;
     // Check for Codesys-style type specification after the enum list
     // TYPE COLOR : (...) DWORD;
-    let numeric_type =
-        if lexer.token == Identifier { lexer.slice_and_advance() } else { DINT_TYPE.to_string() };
+    let numeric_type_specified = lexer.token == Identifier;
+    let numeric_type = if numeric_type_specified { lexer.slice_and_advance() } else { DINT_TYPE.to_string() };
     let initializer = lexer.try_consume(KeywordAssignment).then(|| parse_expression(lexer));
     Some((
         DataTypeDeclaration::Definition {
-            data_type: Box::new(DataType::EnumType { name, elements, numeric_type }),
+            data_type: Box::new(DataType::EnumType {
+                name,
+                elements,
+                numeric_type,
+                numeric_type_is_default: !numeric_type_specified,
+            }),
             location: start.span(&lexer.last_location()),
             scope: lexer.scope.clone(),
         },

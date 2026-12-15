@@ -12,9 +12,9 @@ use std::{fmt::Debug, hash::Hash};
 use plc_ast::{
     ast::{
         self, flatten_expression_list, resolve_argument_slots, Allocation, Assignment, AstFactory, AstId,
-        AstNode, AstStatement, BinaryExpression, CompilationUnit, DataType, DataTypeDeclaration,
-        DirectAccessType, Identifier, Interface, JumpStatement, Operator, Pou, PouType, ReferenceAccess,
-        ReferenceExpr, TypeNature, UserTypeDeclaration, Variable,
+        AstNode, AstStatement, BinaryExpression, CallStatement, CompilationUnit, DataType,
+        DataTypeDeclaration, DirectAccessType, Identifier, Interface, JumpStatement, Operator, Pou, PouType,
+        ReferenceAccess, ReferenceExpr, TypeNature, UserTypeDeclaration, Variable,
     },
     control_statements::{AstControlStatement, ReturnStatement},
     literals::{Array, AstLiteral, StringValue},
@@ -31,13 +31,14 @@ use crate::{
     typesystem::{
         self, get_bigger_type, get_date_time_arithmetic, DataTypeInformation, DateTimeArithmetic,
         InternalType, StringEncoding, StructSource, BOOL_TYPE, BYTE_TYPE, DATE_AND_TIME_TYPE, DATE_TYPE,
-        DINT_TYPE, DWORD_TYPE, LINT_TYPE, LONG_DATE_AND_TIME_TYPE, LONG_DATE_TYPE, LONG_TIME_OF_DAY_TYPE,
-        LONG_TIME_TYPE, LREAL_TYPE, LWORD_TYPE, REAL_TYPE, TIME_OF_DAY_TYPE, TIME_TYPE, VOID_TYPE, WORD_TYPE,
+        DINT_SIZE, DINT_TYPE, DWORD_TYPE, LINT_TYPE, LONG_DATE_AND_TIME_TYPE, LONG_DATE_TYPE,
+        LONG_TIME_OF_DAY_TYPE, LONG_TIME_TYPE, LREAL_TYPE, LWORD_TYPE, REAL_TYPE, TIME_OF_DAY_TYPE,
+        TIME_TYPE, VOID_TYPE, WORD_TYPE,
     },
 };
 use crate::{
     index::{FxIndexMap, FxIndexSet, InterfaceIndexEntry},
-    typesystem::UDINT_TYPE,
+    typesystem::{UDINT_TYPE, ULINT_TYPE},
 };
 
 pub mod const_evaluator;
@@ -285,7 +286,9 @@ impl TypeAnnotator<'_> {
             &statement.get_location(),
             ctx.id_provider.clone(),
         );
-        self.visit_statement(ctx, &call);
+        // the operands are resolved already, visiting them again repeats the work for every nested operation
+        self.visit_call_operator(&call, ctx);
+        self.annotate_call_statement(&call, ctx);
         self.update_expected_types(self.index.get_type_or_panic(result_type), &call);
         self.annotate(statement, StatementAnnotation::ReplacementAst { statement: call });
         self.update_expected_types(self.index.get_type_or_panic(result_type), statement);
@@ -326,8 +329,8 @@ impl TypeAnnotator<'_> {
             ))
     }
 
+    /// annotates the arguments of a call, the arguments must be resolved already
     pub fn annotate_arguments(&mut self, operator: &AstNode, arguments_node: &AstNode, ctx: &VisitorContext) {
-        self.visit_statement(ctx, arguments_node);
         let arguments = flatten_expression_list(arguments_node);
 
         let pou_name = {
@@ -1091,6 +1094,23 @@ pub trait AnnotationMap {
 
     fn get_type<'i>(&'i self, s: &AstNode, index: &'i Index) -> Option<&'i typesystem::DataType> {
         self.get(s).and_then(|it| self.get_type_for_annotation(index, it))
+    }
+
+    /// The type in which a numeric literal is created: its type hint (its own type without a hint), or its own
+    /// type when the hint is of another type class. `None` when the literal has neither.
+    fn get_literal_type<'i>(
+        &'i self,
+        literal: &AstNode,
+        index: &'i Index,
+    ) -> Option<&'i typesystem::DataType> {
+        let type_hint = self.get_type_hint(literal, index).or_else(|| self.get_type(literal, index))?;
+        let actual_type = self.get_type_or_void(literal, index);
+        let is_same_class = typesystem::is_same_type_class(
+            type_hint.get_type_information(),
+            actual_type.get_type_information(),
+            index,
+        );
+        Some(if is_same_class { type_hint } else { actual_type })
     }
 
     fn get_type_for_annotation<'a>(
@@ -2260,16 +2280,26 @@ impl<'i> TypeAnnotator<'i> {
                         let bigger_type = if l_intrinsic_type.is_bool() && r_intrinsic_type.is_bool() {
                             left_type
                         } else {
-                            let ty = if left_type.is_bit() && right_type.is_bit() {
-                                right_type
-                            } else if l_intrinsic_type.is_unsigned_int() && r_intrinsic_type.is_unsigned_int()
-                            {
+                            let left_operand =
+                                get_literal_operand_type(self.index, &data.left, left_type, right_type);
+                            let right_operand =
+                                get_literal_operand_type(self.index, &data.right, right_type, left_type);
+                            let is_unsigned = |operand: &typesystem::DataType| {
+                                self.index
+                                    .get_intrinsic_type_by_name(operand.get_name())
+                                    .get_type_information()
+                                    .is_unsigned_int()
+                            };
+
+                            let ty = if left_operand.is_bit() && right_operand.is_bit() {
+                                right_operand
+                            } else if is_unsigned(left_operand) && is_unsigned(right_operand) {
                                 self.index.get_type_or_panic(UDINT_TYPE)
                             } else {
                                 self.index.get_type_or_panic(DINT_TYPE)
                             };
                             get_bigger_type(
-                                get_bigger_type(left_type, right_type, self.index),
+                                get_bigger_type(left_operand, right_operand, self.index),
                                 ty,
                                 self.index,
                             )
@@ -2343,11 +2373,16 @@ impl<'i> TypeAnnotator<'i> {
                 self.visit_statement(ctx, &data.value);
 
                 let statement_type = if data.operator == Operator::Minus {
-                    let inner_type =
-                        self.annotation_map.get_type_or_void(&data.value, self.index).get_type_information();
+                    let inner_type = self.annotation_map.get_type_or_void(&data.value, self.index);
+                    let negated_type = typesystem::get_negated_type(inner_type, self.index);
+                    let needs_widening = negated_type != inner_type;
+                    let negated_type = negated_type.clone(); // clone here, so we release the borrow on self
 
-                    //keep the same type but switch to signed
-                    typesystem::get_signed_type(inner_type, self.index).map(|it| it.get_name().to_string())
+                    // widen the operand before the negation, so that `-usint_value` cannot wrap
+                    if needs_widening {
+                        self.update_expected_types(&negated_type, &data.value);
+                    }
+                    Some(negated_type.get_name().to_string())
                 } else {
                     let inner_type = self
                         .annotation_map
@@ -2482,7 +2517,19 @@ impl<'i> TypeAnnotator<'i> {
             // function whose return value is itself dotted into (e.g. `someGlobalFn().m`).
             // Leaf resolution below still inherits `ctx`, preserving the call/assignment
             // asymmetry encoded in `call_operator_scopes`.
-            let base_ctx = ctx.with_resolving_strategy(ResolvingStrategy::default_scopes());
+            // The base of a cast (`Error#Timeout`) names a type, so types are tried first;
+            // otherwise a same-named enum variant (`Status.Error`) would win. The same holds for
+            // `Error.Timeout` when the lookup would only find such a variant.
+            let scopes = if matches!(access, ast::ReferenceAccess::Cast(_))
+                || self.is_enum_type_hidden_by_variant(access, base, ctx)
+            {
+                let mut scopes = vec![ResolvingStrategy::DataType];
+                scopes.extend(ResolvingStrategy::default_scopes());
+                scopes
+            } else {
+                ResolvingStrategy::default_scopes()
+            };
+            let base_ctx = ctx.with_resolving_strategy(scopes);
             self.visit_statement(&base_ctx, base);
         };
 
@@ -2524,7 +2571,7 @@ impl<'i> TypeAnnotator<'i> {
                 if let Some(base_type) = base.and_then(|base| self.annotation_map.get_type(base, self.index))
                 {
                     // if base is an enum, we need to look for members of this specific enum
-                    let optional_enum_qualifier = Some(qualifier.as_str()).filter(|_| base_type.is_enum());
+                    let optional_enum_qualifier = base_type.is_enum().then_some(qualifier.as_str());
                     if ctx.is_in_a_body() {
                         accept_cast_string_literal(&mut self.string_literals, base_type, target);
                     }
@@ -2615,6 +2662,39 @@ impl<'i> TypeAnnotator<'i> {
             .map(|it| it.is_const())
             .filter(|it| *it != ctx.constant)
             .unwrap_or(false)
+    }
+
+    /// Returns true for `Error.Timeout` when `Error` is an enum type with the variant `Timeout` and
+    /// the default lookup of `Error` finds an enum variant of the same name instead.
+    fn is_enum_type_hidden_by_variant(
+        &self,
+        access: &ReferenceAccess,
+        base: &AstNode,
+        ctx: &VisitorContext,
+    ) -> bool {
+        let (
+            ReferenceAccess::Member(member),
+            AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(name), base: None }),
+        ) = (access, base.get_stmt())
+        else {
+            return false;
+        };
+        let (Some(type_name), Some(variant)) =
+            (name.get_flat_reference_name(), member.get_flat_reference_name())
+        else {
+            return false;
+        };
+        let is_enum = |name: &str| self.index.find_type(name).is_some_and(|it| it.is_enum());
+
+        // `Error` must be an enum type with the variant `Timeout`
+        if !is_enum(type_name) || self.index.find_enum_variant(type_name, variant).is_none() {
+            return false;
+        }
+
+        // ...and the default lookup must find an enum variant, not a variable
+        let found = ResolvingStrategy::Variable.resolve_name(type_name, None, self.index, ctx, &self.scopes);
+        matches!(found, Some(StatementAnnotation::Variable { qualified_name, .. })
+            if qualified_name.rsplit_once('.').is_some_and(|(container, _)| is_enum(container)))
     }
 
     /// resolves the given reference, under the optional qualifier and returns the resulting
@@ -2739,10 +2819,18 @@ impl<'i> TypeAnnotator<'i> {
     }
 
     fn visit_call_statement(&mut self, statement: &AstNode, ctx: &VisitorContext) {
-        let (operator, parameters_stmt) = if let AstStatement::CallStatement(data, ..) = statement.get_stmt()
+        self.visit_call_operator(statement, ctx);
+        if let AstStatement::CallStatement(CallStatement { operator, parameters: Some(parameters) }) =
+            statement.get_stmt()
         {
-            (data.operator.as_ref(), data.parameters.as_deref())
-        } else {
+            let operator_qualifier = self.get_call_name(operator);
+            self.visit_statement(&ctx.with_lhs(operator_qualifier.as_str()), parameters);
+        }
+        self.annotate_call_statement(statement, ctx);
+    }
+
+    fn visit_call_operator(&mut self, statement: &AstNode, ctx: &VisitorContext) {
+        let AstStatement::CallStatement(CallStatement { operator, .. }) = statement.get_stmt() else {
             unreachable!("Always a call statement");
         };
         // #604 needed for recursive function calls
@@ -2750,13 +2838,18 @@ impl<'i> TypeAnnotator<'i> {
             &ctx.with_resolving_strategy(ResolvingStrategy::call_operator_scopes()),
             operator,
         );
-        let operator_qualifier = self.get_call_name(operator);
-        //Use the context without the is_call =true
-        //TODO why do we start a lhs context here???
-        let ctx = ctx.with_lhs(operator_qualifier.as_str());
-        if let Some(parameters) = parameters_stmt {
-            self.visit_statement(&ctx, parameters);
+    }
+
+    /// annotates a call whose operator and arguments are resolved already
+    fn annotate_call_statement(&mut self, statement: &AstNode, ctx: &VisitorContext) {
+        let (operator, parameters_stmt) = if let AstStatement::CallStatement(data, ..) = statement.get_stmt()
+        {
+            (data.operator.as_ref(), data.parameters.as_deref())
+        } else {
+            unreachable!("Always a call statement");
         };
+        let operator_qualifier = self.get_call_name(operator);
+        let ctx = ctx.with_lhs(operator_qualifier.as_str());
 
         if let Some(annotation) = builtins::get_builtin(&operator_qualifier).and_then(BuiltIn::get_annotation)
         {
@@ -3089,6 +3182,59 @@ fn to_variable_annotation(
         constant: v.is_constant() || constant_override,
         argument_type: v.get_declaration_type(),
         auto_deref: kind,
+    }
+}
+
+/// Returns the type an untyped integer literal `operand` takes next to `other_type`, which must have 32 bits
+/// or more. A literal that fits `DINT` takes the other type when its value fits it, so `udint_value / 2` stays
+/// unsigned. A larger literal moves to the 64-bit type of the same kind as the other type, so that
+/// `udint_value + 3000000000` is computed as `ULINT`. Next to a type narrower than `DINT`, or when the value
+/// does not fit, the literal keeps its own type.
+pub(crate) fn get_literal_operand_type<'i>(
+    index: &'i Index,
+    operand: &AstNode,
+    operand_type: &'i typesystem::DataType,
+    other_type: &'i typesystem::DataType,
+) -> &'i typesystem::DataType {
+    let AstStatement::Literal(AstLiteral::Integer(value)) = operand.get_stmt() else {
+        return operand_type;
+    };
+
+    let other = index.get_intrinsic_type_by_name(other_type.get_name());
+    let other_info = other.get_type_information();
+    let DataTypeInformation::Integer { size: other_size, semantic_size: None, .. } = other_info else {
+        return operand_type;
+    };
+    if *other_size < DINT_SIZE || other_info.is_character() || other_info.is_date_or_time_type() {
+        return operand_type;
+    }
+
+    // a literal wider than the other type takes the 64-bit type of the other type's kind
+    let literal_size = operand_type.get_type_information().get_size_in_bits(index).unwrap_or(DINT_SIZE);
+    let target = if literal_size <= *other_size {
+        other
+    } else {
+        match other.get_name() {
+            UDINT_TYPE => index.get_type_or_panic(ULINT_TYPE),
+            DWORD_TYPE => index.get_type_or_panic(LWORD_TYPE),
+            _ => return operand_type,
+        }
+    };
+    let DataTypeInformation::Integer { signed, size, .. } = target.get_type_information() else {
+        return operand_type;
+    };
+
+    // `1 << n` is 2 to the power of n: a signed 32-bit type holds -2147483648 (-(1 << 31)) up to
+    // 2147483647 ((1 << 31) - 1), an unsigned one 0 up to 4294967295 ((1 << 32) - 1)
+    let (min, max) = if *signed {
+        (-(1_i128 << (size - 1)), (1_i128 << (size - 1)) - 1)
+    } else {
+        (0, (1_i128 << size) - 1)
+    };
+    if (min..=max).contains(value) {
+        target
+    } else {
+        operand_type
     }
 }
 

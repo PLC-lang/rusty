@@ -1192,7 +1192,12 @@ fn this_in_method_call_chain() {
       store ptr %0, ptr %this, align [filtered]
       %__vtable = getelementptr inbounds nuw %FB_Test, ptr %0, i32 0, i32 0
       %deref = load ptr, ptr %this, align [filtered]
-      call void @FB_Test__Increment(ptr %deref)
+      %__vtable1 = getelementptr inbounds nuw %FB_Test, ptr %deref, i32 0, i32 0
+      %deref2 = load ptr, ptr %__vtable1, align [filtered]
+      %Increment = getelementptr inbounds nuw %__vtable_FB_Test, ptr %deref2, i32 0, i32 2
+      %1 = load ptr, ptr %Increment, align [filtered]
+      %deref3 = load ptr, ptr %this, align [filtered]
+      call void %1(ptr %deref3)
       ret void
     }
 
@@ -1937,8 +1942,13 @@ fn this_in_property_and_calling_method() {
       store i16 0, ptr %Value, align [filtered]
       store i16 0, ptr %FB_Test.__get_Value, align [filtered]
       %deref = load ptr, ptr %this, align [filtered]
-      %call = call i16 @FB_Test__DoubleX(ptr %deref)
-      store i16 %call, ptr %Value, align [filtered]
+      %__vtable1 = getelementptr inbounds nuw %FB_Test, ptr %deref, i32 0, i32 0
+      %deref2 = load ptr, ptr %__vtable1, align [filtered]
+      %DoubleX = getelementptr inbounds nuw %__vtable_FB_Test, ptr %deref2, i32 0, i32 1
+      %1 = load ptr, ptr %DoubleX, align [filtered]
+      %deref3 = load ptr, ptr %this, align [filtered]
+      %fnptr_call = call i16 %1(ptr %deref3)
+      store i16 %fnptr_call, ptr %Value, align [filtered]
       %load_Value = load i16, ptr %Value, align [filtered]
       store i16 %load_Value, ptr %FB_Test.__get_Value, align [filtered]
       %FB_Test____get_Value_ret = load i16, ptr %FB_Test.__get_Value, align [filtered]
@@ -2524,6 +2534,8 @@ fn fb_extension_with_output() {
       %outputValue = alloca ptr, align [filtered]
       store ptr %3, ptr %outputValue, align [filtered]
       store i16 0, ptr %foo.met1, align [filtered]
+      %4 = load ptr, ptr %outputValue, align [filtered]
+      store i16 0, ptr %4, align [filtered]
       %foo__met1_ret = load i16, ptr %foo.met1, align [filtered]
       ret i16 %foo__met1_ret
     }
@@ -2541,6 +2553,7 @@ fn fb_extension_with_output() {
       %1 = load ptr, ptr %met1, align [filtered]
       %deref3 = load ptr, ptr %this, align [filtered]
       %2 = alloca i16, align [filtered]
+      store i16 0, ptr %2, align [filtered]
       %fnptr_call = call i16 %1(ptr %deref3, i16 0, i16 0, ptr %2)
       ret void
     }
@@ -2726,14 +2739,16 @@ fn function_with_output_used_in_main_by_extension() {
       %outputValue = alloca ptr, align [filtered]
       store ptr %3, ptr %outputValue, align [filtered]
       store i16 0, ptr %foo.met1, align [filtered]
+      %4 = load ptr, ptr %outputValue, align [filtered]
+      store i16 0, ptr %4, align [filtered]
       %deref = load ptr, ptr %outputValue, align [filtered]
       %load_mandatoryInput = load i16, ptr %mandatoryInput, align [filtered]
-      %4 = sext i16 %load_mandatoryInput to i32
+      %5 = sext i16 %load_mandatoryInput to i32
       %load_optionalInput = load i16, ptr %optionalInput, align [filtered]
-      %5 = sext i16 %load_optionalInput to i32
-      %tmpVar = add i32 %4, %5
-      %6 = trunc i32 %tmpVar to i16
-      store i16 %6, ptr %deref, align [filtered]
+      %6 = sext i16 %load_optionalInput to i32
+      %tmpVar = add i32 %5, %6
+      %7 = trunc i32 %tmpVar to i16
+      store i16 %7, ptr %deref, align [filtered]
       %foo__met1_ret = load i16, ptr %foo.met1, align [filtered]
       ret i16 %foo__met1_ret
     }

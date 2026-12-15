@@ -37,7 +37,7 @@ flowchart LR
     style post_annotate fill:#bfdbfe,stroke:#000,stroke-width:1px,stroke-dasharray:4 3,color:#0f172a
 ```
 
-At `pre_index`, the participant converts accessor blocks into method declarations and bodies. The index registers these methods, and the resolver can find them.
+At `pre_index`, the participant converts accessor blocks into method declarations and bodies with the linkage of their POU or interface. The accessors of an included or `{external}` POU, or of an included interface, are therefore only declared, like its other methods. The index registers these methods, and the resolver can find them.
 
 At `post_annotate`, it reads property annotations. Each annotation names the getter or setter required by the access. The lowerer inserts the call and reruns annotation. It keeps the index because the declarations have not changed.
 
@@ -62,6 +62,8 @@ The getter uses the property name as a local result variable. The generated meth
 +    __get_scaled := scaled;
 +END_METHOD
 ```
+
+A `RETURN` in the getter body gets the same copy in front of it, also inside nested `IF`, `CASE`, and loop blocks, so an early return gives the value assigned until then.
 
 ### Setter to method
 

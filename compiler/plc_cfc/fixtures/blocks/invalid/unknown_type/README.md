@@ -4,5 +4,9 @@ classified and is rejected (E146).
 
 Illustrated:
 ```
-countIn --> in [counter?] out (0) --> countOut (1)
+              counter (1)
+            +------------+
+countIn --> | in     out | --> countOut (2)
+            +------------+
+            (unknown type: no POU named counter)
 ```

@@ -1,14 +1,39 @@
 //! Parses embedded structured-text fragments with the main compiler's parser.
 
-use plc::lexer;
+use plc::lexer::{self, Token, TokenClass};
 use plc::parser::{self, expressions_parser};
-use plc_ast::ast::{AstNode, CompilationUnit, LinkageType};
+use plc_ast::ast::{AstNode, AstStatement, CompilationUnit, LinkageType, ReferenceAccess, ReferenceExpr};
+use plc_ast::literals::{Array, AstLiteral};
+use plc_ast::mut_visitor::{AstVisitorMut, WalkerMut};
 use plc_ast::provider::IdProvider;
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::{SourceLocation, SourceLocationFactory};
 use plc_source::{SourceCode, SourceContainer};
 
 use crate::model::{Pou, PouKind};
+
+// Moves every node of a parsed tree to one location.
+struct Relocate(SourceLocation);
+
+impl AstVisitorMut for Relocate {
+    fn visit(&mut self, node: &mut AstNode) {
+        node.location = self.0.clone();
+
+        // The walker walks the operand of `(foo)` without visiting it, and skips
+        // the name of `.foo` and the elements of `[foo]`.
+        match &mut node.stmt {
+            AstStatement::ParenExpression(operand) => self.visit(operand),
+            AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Global(name), .. }) => {
+                self.visit(name);
+                node.walk(self)
+            }
+            AstStatement::Literal(AstLiteral::Array(Array { elements: Some(elements) })) => {
+                self.visit(elements)
+            }
+            _ => node.walk(self),
+        }
+    }
+}
 
 pub fn parse_expression(text: &str, ids: IdProvider) -> AstNode {
     let factory = SourceLocationFactory::internal(text);
@@ -17,11 +42,40 @@ pub fn parse_expression(text: &str, ids: IdProvider) -> AstNode {
     expressions_parser::parse_expression(&mut session)
 }
 
+// Whether `text` is a single operator keyword that names a builtin function, e.g. `AND`.
+pub fn is_operator_function(text: &str) -> bool {
+    let session = lexer::lex_with_ids(text, IdProvider::default(), SourceLocationFactory::internal(text));
+    session.token.classes().contains(&TokenClass::OperatorFunction) && session.peek() == Token::End
+}
+
+// Whether `text` is exactly one expression: it parses without errors, nothing
+// follows it, and it is no list such as `a, b`, assignment such as `a := 1`, or
+// array literal part such as `1..5` or `3(1)`.
+pub fn is_expression(text: &str) -> bool {
+    let mut session = lexer::lex_with_ids(text, IdProvider::default(), SourceLocationFactory::internal(text));
+    let node = expressions_parser::parse_expression(&mut session);
+
+    let statement = matches!(
+        node.get_stmt(),
+        AstStatement::ExpressionList(_)
+            | AstStatement::Assignment(_)
+            | AstStatement::OutputAssignment(_)
+            | AstStatement::RefAssignment(_)
+            | AstStatement::RangeStatement(_)
+            | AstStatement::MultipliedStatement(_)
+    );
+
+    session.diagnostics.is_empty() && session.token == Token::End && !statement
+}
+
 // A parsed expression relocated to where the network places it, so
 // diagnostics point at the diagram element rather than the parsed text.
+// Every node is relocated, not only the root: the parser locates nested nodes
+// within `text`, which no file contains, so diagnostics on them (e.g. an
+// unresolved `foo`) would print no location at all.
 pub fn parse_expression_at(text: &str, ids: IdProvider, location: &SourceLocation) -> AstNode {
     let mut node = parse_expression(text, ids);
-    node.location = location.clone();
+    Relocate(location.clone()).visit(&mut node);
     node
 }
 

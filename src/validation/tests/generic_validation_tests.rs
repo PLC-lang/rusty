@@ -325,6 +325,9 @@ fn any_real_allows_reals() {
 
 #[test]
 // with https://github.com/PLC-lang/rusty/issues/547 it should be possible to use ANY_REAL functions with INTs
+// An integer argument is converted to the float type the call resolves to, and integers that the float
+// cannot hold exactly warn that they may lose precision. The warning is intended for a generic ANY_REAL
+// function, but it is a known false positive for standard functions such as SQRT, which take integers.
 fn any_real_allows_ints() {
     let src = r"
         FUNCTION test<T : ANY_REAL> : INT VAR_INPUT x : T; END_VAR END_FUNCTION
@@ -341,7 +344,31 @@ fn any_real_allows_ints() {
     ";
 
     let diagnostics = parse_and_validate_buffered(src);
-    assert!(diagnostics.is_empty());
+    assert_snapshot!(diagnostics, @"
+    warning[E162]: Implicit conversion from 'DINT' to 'REAL' may lose precision.
+      ┌─ <internal>:6:58
+      │
+    6 │         FUNCTION func3  : INT VAR x : DINT; END_VAR test(x); END_FUNCTION
+      │                                                          ^ Implicit conversion from 'DINT' to 'REAL' may lose precision.
+
+    warning[E162]: Implicit conversion from 'LINT' to 'LREAL' may lose precision.
+      ┌─ <internal>:7:58
+      │
+    7 │         FUNCTION func4  : INT VAR x : LINT; END_VAR test(x); END_FUNCTION
+      │                                                          ^ Implicit conversion from 'LINT' to 'LREAL' may lose precision.
+
+    warning[E162]: Implicit conversion from 'UDINT' to 'REAL' may lose precision.
+       ┌─ <internal>:11:59
+       │
+    11 │         FUNCTION func7  : INT VAR x : UDINT; END_VAR test(x); END_FUNCTION
+       │                                                           ^ Implicit conversion from 'UDINT' to 'REAL' may lose precision.
+
+    warning[E162]: Implicit conversion from 'ULINT' to 'LREAL' may lose precision.
+       ┌─ <internal>:12:59
+       │
+    12 │         FUNCTION func8  : INT VAR x : ULINT; END_VAR test(x); END_FUNCTION
+       │                                                           ^ Implicit conversion from 'ULINT' to 'LREAL' may lose precision.
+    ");
 }
 
 #[test]
@@ -1678,10 +1705,50 @@ fn generic_call_with_formal_parameter() {
     21 │         myLocalNumber := FOO(x := 'INVALID TYPE NATURE'); // invalid type nature
        │                                   ^^^^^^^^^^^^^^^^^^^^^ Could not resolve generic type T with ANY_NUMBER
 
-    error[E037]: Invalid assignment: cannot assign 'STRING' to 'FUNCTION FOO < T: ANY_NUM >: T VAR_INPUT x: T; END_VAR END_FUNCTION'
+    error[E037]: Invalid assignment: cannot assign 'STRING' to 'T'
        ┌─ <internal>:21:30
        │
     21 │         myLocalNumber := FOO(x := 'INVALID TYPE NATURE'); // invalid type nature
-       │                              ^^^^^^^^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign 'STRING' to 'FUNCTION FOO < T: ANY_NUM >: T VAR_INPUT x: T; END_VAR END_FUNCTION'
+       │                              ^^^^^^^^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign 'STRING' to 'T'
+    ");
+}
+
+#[test]
+fn unresolved_generic_return_type_is_named_by_its_symbol() {
+    let src = "
+    FUNCTION foo<U: ANY> : U
+    VAR_INPUT
+        in : U;
+    END_VAR
+    END_FUNCTION
+
+    FUNCTION main : DINT
+    VAR
+        arr : ARRAY[0..5] OF INT;
+        arr2 : ARRAY[0..5] OF INT;
+    END_VAR
+        arr2 := foo(SOURCE := arr);
+    END_FUNCTION
+";
+
+    let diagnostics = parse_and_validate_buffered(src);
+    assert_snapshot!(diagnostics, @r"
+    error[E089]: Invalid call parameters
+       ┌─ <internal>:13:21
+       │
+    13 │         arr2 := foo(SOURCE := arr);
+       │                     ^^^^^^^^^^^^^ Invalid call parameters
+
+    error[E048]: Could not resolve reference to SOURCE
+       ┌─ <internal>:13:21
+       │
+    13 │         arr2 := foo(SOURCE := arr);
+       │                     ^^^^^^ Could not resolve reference to SOURCE
+
+    error[E037]: Invalid assignment: cannot assign 'U' to 'ARRAY[0..5] OF INT'
+       ┌─ <internal>:13:9
+       │
+    13 │         arr2 := foo(SOURCE := arr);
+       │         ^^^^^^^^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign 'U' to 'ARRAY[0..5] OF INT'
     ");
 }

@@ -1085,7 +1085,7 @@ fn builtin_functions_named_arguments_invalid_parameter_names() {
     ",
     );
 
-    assert_snapshot!(diagnostics, @r"
+    assert_snapshot!(diagnostics, @"
     error[E089]: Invalid call parameters
        ┌─ <internal>:10:22
        │
@@ -1122,11 +1122,11 @@ fn builtin_functions_named_arguments_invalid_parameter_names() {
     14 │             arr2 := MOVE(SOURCE := arr);
        │                          ^^^^^^ Could not resolve reference to SOURCE
 
-    error[E037]: Invalid assignment: cannot assign 'SEL with wrong parameter names a := SEL(WRONG := sel, IN0 := a, IN1 := b); a := SEL(G := sel, INVALID := a,' to 'ARRAY[0..5] OF INT'
+    error[E037]: Invalid assignment: cannot assign 'U' to 'ARRAY[0..5] OF INT'
        ┌─ <internal>:14:13
        │
     14 │             arr2 := MOVE(SOURCE := arr);
-       │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign 'SEL with wrong parameter names a := SEL(WRONG := sel, IN0 := a, IN1 := b); a := SEL(G := sel, INVALID := a,' to 'ARRAY[0..5] OF INT'
+       │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign 'U' to 'ARRAY[0..5] OF INT'
 
     error[E089]: Invalid call parameters
        ┌─ <internal>:17:25
@@ -2461,84 +2461,6 @@ fn invalid_cast_statement_causes_error() {
 }
 
 #[test]
-fn for_loop_conditions_are_numerical() {
-    let diagnostics = parse_and_validate_buffered(
-        "
-        PROGRAM main
-            VAR
-                i : STRING;
-                x : BOOL;
-                y : DINT;
-            END_VAR
-
-        FOR i := 100000 TO x BY y DO
-        END_FOR
-
-        END_PROGRAM
-        ",
-    );
-
-    assert_snapshot!(diagnostics, @r"
-    error[E094]: Expected an integer value, got `STRING`
-      ┌─ <internal>:9:13
-      │
-    9 │         FOR i := 100000 TO x BY y DO
-      │             ^ Expected an integer value, got `STRING`
-
-    error[E094]: Expected an integer value, got `BOOL`
-      ┌─ <internal>:9:28
-      │
-    9 │         FOR i := 100000 TO x BY y DO
-      │                            ^ Expected an integer value, got `BOOL`
-    ");
-}
-
-#[test]
-fn for_loop_conditions_are_real_and_trigger_error() {
-    let diagnostics = parse_and_validate_buffered(
-        "
-        PROGRAM main
-            VAR
-                i : STRING;
-                x : REAL;
-                y : REAL;
-            END_VAR
-
-        FOR i := 10.0 TO x BY y DO
-        END_FOR
-
-        END_PROGRAM
-        ",
-    );
-
-    assert_snapshot!(diagnostics, @r"
-    error[E094]: Expected an integer value, got `STRING`
-      ┌─ <internal>:9:13
-      │
-    9 │         FOR i := 10.0 TO x BY y DO
-      │             ^ Expected an integer value, got `STRING`
-
-    error[E094]: Expected an integer value, got `REAL`
-      ┌─ <internal>:9:18
-      │
-    9 │         FOR i := 10.0 TO x BY y DO
-      │                  ^^^^ Expected an integer value, got `REAL`
-
-    error[E094]: Expected an integer value, got `REAL`
-      ┌─ <internal>:9:26
-      │
-    9 │         FOR i := 10.0 TO x BY y DO
-      │                          ^ Expected an integer value, got `REAL`
-
-    error[E094]: Expected an integer value, got `REAL`
-      ┌─ <internal>:9:31
-      │
-    9 │         FOR i := 10.0 TO x BY y DO
-      │                               ^ Expected an integer value, got `REAL`
-    ");
-}
-
-#[test]
 fn if_statement_triggers_error_if_condition_is_not_boolean() {
     let diagnostic = parse_and_validate_buffered(
         "
@@ -2580,42 +2502,49 @@ fn if_statement_triggers_error_if_condition_is_not_boolean() {
 }
 
 #[test]
-fn while_loop_triggers_error_if_condition_is_not_boolean() {
+fn if_condition_with_constant_zero_or_one_still_validates_references() {
     let diagnostic = parse_and_validate_buffered(
         "
-        FUNCTION main
+        PROGRAM p
+            VAR CONSTANT
+                hidden : DINT := 1;
+            END_VAR
+        END_PROGRAM
+
+        FUNCTION_BLOCK fb
+            VAR CONSTANT
+                k : DINT := 0;
+            END_VAR
+        END_FUNCTION_BLOCK
+
+        PROGRAM main
             VAR
-                x : BOOL;
-                y : DINT;
-                z : STRING;
+                f : fb;
+            END_VAR
+            VAR CONSTANT
+                hidden : DINT := 1;
             END_VAR
 
-            WHILE y DO END_WHILE // Returns a warning, because we're dealing with an integer
-            WHILE z DO END_WHILE // Returns an error, because we're dealing with neither integers nor booleans
-
-            // These are OK
-            WHILE 0 DO END_WHILE
-            WHILE 1 DO END_WHILE
-            WHILE x             DO END_WHILE
-            WHILE (0 < 1)       DO END_WHILE
-            WHILE (y < 0)       DO END_WHILE
-            WHILE ((1 = 2) = 3) DO END_WHILE
-        END_FUNCTION
+            // Each is a constant 0 or 1, so no boolean warning, but each is a private member
+            IF      p.hidden THEN
+            ELSIF   f.k THEN
+            END_IF
+        END_PROGRAM
         ",
     );
 
-    assert_snapshot!(diagnostic, @r"
-    warning[E096]: Expected a boolean, got `DINT`, consider adding an `=` or `<>` operator for better clarity
-      ┌─ <internal>:9:19
-      │
-    9 │             WHILE y DO END_WHILE // Returns a warning, because we're dealing with an integer
-      │                   ^ Expected a boolean, got `DINT`, consider adding an `=` or `<>` operator for better clarity
-
-    error[E094]: Expected a boolean, got `STRING`
-       ┌─ <internal>:10:19
+    assert_snapshot!(diagnostic, @"
+    warning[E049]: Illegal access to private member p.hidden
+       ┌─ <internal>:23:23
        │
-    10 │             WHILE z DO END_WHILE // Returns an error, because we're dealing with neither integers nor booleans
-       │                   ^ Expected a boolean, got `STRING`
+    23 │             IF      p.hidden THEN
+       │                       ^^^^^^ Illegal access to private member p.hidden
+
+    warning[E049]: Illegal access to private member fb.k
+       ┌─ <internal>:24:23
+       │
+    24 │             ELSIF   f.k THEN
+       │                       ^ Illegal access to private member fb.k
     ");
 }
 
@@ -3065,7 +2994,13 @@ fn binary_expressions_with_incompatible_types() {
         ",
     );
 
-    assert_snapshot!(diagnostics, @r"
+    assert_snapshot!(diagnostics, @"
+    warning[E162]: Implicit conversion from 'DINT' to 'REAL' may lose precision.
+       ┌─ <internal>:12:13
+       │
+    12 │             var_int + var_dint + var_real;
+       │             ^^^^^^^^^^^^^^^^^^ Implicit conversion from 'DINT' to 'REAL' may lose precision.
+
     error[E031]: Invalid expression, types INT and STRING are incompatible in the given context
        ┌─ <internal>:15:13
        │
@@ -3363,6 +3298,91 @@ fn division_by_local_zero_constant_results_in_error() {
        │
     12 │             divX := x / ConstantZero;
        │                     ^^^^^^^^^^^^^^^^ Division by Zero
+    ");
+}
+
+#[test]
+fn modulo_by_zero_literal_or_constant_results_in_error() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION main
+            VAR
+                x : DINT;
+                modX : DINT;
+            END_VAR
+            VAR CONSTANT
+                ConstantZero: DINT := 0;
+            END_VAR
+
+            x := 5;
+            modX := x MOD 0;
+            modX := x MOD (0);
+            modX := x MOD ConstantZero;
+            modX := 0 MOD x; // a zero dividend is valid
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    error[E123]: Division by Zero
+       ┌─ <internal>:12:21
+       │
+    12 │             modX := x MOD 0;
+       │                     ^^^^^^^ Division by Zero
+
+    error[E123]: Division by Zero
+       ┌─ <internal>:13:21
+       │
+    13 │             modX := x MOD (0);
+       │                     ^^^^^^^^^ Division by Zero
+
+    error[E123]: Division by Zero
+       ┌─ <internal>:14:21
+       │
+    14 │             modX := x MOD ConstantZero;
+       │                     ^^^^^^^^^^^^^^^^^^ Division by Zero
+    ");
+}
+
+#[test]
+fn modulo_by_zero_duration_results_in_error() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION main
+            VAR
+                t : TIME;
+                lt : LTIME;
+            END_VAR
+            VAR CONSTANT
+                ZeroTime : TIME := T#0s;
+            END_VAR
+
+            t := t MOD T#0s;
+            lt := lt MOD LTIME#0ms;
+            t := t MOD ZeroTime;
+            t := t MOD T#1ms;
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    error[E123]: Division by Zero
+       ┌─ <internal>:11:18
+       │
+    11 │             t := t MOD T#0s;
+       │                  ^^^^^^^^^^ Division by Zero
+
+    error[E123]: Division by Zero
+       ┌─ <internal>:12:19
+       │
+    12 │             lt := lt MOD LTIME#0ms;
+       │                   ^^^^^^^^^^^^^^^^ Division by Zero
+
+    error[E123]: Division by Zero
+       ┌─ <internal>:13:18
+       │
+    13 │             t := t MOD ZeroTime;
+       │                  ^^^^^^^^^^^^^^ Division by Zero
     ");
 }
 
