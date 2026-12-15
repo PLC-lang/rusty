@@ -414,11 +414,7 @@ fn extract_array_size(bounds: &AstNode, index: &Index) -> Result<i128, Diagnosti
 ///
 /// i.e. Starts with "__"
 fn data_type_is_system_generated(data_type: &str) -> bool {
-    if data_type.starts_with("__") {
-        return true;
-    }
-
-    false
+    data_type.starts_with("__")
 }
 
 /// Prepares a method name for a header file

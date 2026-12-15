@@ -2,6 +2,8 @@ use logos::Logos;
 
 use plc_ast::ast::{DirectAccessType, HardwareAccessType};
 
+// The alternative spellings of a token repeat arguments such as `ignore(case)`
+#[allow(clippy::duplicated_attributes)]
 #[derive(Debug, PartialEq, Eq, Logos, Clone, Copy)]
 pub enum Token {
     #[regex(r"\(\*", |lex| super::parse_comments(lex))]
