@@ -125,7 +125,7 @@ END_VAR
 END_PROGRAM
 ```
 
-A list that uses such a constant must be constant as a whole. A list that mixes it with a variable, as in `[START, global_counter]`, is not supported.
+A list that uses such a constant must be constant as a whole, and it must use the constant by its name. A list that mixes it with a variable, as in `[START, global_counter]`, or that reads a part of it, as in `[LIMITS[0], 1]`, is not supported.
 
 Values that are addresses, such as `REF(x)`, are not constants and cannot be written into the static data of a program. Such a variable starts as a null pointer, and the compiler emits start-up code that sets it before the first call of your code. The [pointers](pointers.md) chapter explains `REF` and the types that hold an address.
 

@@ -175,9 +175,11 @@ The validator reports diagnostics after global validation and after each unit. T
 
 ## Validation in participants
 
-Not every rule can wait for this stage. Some checks must run before lowering removes the original construct. Properties become methods, interface variables become pointer structs, generic calls become concrete calls, and array initializers that are not constant move from their declarations into constructors. The final validator cannot recover all original rules from those forms.
+Not every rule can wait for this stage. Some checks must run before lowering removes the original construct. Properties become methods, interface variables become pointer structs, and generic calls become concrete calls. The final validator cannot recover all original rules from those forms.
 
 Those rules are checked by the participant itself, before it rewrites the tree. The participant keeps its diagnostics until the last `post_annotate` hook has run, and the stage handles them before global validation, so they appear at the top of the output.
+
+The [init participant](../participants/06-init.md) checks its own result in the same way: once its constructors are annotated, it reports the variables of an instance that a constructor cannot resolve in an array literal.
 
 A participant can also keep the original construct as metadata on the node that replaces it. The [loop desugarer](../participants/01-loop-desugar.md) does this for the header of a `FOR` and the condition of a `WHILE`, so the validator checks them in the lowered tree, with their final types.
 

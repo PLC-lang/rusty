@@ -21,9 +21,14 @@ use plc::{
 };
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_lowering::{
-    array_lowering, control_statement::ControlStatementParticipant, destructor::Destructor,
-    inheritance::InheritanceLowerer, initializer::Initializer, loops::LoopDesugarer,
-    reference_to_return::ReferenceToReturnParticipant, retain::RetainParticipant,
+    array_lowering,
+    control_statement::ControlStatementParticipant,
+    destructor::Destructor,
+    inheritance::InheritanceLowerer,
+    initializer::{find_unresolved_instance_reads, Initializer},
+    loops::LoopDesugarer,
+    reference_to_return::ReferenceToReturnParticipant,
+    retain::RetainParticipant,
 };
 use project::{object::Object, project::LibraryInformation};
 use source_code::SourceContainer;
@@ -231,14 +236,21 @@ impl PipelineParticipantMut for InitParticipant {
         let destructor = Destructor::new(self.id_provider.clone(), index.clone(), self.generate_externals);
         for unit in units {
             let initializer = Initializer::new(self.id_provider.clone(), self.generate_externals);
-            let (unit, diagnostics) = initializer.apply_initialization(unit.unit, index.clone());
-            self.diagnostics.extend(diagnostics);
+            let unit = initializer.apply_initialization(unit.unit, index.clone());
             let unit = destructor.apply_destruction(unit);
             resulting_units.push(unit);
         }
         // Append new units, constructors and destructors to the ast and re-index
         let project = ParsedProject { units: resulting_units };
-        project.index(self.id_provider.clone()).annotate(self.id_provider.clone())
+        let project = project.index(self.id_provider.clone()).annotate(self.id_provider.clone());
+
+        // Report the reads of an instance that its constructor cannot resolve
+        for unit in &project.units {
+            let reads = find_unresolved_instance_reads(unit.get_unit(), &project.index, &project.annotations);
+            self.diagnostics.extend(reads);
+        }
+
+        project
     }
 
     fn diagnostics(&mut self) -> Vec<Diagnostic> {
@@ -263,7 +275,7 @@ impl PipelineParticipantMut for ArrayLowerer {
         // The constant evaluator folds `[(CONST)(value)]` only as a multiplied statement
         let mut changed = false;
         for unit in &mut project.units {
-            changed |= array_lowering::rewrite_const_multiplied_declarations(unit, &index);
+            changed |= array_lowering::rewrite_const_multiplied_instance_initializers(unit, &index);
         }
 
         if changed {

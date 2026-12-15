@@ -310,6 +310,10 @@ fn fb_member_array_initializer_that_reads_the_instance_is_reported() {
         ",
     );
 
+    // The constructor still assigns the arrays, the build stops on the diagnostics
+    let stmts = find_impl_stmts(&project, "Foo__ctor");
+    assert!(count_assignments(stmts) > 1);
+
     let messages = project.diagnostics.iter().map(|it| it.get_message()).collect::<Vec<_>>().join("\n");
     insta::assert_snapshot!(messages, @r"
     Unresolved constant `repeated` variable: `x` is no const reference

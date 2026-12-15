@@ -48,12 +48,13 @@ use plc::{
         create_ref_assignment_with_index, extract_ref_call_argument, get_unit_name, new_constructor,
         new_unit_constructor,
     },
+    resolver::AnnotationMap,
     typesystem::DataTypeInformation,
 };
 use plc_ast::{
     ast::{
-        AstFactory, AstNode, AstStatement, AutoDerefType, CompilationUnit, DataType, DataTypeDeclaration,
-        LinkageType, Operator, PouType, Variable, VariableBlockType,
+        Assignment, AstFactory, AstNode, AstStatement, AutoDerefType, CompilationUnit, DataType,
+        DataTypeDeclaration, LinkageType, Operator, PouType, Variable, VariableBlockType,
     },
     literals::AstLiteral,
     provider::IdProvider,
@@ -87,8 +88,6 @@ pub struct Initializer {
     context: Context,
     /// Flag to mark external functions for generation
     generate_externals: bool,
-    /// Initializers that a constructor cannot assign
-    diagnostics: Vec<Diagnostic>,
 }
 
 #[derive(Default, Debug)]
@@ -269,15 +268,6 @@ impl AstVisitor for Initializer {
             .initializer
             .as_ref()
             .and_then(|it| self.folded_array_initializer(it, self.initial_value_id(variable.get_name())));
-        let instance_reads = match self.context.current_pou.as_deref() {
-            Some(pou_name)
-                if base.is_some() && folded_initializer.is_none() && self.defines_constructor(pou_name) =>
-            {
-                instance_variables_in_array_literal(variable, index, pou_name)
-            }
-            _ => Vec::new(),
-        };
-        self.diagnostics.extend(instance_reads);
         let initializer_to_use = if folded_initializer.is_some() {
             folded_initializer.as_ref()
         } else if variable.initializer.is_some() {
@@ -642,7 +632,6 @@ impl Initializer {
             global_constructor: Default::default(),
             context: Default::default(),
             generate_externals,
-            diagnostics: Default::default(),
         }
     }
 
@@ -650,12 +639,7 @@ impl Initializer {
     /// Adds a new constructor for each struct/POU with initialization logic
     /// Adds constructor calls for stack variables to each function
     /// Adds a global constructor function with global variable initializations
-    /// Returns the unit and the diagnostics for initializers that a constructor cannot assign
-    pub fn apply_initialization(
-        mut self,
-        mut unit: CompilationUnit,
-        index: Rc<Index>,
-    ) -> (CompilationUnit, Vec<Diagnostic>) {
+    pub fn apply_initialization(mut self, mut unit: CompilationUnit, index: Rc<Index>) -> CompilationUnit {
         // Set the index
         self.index = Some(index.clone());
         // Pre-pass: register all constructors for all types before visiting variables
@@ -729,7 +713,7 @@ impl Initializer {
             unit.implementations.push(implementation);
         }
 
-        (unit, self.diagnostics)
+        unit
     }
 
     /// Returns the appropriate constructor body variant based on the type's linkage.
@@ -839,11 +823,6 @@ impl Initializer {
         }
         let index = self.index.as_ref()?;
         index.get_const_expressions().get_resolved_constant_statement(&const_id?).cloned()
-    }
-
-    /// Returns `true` if this unit defines the body of the constructor of `pou_name`.
-    fn defines_constructor(&self, pou_name: &str) -> bool {
-        matches!(self.constructors.get(pou_name), Some(Body::Internal(_)))
     }
 
     /// Finds the const-expression id of a variable's initial value (POU/struct member or global).
@@ -1153,36 +1132,63 @@ fn strip_non_const_array_initializers(unit: &mut CompilationUnit, index: &Index)
     }
 }
 
-/// Returns a diagnostic for every read of the instance of `pou_name` in the array literal
-/// initializer of `variable`. A constructor cannot read the instance in an array literal, so only
-/// constants are permitted there.
-fn instance_variables_in_array_literal(
-    variable: &Variable,
+/// Returns a diagnostic for every read of an instance that its constructor in `unit` cannot
+/// resolve. A constructor assigns an array literal as written, where the names of the instance
+/// are not in scope; a name that resolves there, such as a global variable, is not reported.
+pub fn find_unresolved_instance_reads(
+    unit: &CompilationUnit,
     index: &Index,
-    pou_name: &str,
+    annotations: &impl AnnotationMap,
 ) -> Vec<Diagnostic> {
-    let Some(initializer) =
-        variable.initializer.as_ref().filter(|it| is_non_const_array_literal(it, index, Some(pou_name)))
-    else {
-        return Vec::new();
+    let mut diagnostics = Vec::new();
+
+    // Only a constructor that this unit defines assigns the initializers
+    let constructors = unit.implementations.iter().filter(|implementation| {
+        implementation.pou_type == PouType::Init && !implementation.linkage.is_external_or_included()
+    });
+
+    for implementation in constructors {
+        let Some(pou_name) = implementation
+            .name
+            .strip_suffix("__ctor")
+            .filter(|name| index.find_pou(name).is_some_and(|pou| pou.is_stateful()))
+        else {
+            continue;
+        };
+
+        for statement in &implementation.statements {
+            let AstStatement::Assignment(Assignment { left, right }) = statement.get_stmt() else {
+                continue;
+            };
+            if !right.is_literal_array() {
+                continue;
+            }
+
+            let variable_name = left.get_flat_reference_name().unwrap_or_default();
+            let unresolved = find_instance_reads(right, index, pou_name)
+                .into_iter()
+                .filter(|read| is_this_or_super(read) || annotations.get(read).is_none());
+            diagnostics.extend(unresolved.map(|read| unresolved_instance_read(variable_name, read)));
+        }
+    }
+
+    diagnostics
+}
+
+fn is_this_or_super(node: &AstNode) -> bool {
+    matches!(node.get_stmt(), AstStatement::This | AstStatement::Super(_))
+}
+
+fn unresolved_instance_read(variable_name: &str, read: &AstNode) -> Diagnostic {
+    let name = match read.get_stmt() {
+        AstStatement::This => "THIS",
+        AstStatement::Super(_) => "SUPER",
+        _ => read.get_flat_reference_name().unwrap_or_default(),
     };
 
-    find_instance_reads(initializer, index, pou_name)
-        .into_iter()
-        .map(|reference| {
-            let name = match reference.get_stmt() {
-                AstStatement::This => "THIS",
-                AstStatement::Super(_) => "SUPER",
-                _ => reference.get_flat_reference_name().unwrap_or_default(),
-            };
-            Diagnostic::new(format!(
-                "Unresolved constant `{}` variable: `{name}` is no const reference",
-                variable.get_name(),
-            ))
-            .with_error_code("E033")
-            .with_location(reference.get_location())
-        })
-        .collect()
+    Diagnostic::new(format!("Unresolved constant `{variable_name}` variable: `{name}` is no const reference"))
+        .with_error_code("E033")
+        .with_location(read.get_location())
 }
 
 /// Returns `true` if `node` is an array literal containing non-constant expressions.

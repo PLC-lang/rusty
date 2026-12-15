@@ -52,7 +52,7 @@ PROGRAM prog
 VAR
     count : DINT := 5;
     instance : Parent;
-    point : Point := (x := 1, y := 2);
+    position : Point := (x := 1, y := 2);
     source : ARRAY[0..1] OF DINT := [8, 9];
     // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:42:{{.*}}error[E033]: Unresolved constant `repeated` variable: `count` is no const reference
     repeated : ARRAY[0..1] OF DINT := [2(count)];
@@ -64,9 +64,9 @@ VAR
     argument : ARRAY[0..1] OF DINT := [twice(count), 1];
     // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:52:{{.*}}error[E033]: Unresolved constant `address` variable: `count` is no const reference
     address : ARRAY[0..1] OF REF_TO DINT := [2(REF(count))];
-    // CHECK-DAG: {{.*}}.st:[[@LINE+2]]:38:{{.*}}error[E033]: Unresolved constant `member` variable: `point` is no const reference
-    // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:47:{{.*}}error[E033]: Unresolved constant `member` variable: `source` is no const reference
-    member : ARRAY[0..1] OF DINT := [point.x, source[1]];
+    // CHECK-DAG: {{.*}}.st:[[@LINE+2]]:38:{{.*}}error[E033]: Unresolved constant `member` variable: `position` is no const reference
+    // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:50:{{.*}}error[E033]: Unresolved constant `member` variable: `source` is no const reference
+    member : ARRAY[0..1] OF DINT := [position.x, source[1]];
     // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:56:{{.*}}error[E033]: Unresolved constant `in_struct` variable: `count` is no const reference
     in_struct : ARRAY[0..0] OF Point := [(x := 1, y := count)];
     // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:40:{{.*}}error[E033]: Unresolved constant `counted` variable: `count` is no const reference

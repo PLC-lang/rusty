@@ -143,14 +143,14 @@ For an array of structs, every parenthesized element is hinted with the struct t
                                           ^                            { kind: Variable, qualified_name: "Point.x", resulting_type: "DINT" }
 ```
 
-The repetition `(MAX)(7)` is parsed as a call. In a declaration it is no call anymore here: the array lowerer turned it into the repetition `3(7)` right after indexing, and the argument `7` is a `DINT`. An array passed to a function is hinted with the type of the parameter: `rep` is hinted `__sum_values`, and `pair` is hinted `__auto_pointer_to___sum_target`, the pointer type of the in-out parameter.
+The repetition `(MAX)(7)` is still a call here: its operator resolves to the constant `MAX` and the argument `7` is a `DINT`. The array lowerer sorts that out later. An array passed to a function is hinted with the type of the parameter: `rep` is hinted `__sum_values`, and `pair` is hinted `__auto_pointer_to___sum_target`, the pointer type of the in-out parameter.
 
 
 ## Lowering
 
 Three participants touch arrays. The [init participant](../participants/06-init.md) moves every variable initializer into a constructor, so `self.b := [3, 4, 5]` and `self.points := [...]` become statements in `main__ctor`. It also gives every array type a constructor, an empty one, or a loop over the elements when the element type has one.
 
-The [array lowerer](../participants/11-array.md) turns `(MAX)(7)` into the repetition `3(7)`; for a declaration it does that before the constants are evaluated, so the literal can be folded. It splits `points` into assignments of struct elements and rewrites `pair := [i, 2]` as `pair[0] := i; pair[1] := 2`. Variable-to-variable copies and constant literals such as `a := [9, ...]` remain whole-array assignments.
+The [array lowerer](../participants/11-array.md) turns `(MAX)(7)` into the repetition `3(7)`. It splits `points` into assignments of struct elements and rewrites `pair := [i, 2]` as `pair[0] := i; pair[1] := 2`. Variable-to-variable copies and constant literals such as `a := [9, ...]` remain whole-array assignments.
 
 A function that returns an array is rewritten by the [aggregate-return lowerer](../participants/09-aggregate-return.md) into a by-reference result parameter, the same way as for a string.
 
@@ -168,26 +168,26 @@ An array type becomes an LLVM array of its element type, with the product of all
     [10 x i32] [i32 0, i32 1, i32 2, i32 3, i32 4, i32 5, i32 6, i32 7, i32 8, i32 9],
     [3 x i32] [i32 3, i32 4, i32 5],
     [5 x i16] zeroinitializer, [6 x i32] zeroinitializer, [2 x [3 x i32]] zeroinitializer,
-    [2 x %Point] zeroinitializer, [3 x i32] [i32 7, i32 7, i32 7], i32 0, [2 x i32] zeroinitializer }
+    [2 x %Point] zeroinitializer, [3 x i32] zeroinitializer, i32 0, [2 x i32] zeroinitializer }
 ```
 
-`a` uses the default of `Data`; `b` and `rep` use their own literals. `points` starts as zeroed static data. Its initializer requires lowering, so the constructor applies it later from private constants. The constructor also writes `rep` again:
+`a` uses the default of `Data`; `b` uses its own literal. `points` and `rep` start as zeroed static data. Their initializers require lowering, so the constructors apply them later from private constants:
 
 ```llvm
-@.const_init.4 = private unnamed_addr constant %Point { i32 1, i32 2 }
-@.const_init.6 = private unnamed_addr constant [3 x i32] [i32 7, i32 7, i32 7]
+@.const_init.3 = private unnamed_addr constant %Point { i32 1, i32 2 }
+@.const_init.5 = private unnamed_addr constant [3 x i32] [i32 7, i32 7, i32 7]
 
 define void @main__ctor(ptr %0) {
   ...
   %tmpVar = getelementptr inbounds [2 x %Point], ptr %points9, i32 0, i32 0
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %tmpVar, ptr align 1 @.const_init.4, i64 ptrtoint (ptr getelementptr (%Point, ptr null, i32 1) to i64), i1 false)
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %tmpVar, ptr align 1 @.const_init.3, i64 ptrtoint (ptr getelementptr (%Point, ptr null, i32 1) to i64), i1 false)
   ...
-  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %rep15, ptr align 1 @.const_init.6, i64 ptrtoint (ptr getelementptr ([3 x i32], ptr null, i32 1) to i64), i1 false)
+  call void @llvm.memcpy.p0.p0.i64(ptr align 1 %rep15, ptr align 1 @.const_init.5, i64 ptrtoint (ptr getelementptr ([3 x i32], ptr null, i32 1) to i64), i1 false)
   ret void
 }
 ```
 
-A repetition is folded into the static data in both spellings, the literal count `[3(7)]` and the constant name `[(MAX)(7)]`. The constructor writes it again, because it writes every variable initializer.
+A repetition written with a literal count, `[3(7)]`, is folded into the static data as well; only the constant-name spelling stays zero there. The constructor writes both, because it writes every variable initializer.
 
 > [!NOTE]
 > **Developer note.** A multi-dimensional array takes one flat initializer list. The nested form, `[[1, 2, 3], [4, 5, 6]]`, passes `--check` and then stops codegen with `Cannot generate literal initializer`. It is valid only for an array of arrays, which has an array type at each level.

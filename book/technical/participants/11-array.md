@@ -21,9 +21,9 @@ flowchart LR
 
 The participant runs at `post_index` and at `post_annotate`, each time after all other participants. It uses the index for target array types, evaluated bounds, and constant names. It does not need annotations.
 
-At `post_index` it resolves the `(N)(value)` repetition form in declarations. If it changed a declaration, it rebuilds the index, so that the constant evaluator sees the repetition and can fold the initializer.
+At `post_index` it resolves the `(N)(value)` repetition form in one place: the array initializer of an instance variable of a program, function block or class that reads a constant of that POU. If it changed a declaration, it rebuilds the index, so that the constant evaluator sees the repetition and can fold the initializer.
 
-At `post_annotate` it resolves the `(N)(value)` form in bodies for each unit. It then lowers array literal assignments at the top level of each body. Finally, it adds a `VAR_TEMP` block for generated loop counters. It rebuilds the index and annotations. Validation and codegen use these final results.
+At `post_annotate` it resolves the `(N)(value)` form in all other declarations and in bodies for each unit. It then lowers array literal assignments at the top level of each body. Finally, it adds a `VAR_TEMP` block for generated loop counters. It rebuilds the index and annotations. Validation and codegen use these final results.
 
 
 ## Transformation
@@ -80,7 +80,7 @@ A repetition of at least 32 elements that fills a multi-dimensional array become
 
 ### Constant multipliers
 
-A constant can specify the repeat count: `[(N)(0.5)]`. The parser treats this as a call to a parenthesized expression. The lowerer looks up `N` in the enclosing POU or globals. If it is an integer constant, the call becomes a repetition node. This also applies to declaration initializers, which can then remain static data. Declarations are resolved early, at `post_index`: the constant evaluator cannot fold the call form, and the [init participant](06-init.md) needs the folded literal for the constructor of a program or function block, which cannot read a constant such as `VALUE` in `[(N)(VALUE)]` at run time.
+A constant can specify the repeat count: `[(N)(0.5)]`. The parser treats this as a call to a parenthesized expression. The lowerer looks up `N` in the enclosing POU or globals. If it is an integer constant, the call becomes a repetition node. This also applies to declaration initializers, which can then remain static data. One kind of declaration is resolved early, at `post_index`: the initializer of an instance variable that reads a constant of its POU, such as `[(N)(VALUE)]` with a local constant `N` or `VALUE`. The constructor of the POU cannot resolve those names, so the [init participant](06-init.md) needs the literal that the constant evaluator folded, and the evaluator cannot fold the call form.
 
 The generated assignments, loops, indices, and counters carry internal source locations; the copied left side and the element expressions keep the locations they had.
 
