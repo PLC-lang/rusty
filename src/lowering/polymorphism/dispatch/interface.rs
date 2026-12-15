@@ -72,6 +72,19 @@
 //! __itable_IA#(reference.table^).foo^(reference.data^, args)
 //! ```
 //!
+//! # Comparisons with zero
+//!
+//! Comparing an interface variable with `0` checks whether an instance is assigned, so the comparison
+//! uses the data pointer, on either side of `=` or `<>`:
+//!
+//! ```text
+//! // Before:
+//! reference <> 0
+//!
+//! // After:
+//! reference.data <> 0
+//! ```
+//!
 //! # Call arguments
 //!
 //! When a concrete POU instance is passed as an argument where an interface type is expected, a temporary fat
@@ -118,10 +131,10 @@
 use plc_ast::{
     ast::{
         flatten_expression_list, resolve_argument_slots, steal_expression_list, Allocation, Assignment,
-        AstFactory, AstNode, AstStatement, CallStatement, CompilationUnit, DataType as AstDataType,
-        DataTypeDeclaration, LinkageType, UserTypeDeclaration, Variable,
+        AstFactory, AstNode, AstStatement, BinaryExpression, CallStatement, CompilationUnit,
+        DataType as AstDataType, DataTypeDeclaration, LinkageType, Operator, UserTypeDeclaration, Variable,
     },
-    mut_visitor::{AstVisitorMut, WalkerMut},
+    mut_visitor::{clone_with_new_ids, AstVisitorMut, WalkerMut},
     provider::IdProvider,
 };
 use plc_diagnostics::diagnostics::Diagnostic;
@@ -425,6 +438,29 @@ impl<'a> AstVisitorMut for InterfaceDispatchLowerer<'a> {
         }
     }
 
+    fn visit_binary_expression(&mut self, node: &mut AstNode) {
+        let AstStatement::BinaryExpression(BinaryExpression { operator, left, right }) = &mut node.stmt
+        else {
+            unreachable!();
+        };
+
+        left.walk(self);
+        right.walk(self);
+
+        // `itf = 0` and `itf <> 0` compare the instance address: `itf.data = 0`
+        if !matches!(operator, Operator::Equal | Operator::NotEqual) {
+            return;
+        }
+
+        let is_interface =
+            |node: &AstNode| self.annotations.get_type_or_void(node, self.index).is_interface();
+        if is_interface(left) && right.is_zero() {
+            **left = helper::create_member_access(&mut self.ids, left, FATPOINTER_DATA_FIELD_NAME);
+        } else if left.is_zero() && is_interface(right) {
+            **right = helper::create_member_access(&mut self.ids, right, FATPOINTER_DATA_FIELD_NAME);
+        }
+    }
+
     fn visit_call_statement(&mut self, node: &mut AstNode) {
         let AstStatement::CallStatement(CallStatement { operator, parameters }) = &mut node.stmt else {
             unreachable!();
@@ -693,27 +729,6 @@ mod helper {
     };
     use plc_ast::ast::MultipliedStatement;
 
-    /// A visitor that reassigns all AST node IDs in a subtree with fresh IDs.
-    /// Used after cloning AST subtrees to ensure each node in the tree has a unique ID.
-    struct IdReassigner<'a> {
-        ids: &'a mut IdProvider,
-    }
-
-    impl AstVisitorMut for IdReassigner<'_> {
-        fn visit(&mut self, node: &mut AstNode) {
-            node.id = self.ids.next_id();
-            node.walk(self);
-        }
-    }
-
-    /// Clones an AST node and reassigns all node IDs in the cloned subtree with fresh IDs,
-    /// preventing duplicate IDs between the original and cloned trees.
-    fn clone_with_new_ids(node: &AstNode, ids: &mut IdProvider) -> AstNode {
-        let mut cloned = node.clone();
-        IdReassigner { ids }.visit(&mut cloned);
-        cloned
-    }
-
     /// Rewrites an interface method call into an indirect dispatch through the itable.
     /// Applies four in-place transformations to the operator and parameters:
     ///
@@ -906,7 +921,7 @@ mod helper {
 
     /// Appends a member access to a base expression: `base.field_name`.
     /// Clones the base with fresh IDs to avoid duplicate AST node IDs in the tree.
-    fn create_member_access(ids: &mut IdProvider, base: &AstNode, field_name: &str) -> AstNode {
+    pub fn create_member_access(ids: &mut IdProvider, base: &AstNode, field_name: &str) -> AstNode {
         AstFactory::create_member_reference(
             AstFactory::create_identifier(field_name, SourceLocation::internal(), ids.next_id()),
             Some(clone_with_new_ids(base, ids)),
@@ -3685,25 +3700,28 @@ mod tests {
                 END_FUNCTION
             "#;
 
-            insta::assert_snapshot!(super::lower_and_serialize_statements(source, &["main"]).join("\n"), @r"
+            insta::assert_snapshot!(super::lower_and_serialize_statements(source, &["main"]).join("\n"), @"
             // Statements in main
             __main_instances__ctor(instances)
             __main_references__ctor(references)
             alloca __ran_once_0: BOOL
             alloca __is_incrementing_0: BOOL
+            alloca __next_0: LINT
             i := 0
             __is_incrementing_0 := TRUE
             WHILE TRUE DO
+                __next_0 := i
                 IF __ran_once_0 THEN
-                    i := i + 1
+                    __next_0 := __next_0 + 1
+                    i := __next_0
                 END_IF
                 __ran_once_0 := TRUE
                 IF __is_incrementing_0 THEN
-                    IF i > 2 THEN
+                    IF __next_0 > 2 THEN
                         EXIT;
                     END_IF
                 ELSE
-                    IF i < 2 THEN
+                    IF __next_0 < 2 THEN
                         EXIT;
                     END_IF
                 END_IF
@@ -3862,6 +3880,39 @@ mod tests {
                 END_IF
                 i := i + 1
             END_WHILE
+            ");
+        }
+    }
+
+    mod comparisons {
+        #[test]
+        fn zero_comparison_compares_data_field() {
+            let source = r#"
+                INTERFACE IA
+                END_INTERFACE
+
+                FUNCTION main
+                    VAR
+                        reference: IA;
+                        result: BOOL;
+                        value: DINT;
+                    END_VAR
+
+                    result := reference = 0;
+                    result := reference <> 0;
+                    result := 0 = reference;
+                    result := 0 <> reference;
+                    result := value = 0;
+                END_FUNCTION
+            "#;
+
+            insta::assert_snapshot!(super::lower_and_serialize_statements(source, &["main"]).join("\n"), @"
+            // Statements in main
+            result := reference.data = 0
+            result := reference.data <> 0
+            result := 0 = reference.data
+            result := 0 <> reference.data
+            result := value = 0
             ");
         }
     }

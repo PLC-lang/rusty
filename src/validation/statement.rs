@@ -6,8 +6,8 @@ use plc_ast::control_statements::ForLoopStatement;
 use plc_ast::{
     ast::{
         flatten_expression_list, resolve_argument_slots, AstNode, AstStatement, BinaryExpression,
-        CallStatement, DirectAccess, DirectAccessType, JumpStatement, Operator, ReferenceAccess, TypeNature,
-        UnaryExpression,
+        CallStatement, DirectAccess, DirectAccessType, JumpStatement, Operator, ReferenceAccess,
+        ReferenceExpr, TypeNature, UnaryExpression,
     },
     control_statements::{AstControlStatement, ConditionalBlock},
     literals::{Array, AstLiteral, StringValue},
@@ -15,7 +15,14 @@ use plc_ast::{
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 
-use super::{array::validate_array_assignment, ValidationContext, Validator, Validators};
+use super::{
+    array::validate_array_assignment,
+    conversion::{
+        operation_of, skips_argument_conversions, untyped_integer_literal, validate_assignment_conversions,
+        validate_operand_conversions, validate_operator_call_conversions,
+    },
+    ValidationContext, Validator, Validators,
+};
 use crate::index::ImplementationType;
 use crate::typesystem::VOID_TYPE;
 use crate::validation::statement::helper::{
@@ -124,6 +131,9 @@ pub fn visit_statement<T: AnnotationMap>(
         AstStatement::BinaryExpression(data) => {
             visit_all_statements!(validator, context, &data.left, &data.right);
             visit_binary_expression(validator, statement, &data.operator, &data.left, &data.right, context);
+            if !statement.location.is_internal() {
+                validate_operand_conversions(validator, &data.operator, &data.left, &data.right, context);
+            }
         }
         AstStatement::UnaryExpression(data) => {
             visit_statement(validator, &data.value, context);
@@ -160,9 +170,16 @@ pub fn visit_statement<T: AnnotationMap>(
             validate_array_assignment(validator, context, statement);
         }
         AstStatement::CallStatement(data) => {
-            validate_call(validator, &data.operator, data.parameters.as_deref(), &context.set_is_call());
+            let call_context = context
+                .set_is_call()
+                .set_skips_argument_conversions(skips_argument_conversions(statement, context));
+            validate_call(validator, &data.operator, data.parameters.as_deref(), &call_context);
+            validate_operator_call_conversions(validator, statement, context);
         }
-        AstStatement::ControlStatement(kind) => validate_control_statement(validator, kind, context),
+        AstStatement::ControlStatement(kind) => {
+            let original = statement.metadata.as_ref().map(|it| it.get_inner());
+            validate_control_statement(validator, kind, original, context)
+        }
         AstStatement::CaseCondition(condition) => {
             // if we get here, then a `CaseCondition` is used outside a `CaseStatement`
             // `CaseCondition` are used as a marker for `CaseStatements` and are not passed as such to the `CaseStatement.case_blocks`
@@ -509,15 +526,11 @@ fn validate_condition<T>(validator: &mut Validator, context: &ValidationContext<
 where
     T: AnnotationMap,
 {
-    if let Some(value) = get_literal_int_or_const_expr_value(condition, context) {
-        if value == 0 || value == 1 {
-            return;
-        }
-    }
-
+    // A constant 0 or 1 is accepted as a boolean, but its references are still validated below
+    let is_zero_or_one = matches!(get_literal_int_or_const_expr_value(condition, context), Some(0 | 1));
     let kind = context.annotations.get_type_or_void(condition, context.index);
 
-    if !kind.get_type_information().is_bool() {
+    if !is_zero_or_one && !kind.get_type_information().is_bool() {
         let slice = validator.get_type_name_or_slice(kind);
         let message = format!("Expected a boolean, got `{slice}`");
         let location = condition.get_location();
@@ -538,15 +551,29 @@ where
     visit_statement(validator, condition, context);
 }
 
+/// Validates a control statement. `original` is the source construct that the loop desugarer kept as
+/// metadata: the condition of a `WHILE` on its generated guard, the header of a `FOR` on its generated
+/// `WHILE TRUE` loop. The metadata nodes keep the ids of the nodes in the tree, so only their annotations
+/// are read; later lowerers rewrite the tree nodes but not these copies.
 fn validate_control_statement<T: AnnotationMap>(
     validator: &mut Validator,
     control_statement: &AstControlStatement,
+    original: Option<&AstNode>,
     context: &ValidationContext<T>,
 ) {
     match control_statement {
         AstControlStatement::If(stmt) => {
             for block in &stmt.blocks {
-                validate_condition(validator, context, &block.condition);
+                // The guard of a desugared `WHILE` checks the user condition, not its generated negation.
+                // The live operand is used, because later lowerers rewrite it but not the metadata copy.
+                let condition = match (original, block.condition.get_stmt()) {
+                    (
+                        Some(_),
+                        AstStatement::UnaryExpression(UnaryExpression { operator: Operator::Not, value }),
+                    ) => value.as_ref(),
+                    _ => &block.condition,
+                };
+                validate_condition(validator, context, condition);
                 block.body.iter().for_each(|s| visit_statement(validator, s, context));
             }
 
@@ -561,6 +588,11 @@ fn validate_control_statement<T: AnnotationMap>(
             stmt.body.iter().for_each(|s| visit_statement(validator, s, context));
         }
         AstControlStatement::WhileLoop(stmt) | AstControlStatement::RepeatLoop(stmt) => {
+            if let Some(AstStatement::ControlStatement(AstControlStatement::ForLoop(header))) =
+                original.map(|it| it.get_stmt())
+            {
+                validate_for_loop(validator, context, header);
+            }
             validate_condition(validator, context, &stmt.condition);
             stmt.body.iter().for_each(|s| visit_statement(validator, s, context));
         }
@@ -1746,6 +1778,21 @@ pub(super) fn validate_assignment<T: AnnotationMap>(
     let left_type = context.annotations.get_type_hint(right, context.index);
 
     if let (Some(right_type), Some(left_type)) = (right_type, left_type) {
+        // an argument passed by reference is not converted
+        let is_by_ref_argument = context.is_call()
+            && (matches!(
+                context.index.find_effective_type(left_type).unwrap_or(left_type).get_type_information(),
+                DataTypeInformation::Pointer { auto_deref: Some(_), .. }
+            ) || left.is_some_and(|left| {
+                matches!(
+                    context.annotations.get(left),
+                    Some(StatementAnnotation::Variable {
+                        argument_type: ArgumentType::ByRef(VariableType::InOut),
+                        ..
+                    })
+                )
+            }));
+
         // implicit call parameter assignments are annotated to auto_deref pointers for ´ByRef` parameters
         // we need the inner type unless the RHS is a reference (e.g. REF(...) or ADR(...))
         let left_type = normalized_left_type_for_assignment(context, left_type, right);
@@ -1761,6 +1808,17 @@ pub(super) fn validate_assignment<T: AnnotationMap>(
         // Validate POU pointer assignments (POINTER TO class/FB) for inheritance compatibility
         if validate_pou_pointer_assignment(context, validator, left_type, right_type, right, location) {
             // Handled — either a valid upcast or an error was already emitted
+        } else if let Some(value) = invalid_bool_constant_value(context, left_type, right)
+            .filter(|_| !(is_output_assignment && context.is_call()))
+        {
+            validator.push_diagnostic(
+                Diagnostic::new(format!(
+                    "Invalid assignment: cannot assign the value {value} to '{}'",
+                    validator.get_type_name_or_slice(left_type)
+                ))
+                .with_error_code("E037")
+                .with_location(location),
+            );
         } else if !(left_type.is_compatible_with_type(right_type)
             && is_valid_assignment(left_type, right_type, right, context.index, location, validator))
         {
@@ -1782,8 +1840,12 @@ pub(super) fn validate_assignment<T: AnnotationMap>(
             // If this is an output assignment (and the context is a call), then we need to swap the types for type size validation
             // output => value_to_assign_to --> should be evaluated as value_to_assign_to := output
             validate_assignment_type_sizes(validator, right_type, left.unwrap(), context);
-        } else {
+            validate_assignment_conversions(validator, right_type, left.unwrap(), context);
+        } else if !context.skips_argument_conversions() {
             validate_assignment_type_sizes(validator, left_type, right, context);
+            if !is_by_ref_argument {
+                validate_assignment_conversions(validator, left_type, right, context);
+            }
         }
     }
 }
@@ -1991,7 +2053,7 @@ fn variable_is_in_pou_or_container<T: AnnotationMap>(
 ) -> bool {
     qualified_name.starts_with(pou)
         || qualified_name.starts_with(container)
-        || context.index.is_init_function(pou)
+        || context.index.is_generated_function(pou)
         //Hack: Avoid internal check here because of the super call
         || location.is_internal()
 }
@@ -2153,7 +2215,7 @@ fn is_valid_assignment(
         return true;
     } else if is_invalid_char_assignment(left_type.get_type_information(), right_type.get_type_information())
         | is_invalid_bool_assignment(left_type.get_type_information(), right_type.get_type_information())
-        | is_invalid_bool_literal_assignment(left_type.get_type_information(), right)
+        | is_real_literal_to_bool_assignment(left_type.get_type_information(), right)
         | is_invalid_pointer_assignment(
             left_type.get_type_information(),
             right_type.get_type_information(),
@@ -2263,16 +2325,180 @@ fn is_invalid_bool_assignment(left_type: &DataTypeInformation, right_type: &Data
     right_type.is_bool() && left_type.is_numerical() && !left_type.is_bool()
 }
 
-/// only the literals 0 and 1 are BOOL values
-fn is_invalid_bool_literal_assignment(left_type: &DataTypeInformation, right: &AstNode) -> bool {
-    if !left_type.is_bool() {
-        return false;
+/// a real literal is no BOOL value
+fn is_real_literal_to_bool_assignment(left_type: &DataTypeInformation, right: &AstNode) -> bool {
+    left_type.is_bool() && matches!(right.get_stmt_peeled(), AstStatement::Literal(AstLiteral::Real(_)))
+}
+
+/// only the constant integer values 0 and 1 are BOOL values, returns any other value of `right`
+fn invalid_bool_constant_value<T: AnnotationMap>(
+    context: &ValidationContext<T>,
+    left_type: &DataType,
+    right: &AstNode,
+) -> Option<i128> {
+    if !left_type.get_type_information().is_bool() {
+        return None;
     }
-    match right.get_stmt_peeled() {
-        AstStatement::Literal(AstLiteral::Integer(value)) => *value != 0 && *value != 1,
-        AstStatement::Literal(AstLiteral::Real(_)) => true,
-        _ => false,
+
+    folded_integer_value(right, context).filter(|value| *value != 0 && *value != 1)
+}
+
+/// The integer value of a constant: an expression of untyped integer literals such as `1 + 1` or `NOT 0`, or one
+/// typed literal, enum value or integer constant as the resolver bound it. Arithmetic on typed or named operands,
+/// a BOOL operand, a member access with a base and a call give `None`.
+fn folded_integer_value<T: AnnotationMap>(node: &AstNode, context: &ValidationContext<T>) -> Option<i128> {
+    match node.get_stmt() {
+        AstStatement::ParenExpression(inner) => folded_integer_value(inner, context),
+
+        // typed literals and enum values, e.g. `INT#5` or `Color#blue`
+        AstStatement::ReferenceExpr(ReferenceExpr {
+            access: ReferenceAccess::Cast(target),
+            base: Some(base),
+        }) => {
+            let type_name = base.get_flat_reference_name()?;
+            match context.index.find_effective_type_info(type_name)? {
+                DataTypeInformation::Enum { name, .. } => {
+                    let variant = context.index.find_enum_variant(name, target.get_flat_reference_name()?)?;
+                    enum_variant_value(variant, context)
+                }
+                info if is_foldable_integer(info) => {
+                    untyped_integer_literal(target).filter(|value| info.holds_integer_value(*value))
+                }
+                _ => None,
+            }
+        }
+
+        // constants without a base, as the resolver bound them
+        AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(_), base: None }) => {
+            let Some(StatementAnnotation::Variable {
+                constant: true, qualified_name, resulting_type, ..
+            }) = context.annotations.get(node)
+            else {
+                return None;
+            };
+
+            if !is_foldable_integer(
+                context.index.get_effective_type_or_void_by_name(resulting_type).get_type_information(),
+            ) {
+                return None;
+            }
+
+            let is_bound =
+                |it: &&VariableIndexEntry| it.get_qualified_name().eq_ignore_ascii_case(qualified_name);
+            if let Some(variant) =
+                context.index.find_enum_variant_by_qualified_name(qualified_name).filter(is_bound)
+            {
+                return enum_variant_value(variant, context);
+            }
+
+            let variable = context.index.find_fully_qualified_variable(qualified_name).filter(is_bound)?;
+            constant_variable_value(variable, context)
+        }
+
+        _ => literal_arithmetic_value(node, context),
     }
+}
+
+/// The value of untyped integer literals combined with the integer operators. Each operation keeps its value
+/// only when the signed type that the resolver gave it holds its operands and the value, so an overflow, an
+/// operand that changes in the conversion to that type, a division by zero or an unsigned operation gives `None`.
+fn literal_arithmetic_value<T: AnnotationMap>(
+    node: &AstNode,
+    context: &ValidationContext<T>,
+) -> Option<i128> {
+    match node.get_stmt() {
+        AstStatement::Literal(AstLiteral::Integer(value)) => return Some(*value),
+        AstStatement::ParenExpression(inner) => return literal_arithmetic_value(inner, context),
+        _ => (),
+    }
+
+    // the operation computes in its signed type, after it converts the operands to that type
+    let data_type = context.annotations.get_type(node, context.index)?;
+    let information = match context.index.find_effective_type_info(data_type.get_name())? {
+        information @ DataTypeInformation::Integer { signed: true, .. } if !information.is_bool() => {
+            information
+        }
+        _ => return None,
+    };
+    let operand_value = |operand: &AstNode| {
+        literal_arithmetic_value(operand, context).filter(|value| information.holds_integer_value(*value))
+    };
+
+    let value = match node.get_stmt() {
+        AstStatement::UnaryExpression(UnaryExpression { operator, value }) => {
+            const_evaluator::unary_integer_operation(operator, operand_value(value)?)
+        }
+        AstStatement::BinaryExpression(BinaryExpression { operator, left, right }) => {
+            const_evaluator::integer_operation(operator, operand_value(left)?, operand_value(right)?)
+        }
+        _ => None,
+    }?;
+
+    information.holds_integer_value(value).then_some(value)
+}
+
+/// The resolved integer value of an enum value, as the type of the literal that the generated code creates for it
+/// and then the base type of its enum keep it. The literal can be shared with another enum, whose base type it has
+/// when that enum is declared last.
+fn enum_variant_value<T: AnnotationMap>(
+    variant: &VariableIndexEntry,
+    context: &ValidationContext<T>,
+) -> Option<i128> {
+    let literal = resolved_initializer(variant, context)?;
+    let value = literal_type_of(literal, context)?.kept_integer_value(literal.get_literal_integer_value()?);
+    Some(integer_type_of(variant, context)?.kept_integer_value(value))
+}
+
+/// The resolved integer value of a constant variable, when its type and the type of the literal that the generated
+/// code creates for it hold the value. The resolved literal can come from another constant, such as an enum value,
+/// whose type the generated code cuts the value to, so a value out of either range is not judged.
+fn constant_variable_value<T: AnnotationMap>(
+    variable: &VariableIndexEntry,
+    context: &ValidationContext<T>,
+) -> Option<i128> {
+    let literal = resolved_initializer(variable, context)?;
+    let value = literal.get_literal_integer_value()?;
+    let holds = |information: &DataTypeInformation| information.holds_integer_value(value);
+    (holds(integer_type_of(variable, context)?) && holds(literal_type_of(literal, context)?)).then_some(value)
+}
+
+/// The statement that the constant evaluator resolved for the initializer of `variable`
+fn resolved_initializer<'s, T: AnnotationMap>(
+    variable: &VariableIndexEntry,
+    context: &ValidationContext<'s, T>,
+) -> Option<&'s AstNode> {
+    let initial_value = variable.initial_value.as_ref()?;
+    context.index.get_const_expressions().get_resolved_constant_statement(initial_value)
+}
+
+/// The type in which the generated code creates `literal`, the base type for an enum type
+fn literal_type_of<'s, T: AnnotationMap>(
+    literal: &AstNode,
+    context: &ValidationContext<'s, T>,
+) -> Option<&'s DataTypeInformation> {
+    let literal_type = context.annotations.get_literal_type(literal, context.index)?;
+    Some(context.index.get_intrinsic_type_information(literal_type.get_type_information()))
+}
+
+/// The type of `variable`, the base type for an enum type
+fn integer_type_of<'i, T: AnnotationMap>(
+    variable: &VariableIndexEntry,
+    context: &ValidationContext<'i, T>,
+) -> Option<&'i DataTypeInformation> {
+    match context.index.find_effective_type_info(variable.get_type_name())? {
+        DataTypeInformation::Enum { referenced_type, .. } => {
+            context.index.find_effective_type_info(referenced_type)
+        }
+        information => Some(information),
+    }
+}
+
+/// integers and enums; BOOL, time and date types and characters are no integer values
+fn is_foldable_integer(information: &DataTypeInformation) -> bool {
+    information.is_int()
+        && !information.is_bool()
+        && !information.is_date_or_time_type()
+        && !information.is_character()
 }
 
 /// aggregate types can only be assigned to aggregate types
@@ -2594,27 +2820,74 @@ fn validate_case_statement<T: AnnotationMap>(
     else_block.iter().for_each(|s| visit_statement(validator, s, context));
 }
 
+/// Checks that the counter, start, end and step of a `FOR` loop are integers that fit in a `LINT`, the
+/// type in which the desugared loop computes its next counter value.
 fn validate_for_loop<T: AnnotationMap>(
     validator: &mut Validator,
     context: &ValidationContext<T>,
     statement: &ForLoopStatement,
 ) {
-    statement.get_conditionals().iter().for_each(|node| {
-        let kind = context.annotations.get_type_or_void(node, context.index);
+    for node in statement.get_conditionals() {
+        // A generic POU's body is not compiled; its concrete implementations (`foo__INT`) are checked as POUs
+        let Some(kind) = for_loop_value_type(node, context)
+            .filter(|it| !it.is_void() && !it.get_type_information().is_generic(context.index))
+        else {
+            continue;
+        };
 
-        if kind.is_real() || !kind.is_numerical() {
+        if !fits_in_lint(kind, context.index) {
             let slice = validator.get_type_name_or_slice(kind);
-            let message = format!("Expected an integer value, got `{slice}`");
-            validator.push_diagnostic(Diagnostic::new(message).with_location(*node).with_error_code("E094"));
+            let message = format!("Expected an integer value that fits in a LINT, got `{slice}`");
+            validator.push_diagnostic(Diagnostic::new(message).with_location(node).with_error_code("E094"));
         }
-    })
+    }
 
-    // TODO: Check if start, end, counter and the step values have the same type, e.g. all of them have to be DINT
     // TODO: Check if the body doesn't modify the conditional values
     //       NOTE: This requires some analysis feature which we currently lack.
     //       While it might be possible to check if the left-hand side of an assignment is a
     //       conditional value, we currently can not guarantee these values will not be mutated
     //       by a VAR_INPUT {ref} function call.
+}
+
+/// Returns the type of a `FOR` value. The property lowerer turns a property into the operator of a getter
+/// call that keeps the node id, and the dispatch lowerer can turn that operator into a method-table entry,
+/// a pointer to the getter. Either way the value has the getter's return type. Any other function or
+/// function pointer is a value of its own type.
+fn for_loop_value_type<'i, T: AnnotationMap>(
+    node: &AstNode,
+    context: &'i ValidationContext<T>,
+) -> Option<&'i DataType> {
+    let callee = match context.annotations.get(node)? {
+        StatementAnnotation::Function { qualified_name, .. } => Some(qualified_name.as_str()),
+        _ => match context.annotations.get_type(node, context.index)?.get_type_information() {
+            DataTypeInformation::Pointer { is_function: true, inner_type_name, .. } => {
+                Some(inner_type_name.as_str())
+            }
+            _ => None,
+        },
+    };
+    let getter = callee.filter(|it| context.index.find_pou(it).is_some_and(PouIndexEntry::is_property));
+
+    match getter {
+        Some(getter) => context.index.find_return_type(getter),
+        None => context.annotations.get_type(node, context.index),
+    }
+}
+
+/// Returns whether every value of the type fits in a `LINT`: a signed or unsigned integer or a bit string of
+/// up to 32 bits, or `LINT` itself, but not `BOOL`.
+fn fits_in_lint(kind: &DataType, index: &Index) -> bool {
+    let intrinsic = index.get_intrinsic_type_by_name(kind.get_name());
+    let information = intrinsic.get_type_information();
+
+    let is_integer = matches!(
+        intrinsic.get_nature(),
+        TypeNature::Int | TypeNature::Signed | TypeNature::Unsigned | TypeNature::Bit
+    ) && !information.is_bool();
+    let fits =
+        matches!(information, DataTypeInformation::Integer { size, signed, .. } if *size <= 32 || *signed);
+
+    is_integer && fits
 }
 
 /// Checks whether a generic call argument's `actual_type` satisfies the `generic_nature` it is
@@ -2745,6 +3018,11 @@ fn validate_assignment_type_sizes<T: AnnotationMap>(
                     map.entry(dt).or_default().push(expression.get_location());
                 }
             }
+            // a builtin operator call, such as `ADD(a, b)`, is evaluated as its operation `a + b`
+            AstStatement::CallStatement(_) if operation_of(expression, context).is_some() => {
+                let operation = operation_of(expression, context).expect("checked by the guard");
+                return get_expression_types_and_locations(operation, context, lhs_is_signed_int, false);
+            }
             AstStatement::CallStatement(CallStatement { operator, parameters })
                 // special handling for builtin selector functions MUX and SEL
                 if matches!(operator.get_flat_reference_name().unwrap_or_default(), "MUX" | "SEL") =>
@@ -2873,7 +3151,7 @@ pub(crate) mod helper {
     use plc_ast::literals::{AstLiteral, Time};
 
     use crate::index::VariableIndexEntry;
-    use crate::resolver::AnnotationMap;
+    use crate::resolver::{AnnotationMap, StatementAnnotation};
     use crate::validation::ValidationContext;
     use crate::{index::Index, typesystem::DataTypeInformation};
 
@@ -2912,8 +3190,18 @@ pub(crate) mod helper {
             return Some(value);
         }
 
-        let path = right.get_flat_reference_name().unwrap_or_default();
-        let element = context.index.find_variable(context.qualifier, &[path])?;
+        // Prefer the resolved constant, a bare name may also match a same-named enum variant. A
+        // member of a constant struct is annotated constant, but its entry holds the field default.
+        let resolved_constant = match context.annotations.get(right) {
+            Some(StatementAnnotation::Variable { qualified_name, constant: true, .. }) => {
+                context.index.find_fully_qualified_variable(qualified_name).filter(|it| it.is_constant())
+            }
+            _ => None,
+        };
+        let element = resolved_constant.or_else(|| {
+            let path = right.get_flat_reference_name().unwrap_or_default();
+            context.index.find_variable(context.qualifier, &[path])
+        })?;
 
         context
             .index

@@ -1,6 +1,6 @@
 use std::env;
 
-use clap::ErrorKind;
+use clap::error::ErrorKind;
 use plc_driver::cli::CompileParameters;
 
 fn main() {

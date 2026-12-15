@@ -68,6 +68,8 @@ Pre-processing fixes this before indexing starts. It walks each unit, turns ever
 
 The same happens to pointers (`REF_TO INT`) and to the type parameters of generic functions (`__ADD__T` for parameter `T` of `ADD`).
 
+A generated type takes the linkage of its container. The parameter types of a method declared in an interface from an include file are therefore only declared, like the types of an included or `{external}` POU, and only the object built from the declaring unit defines their constructors.
+
 Pre-processing also gives enum variants explicit values. `TYPE Speed: (Slow, Normal, Fast := 10); END_TYPE` becomes `Slow := 0, Normal := Speed#Slow + 1, Fast := 10`.
 
 For a hardware binding such as `sensor AT %IX0.0: BOOL`, it creates the global `__PI_0_0`. The variable `sensor` becomes an alias pointer to that global, with the generated type `__global_sensor`. The [Hardware Map](../outputs/01-hardware-map.md) chapter follows this connection.
@@ -258,7 +260,7 @@ VAR_GLOBAL CONSTANT
 END_VAR
 ```
 
-Validation turns the stored reasons into diagnostics: `TOO_BIG` becomes a warning, and `C` an error that aborts the compilation, because codegen has no value to write for it. As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.
+Validation turns the stored reasons into diagnostics: `TOO_BIG` becomes a warning, and `C` an error that aborts the compilation, because codegen has no value to write for it. The evaluator computes integers in 128 bits. An operation whose value 128 bits cannot hold, such as `9223372036854775807 * 9223372036854775807 * 4`, is also unresolvable, "This will overflow in a constant expression". Validation reports it like `TOO_BIG`, as a warning (E039). As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.
 
 
 ## Where it lives

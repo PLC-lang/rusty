@@ -1096,6 +1096,23 @@ pub trait AnnotationMap {
         self.get(s).and_then(|it| self.get_type_for_annotation(index, it))
     }
 
+    /// The type in which a numeric literal is created: its type hint (its own type without a hint), or its own
+    /// type when the hint is of another type class. `None` when the literal has neither.
+    fn get_literal_type<'i>(
+        &'i self,
+        literal: &AstNode,
+        index: &'i Index,
+    ) -> Option<&'i typesystem::DataType> {
+        let type_hint = self.get_type_hint(literal, index).or_else(|| self.get_type(literal, index))?;
+        let actual_type = self.get_type_or_void(literal, index);
+        let is_same_class = typesystem::is_same_type_class(
+            type_hint.get_type_information(),
+            actual_type.get_type_information(),
+            index,
+        );
+        Some(if is_same_class { type_hint } else { actual_type })
+    }
+
     fn get_type_for_annotation<'a>(
         &self,
         index: &'a Index,
@@ -2501,8 +2518,11 @@ impl<'i> TypeAnnotator<'i> {
             // Leaf resolution below still inherits `ctx`, preserving the call/assignment
             // asymmetry encoded in `call_operator_scopes`.
             // The base of a cast (`Error#Timeout`) names a type, so types are tried first;
-            // otherwise a same-named enum variant (`Status.Error`) would win.
-            let scopes = if matches!(access, ast::ReferenceAccess::Cast(_)) {
+            // otherwise a same-named enum variant (`Status.Error`) would win. The same holds for
+            // `Error.Timeout` when the lookup would only find such a variant.
+            let scopes = if matches!(access, ast::ReferenceAccess::Cast(_))
+                || self.is_enum_type_hidden_by_variant(access, base, ctx)
+            {
                 let mut scopes = vec![ResolvingStrategy::DataType];
                 scopes.extend(ResolvingStrategy::default_scopes());
                 scopes
@@ -2642,6 +2662,39 @@ impl<'i> TypeAnnotator<'i> {
             .map(|it| it.is_const())
             .filter(|it| *it != ctx.constant)
             .unwrap_or(false)
+    }
+
+    /// Returns true for `Error.Timeout` when `Error` is an enum type with the variant `Timeout` and
+    /// the default lookup of `Error` finds an enum variant of the same name instead.
+    fn is_enum_type_hidden_by_variant(
+        &self,
+        access: &ReferenceAccess,
+        base: &AstNode,
+        ctx: &VisitorContext,
+    ) -> bool {
+        let (
+            ReferenceAccess::Member(member),
+            AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(name), base: None }),
+        ) = (access, base.get_stmt())
+        else {
+            return false;
+        };
+        let (Some(type_name), Some(variant)) =
+            (name.get_flat_reference_name(), member.get_flat_reference_name())
+        else {
+            return false;
+        };
+        let is_enum = |name: &str| self.index.find_type(name).is_some_and(|it| it.is_enum());
+
+        // `Error` must be an enum type with the variant `Timeout`
+        if !is_enum(type_name) || self.index.find_enum_variant(type_name, variant).is_none() {
+            return false;
+        }
+
+        // ...and the default lookup must find an enum variant, not a variable
+        let found = ResolvingStrategy::Variable.resolve_name(type_name, None, self.index, ctx, &self.scopes);
+        matches!(found, Some(StatementAnnotation::Variable { qualified_name, .. })
+            if qualified_name.rsplit_once('.').is_some_and(|(container, _)| is_enum(container)))
     }
 
     /// resolves the given reference, under the optional qualifier and returns the resulting
@@ -3137,7 +3190,7 @@ fn to_variable_annotation(
 /// unsigned. A larger literal moves to the 64-bit type of the same kind as the other type, so that
 /// `udint_value + 3000000000` is computed as `ULINT`. Next to a type narrower than `DINT`, or when the value
 /// does not fit, the literal keeps its own type.
-fn get_literal_operand_type<'i>(
+pub(crate) fn get_literal_operand_type<'i>(
     index: &'i Index,
     operand: &AstNode,
     operand_type: &'i typesystem::DataType,
