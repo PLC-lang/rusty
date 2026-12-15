@@ -38,10 +38,9 @@ use crate::{
     },
     resolver::{AnnotationMap, AstAnnotations, StatementAnnotation},
     typesystem::{
-        self, is_same_type_class, DataType, DataTypeInformation, DataTypeInformationProvider, Dimension,
-        StringEncoding, VarArgs, DATE_AND_TIME_TYPE, DATE_TYPE, DEFAULT_STRING_LEN, DINT_TYPE,
-        LONG_DATE_AND_TIME_TYPE, LONG_DATE_TYPE, LONG_TIME_OF_DAY_TYPE, LONG_TIME_TYPE, TIME_OF_DAY_TYPE,
-        TIME_TYPE,
+        self, DataType, DataTypeInformation, DataTypeInformationProvider, Dimension, StringEncoding, VarArgs,
+        DATE_AND_TIME_TYPE, DATE_TYPE, DEFAULT_STRING_LEN, DINT_TYPE, LONG_DATE_AND_TIME_TYPE,
+        LONG_DATE_TYPE, LONG_TIME_OF_DAY_TYPE, LONG_TIME_TYPE, TIME_OF_DAY_TYPE, TIME_TYPE,
     },
 };
 
@@ -2404,18 +2403,10 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
         stmt: &AstNode,
         number: &str,
     ) -> Result<BasicValueEnum<'ink>, CodegenError> {
-        let type_hint = self.get_type_hint_for(stmt)?;
-        let actual_type = self.annotations.get_type_or_void(stmt, self.index);
-        let literal_type_name = if is_same_type_class(
-            type_hint.get_type_information(),
-            actual_type.get_type_information(),
-            self.index,
-        ) {
-            type_hint.get_name()
-        } else {
-            actual_type.get_name()
-        };
-        let literal_type = self.llvm_index.get_associated_type(literal_type_name)?;
+        let literal_type = self.annotations.get_literal_type(stmt, self.index).ok_or_else(|| {
+            Diagnostic::codegen_error(format!("no type hint available for {}", stmt.as_string()), stmt)
+        })?;
+        let literal_type = self.llvm_index.get_associated_type(literal_type.get_name())?;
         self.llvm.create_const_numeric(&literal_type, number, stmt.get_location())
     }
 

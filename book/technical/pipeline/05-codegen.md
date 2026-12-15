@@ -291,7 +291,7 @@ Whenever a value flows into a place of a different type, codegen compares the an
 store i8 %2, ptr %sintVar                ; write sintVar
 ```
 
-Literals are created directly in the hinted type, so `factor := 3` for an `INT` parameter produces `i16 3` and no cast.
+A numeric literal is created directly in its hinted type, so `factor := 3` for an `INT` parameter produces `i16 3` and no cast. When the hint is of another type class, such as `REAL` for an integer literal, the literal is created in its own type and converted like any other value.
 
 Binary and unary expressions become the matching integer or float instruction. For `/`, `MOD`, and the relational operators the integer instruction depends on the signedness of the promoted operand type: a signed type gives `sdiv`, `srem`, and `icmp sgt`, an unsigned type, such as `UDINT` or `DWORD`, gives `udiv`, `urem`, and `icmp ugt`. Comparisons produce an `i1`, which is widened to `i8` because that is the width of `BOOL`; where a branch needs a condition, the `i8` is compared against zero to get an `i1` back. For `overflow := scale > 100`:
 
