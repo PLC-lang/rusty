@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use plc::{
     index::Index,
     typesystem::{get_builtin_types, DataType, DINT_TYPE, LWORD_TYPE},
@@ -9,7 +7,8 @@ use plc_ast::ast::{
     UserTypeDeclaration, VariableBlock, VariableBlockType,
 };
 use plc_diagnostics::diagnostics::Diagnostic;
-use tera::{from_value, to_value, Context, Tera};
+use serde::Deserialize;
+use tera::{Context, Error, Kwargs, State, Tera, TeraResult, Value};
 
 use crate::header_generator::{
     coalesce_field_name_override_with_default, data_type_is_system_generated, determine_array_type,
@@ -70,9 +69,6 @@ impl GeneratedHeader for GeneratedHeaderForC {
         let mut tera = Tera::default();
         let mut context = Context::new();
 
-        let template = self.get_template(TemplateType::Header);
-        tera.add_raw_template(&template.name, &template.content)
-            .expect("Unable to add the 'header' template to tera!");
         tera.register_function(
             "format_variable_for_parameter",
             format_variable_for_parameter(self.get_reference_symbol(), self.get_variadic_symbol()),
@@ -84,6 +80,11 @@ impl GeneratedHeader for GeneratedHeaderForC {
             "format_variable_for_function_comment",
             format_variable_for_function_comment(),
         );
+
+        // Tera resolves the functions of a template when the template is added
+        let template = self.get_template(TemplateType::Header);
+        tera.add_raw_template(&template.name, &template.content)
+            .expect("Unable to add the 'header' template to tera!");
 
         context.insert("global_variables", &self.template_data.global_variables);
         context.insert("user_defined_types", &self.template_data.user_defined_types);
@@ -1091,6 +1092,16 @@ impl GeneratedHeaderForC {
     }
 }
 
+/// Returns the `variable` argument of a template function call.
+fn variable_argument(kwargs: &Kwargs, error_message: &str) -> TeraResult<Variable> {
+    kwargs
+        .get::<&Value>("variable")
+        .ok()
+        .flatten()
+        .and_then(|value| Variable::deserialize(value).ok())
+        .ok_or_else(|| Error::message(error_message))
+}
+
 /// Formats a variable for definition within an enum block.
 ///
 /// It handles the case where a enum may contiain a value on the right side for definition, or none.
@@ -1098,23 +1109,19 @@ impl GeneratedHeaderForC {
 /// ---
 ///
 /// This function is used by the templating engine [tera](https://keats.github.io/tera/).
-fn format_variable_for_enum_definition() -> impl tera::Function {
-    Box::new(move |args: &HashMap<String, serde_json::Value>| -> tera::Result<serde_json::Value> {
-        match args.get("variable") {
-            Some(value) => match from_value::<Variable>(value.clone()) {
-                Ok(variable) => match variable.variable_type {
-                    VariableType::Declaration(right) => {
-                        // Fetch the parent from naming convention
-                        Ok(to_value(format!("{} (({}){})", variable.name, variable.data_type, right))
-                            .unwrap())
-                    }
-                    _ => Err("Unable to format enum variable for parameter!".into()),
-                },
-                Err(_) => Err("Unable to format enum variable for parameter!".into()),
-            },
-            None => Err("Unable to format enum variable for parameter!".into()),
+fn format_variable_for_enum_definition() -> impl tera::Function<TeraResult<String>> {
+    |kwargs: Kwargs, _: &State| {
+        let error_message = "Unable to format enum variable for parameter!";
+        let variable = variable_argument(&kwargs, error_message)?;
+
+        match variable.variable_type {
+            // Fetch the parent from naming convention
+            VariableType::Declaration(right) => {
+                Ok(format!("{} (({}){})", variable.name, variable.data_type, right))
+            }
+            _ => Err(Error::message(error_message)),
         }
-    })
+    }
 }
 
 /// Formats a variable for standalone definition.
@@ -1122,33 +1129,27 @@ fn format_variable_for_enum_definition() -> impl tera::Function {
 /// ---
 ///
 /// This function is used by the templating engine [tera](https://keats.github.io/tera/).
-fn format_variable_for_definition() -> impl tera::Function {
-    Box::new(move |args: &HashMap<String, serde_json::Value>| -> tera::Result<serde_json::Value> {
-        match args.get("variable") {
-            Some(value) => match from_value::<Variable>(value.clone()) {
-                Ok(variable) => match variable.variable_type {
-                    VariableType::Array(size) => {
-                        Ok(to_value(format!("{} {}[{}]", variable.data_type, variable.name, size)).unwrap())
-                    }
-                    VariableType::MultidimensionalArray(sizes) => {
-                        let mut size_str = String::new();
+fn format_variable_for_definition() -> impl tera::Function<TeraResult<String>> {
+    |kwargs: Kwargs, _: &State| {
+        let variable = variable_argument(&kwargs, "Unable to format variable for parameter!")?;
 
-                        for size in sizes {
-                            size_str += &format!("[{size}]");
-                        }
+        Ok(match variable.variable_type {
+            VariableType::Array(size) => format!("{} {}[{}]", variable.data_type, variable.name, size),
+            VariableType::MultidimensionalArray(sizes) => {
+                let mut size_str = String::new();
 
-                        Ok(to_value(format!("{} {}{}", variable.data_type, variable.name, size_str)).unwrap())
-                    }
-                    VariableType::Declaration(right) => {
-                        Ok(to_value(format!("{} {} = {}", variable.data_type, variable.name, right)).unwrap())
-                    }
-                    _ => Ok(to_value(format!("{} {}", variable.data_type, variable.name)).unwrap()),
-                },
-                Err(_) => Err("Unable to format variable for parameter!".into()),
-            },
-            None => Err("Unable to format variable for parameter!".into()),
-        }
-    })
+                for size in sizes {
+                    size_str += &format!("[{size}]");
+                }
+
+                format!("{} {}{}", variable.data_type, variable.name, size_str)
+            }
+            VariableType::Declaration(right) => {
+                format!("{} {} = {}", variable.data_type, variable.name, right)
+            }
+            _ => format!("{} {}", variable.data_type, variable.name),
+        })
+    }
 }
 
 /// Formats a variable for definition as a parameter.
@@ -1158,25 +1159,21 @@ fn format_variable_for_definition() -> impl tera::Function {
 /// ---
 ///
 /// This function is used by the templating engine [tera](https://keats.github.io/tera/).
-fn format_variable_for_parameter(reference_symbol: String, variadic_symbol: String) -> impl tera::Function {
-    Box::new(move |args: &HashMap<String, serde_json::Value>| -> tera::Result<serde_json::Value> {
-        match args.get("variable") {
-            Some(value) => match from_value::<Variable>(value.clone()) {
-                Ok(variable) => match variable.variable_type {
-                    VariableType::Array(_)
-                    | VariableType::MultidimensionalArray(_)
-                    | VariableType::Struct => {
-                        Ok(to_value(format!("{}{} {}", variable.data_type, reference_symbol, variable.name))
-                            .unwrap())
-                    }
-                    VariableType::Variadic => Ok(to_value(variadic_symbol.to_string()).unwrap()),
-                    _ => Ok(to_value(format!("{} {}", variable.data_type, variable.name)).unwrap()),
-                },
-                Err(_) => Err("Unable to format variable for parameter!".into()),
-            },
-            None => Err("Unable to format variable for parameter!".into()),
-        }
-    })
+fn format_variable_for_parameter(
+    reference_symbol: String,
+    variadic_symbol: String,
+) -> impl tera::Function<TeraResult<String>> {
+    move |kwargs: Kwargs, _: &State| {
+        let variable = variable_argument(&kwargs, "Unable to format variable for parameter!")?;
+
+        Ok(match variable.variable_type {
+            VariableType::Array(_) | VariableType::MultidimensionalArray(_) | VariableType::Struct => {
+                format!("{}{} {}", variable.data_type, reference_symbol, variable.name)
+            }
+            VariableType::Variadic => variadic_symbol.to_string(),
+            _ => format!("{} {}", variable.data_type, variable.name),
+        })
+    }
 }
 
 /// Returns whether or not this variable is an array that has a non-zero size
@@ -1184,26 +1181,16 @@ fn format_variable_for_parameter(reference_symbol: String, variadic_symbol: Stri
 /// ---
 ///
 /// This function is used by the templating engine [tera](https://keats.github.io/tera/).
-fn is_array_with_size() -> impl tera::Function {
-    Box::new(move |args: &HashMap<String, serde_json::Value>| -> tera::Result<serde_json::Value> {
-        match args.get("variable") {
-            Some(value) => match from_value::<Variable>(value.clone()) {
-                Ok(variable) => match variable.variable_type {
-                    VariableType::Array(size) => Ok(to_value(size > 0).unwrap()),
-                    VariableType::MultidimensionalArray(sizes) => {
-                        if !sizes.is_empty() {
-                            return Ok(to_value(sizes[0] > 0).unwrap());
-                        }
+fn is_array_with_size() -> impl tera::Function<TeraResult<bool>> {
+    |kwargs: Kwargs, _: &State| {
+        let variable = variable_argument(&kwargs, "Unable to determine if this is an array with a size!")?;
 
-                        Ok(to_value(false).unwrap())
-                    }
-                    _ => Ok(to_value(false).unwrap()),
-                },
-                Err(_) => Err("Unable to determine if this is an array with a size!".into()),
-            },
-            None => Err("Unable to determine if this is an array with a size!".into()),
-        }
-    })
+        Ok(match variable.variable_type {
+            VariableType::Array(size) => size > 0,
+            VariableType::MultidimensionalArray(sizes) => sizes.first().is_some_and(|size| *size > 0),
+            _ => false,
+        })
+    }
 }
 
 /// Formats a variable as a comment for a function
@@ -1213,34 +1200,20 @@ fn is_array_with_size() -> impl tera::Function {
 /// ---
 ///
 /// This function is used by the templating engine [tera](https://keats.github.io/tera/).
-fn format_variable_for_function_comment() -> impl tera::Function {
-    Box::new(move |args: &HashMap<String, serde_json::Value>| -> tera::Result<serde_json::Value> {
-        match args.get("variable") {
-            Some(value) => match from_value::<Variable>(value.clone()) {
-                Ok(variable) => match variable.variable_type {
-                    VariableType::Array(size) => Ok(to_value(format!(
-                        "// {}: maximum of {} {}(s)",
-                        variable.name, size, variable.data_type
-                    ))
-                    .unwrap()),
-                    VariableType::MultidimensionalArray(sizes) => {
-                        if !sizes.is_empty() {
-                            return Ok(to_value(format!(
-                                "// {}: maximum of {} {}(s)",
-                                variable.name, sizes[0], variable.data_type
-                            ))
-                            .unwrap());
-                        }
+fn format_variable_for_function_comment() -> impl tera::Function<TeraResult<String>> {
+    |kwargs: Kwargs, _: &State| {
+        let variable = variable_argument(&kwargs, "Unable to format variable for function comment!")?;
 
-                        Ok(to_value("").unwrap())
-                    }
-                    _ => Ok(to_value("").unwrap()),
-                },
-                Err(_) => Err("Unable to format variable for function comment!".into()),
-            },
-            None => Err("Unable to format variable for function comment!".into()),
-        }
-    })
+        let size = match variable.variable_type {
+            VariableType::Array(size) => Some(size),
+            VariableType::MultidimensionalArray(sizes) => sizes.first().copied(),
+            _ => None,
+        };
+
+        Ok(size
+            .map(|size| format!("// {}: maximum of {} {}(s)", variable.name, size, variable.data_type))
+            .unwrap_or_default())
+    }
 }
 
 /// Checks for the usage of the current variable in a given variable list

@@ -75,7 +75,7 @@ impl CodeSpanDiagnosticReporter {
     }
 
     fn emit(&mut self, diag: Diagnostic<usize>) -> Result<(), codespan_reporting::files::Error> {
-        codespan_reporting::term::emit(&mut self.writer, &self.config, &self.files, &diag)
+        codespan_reporting::term::emit_to_write_style(&mut self.writer, &self.config, &self.files, &diag)
     }
 
     fn has_file(&self, handle: usize) -> bool {
@@ -95,7 +95,6 @@ impl Default for CodeSpanDiagnosticReporter {
             codespan_reporting::term::Config {
                 display_style: codespan_reporting::term::DisplayStyle::Rich,
                 tab_width: 2,
-                styles: codespan_reporting::term::Styles::default(),
                 chars: codespan_reporting::term::Chars::default(),
                 start_context_lines: 5,
                 end_context_lines: 3,
