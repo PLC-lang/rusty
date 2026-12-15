@@ -2312,12 +2312,7 @@ fn is_invalid_pointer_assignment(
 
 /// check if we try to assign a CHAR to WCHAR or vice versa
 fn is_invalid_char_assignment(left_type: &DataTypeInformation, right_type: &DataTypeInformation) -> bool {
-    if (left_type.is_character() & right_type.is_character())
-        && (left_type.get_name() != right_type.get_name())
-    {
-        return true;
-    }
-    false
+    (left_type.is_character() & right_type.is_character()) && (left_type.get_name() != right_type.get_name())
 }
 
 /// a BOOL value is not implicitly converted to another numeric type
