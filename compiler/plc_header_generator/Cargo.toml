@@ -15,7 +15,6 @@ clap.workspace = true
 regex.workspace = true
 once_cell.workspace = true
 log.workspace = true
-serde_json.workspace = true
 serde.workspace = true
 
 [dev-dependencies]

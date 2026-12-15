@@ -607,7 +607,6 @@ dependencies = [
  "chrono",
  "glob",
  "libloading",
- "log",
  "num",
  "paste",
  "plc-compiler",
@@ -1239,7 +1238,6 @@ dependencies = [
  "rustc-hash",
  "serde",
  "serde_json",
- "toml",
 ]
 
 [[package]]
@@ -1290,7 +1288,6 @@ dependencies = [
  "plc_source",
  "regex",
  "serde",
- "serde_json",
  "tera",
 ]
 
@@ -1306,7 +1303,6 @@ dependencies = [
  "plc_source",
  "rustc-hash",
  "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -1385,7 +1381,6 @@ dependencies = [
  "encoding_rs_io",
  "insta",
  "serde",
- "serde_json",
 ]
 
 [[package]]
