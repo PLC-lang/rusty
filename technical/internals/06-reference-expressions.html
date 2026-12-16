@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-b934bb31.js";
+            window.path_to_searchindex_js = "../../searchindex-09d9bc8d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -316,7 +316,7 @@ __auto_pointer_to_DINT  { inner_type_name: "DINT",  auto_deref: Some(Default),  
               ^^^^^               { kind: Variable, qualified_name: "main.count",    resulting_type: "DINT",  hint: Argument { resulting_type: "__auto_pointer_to_DINT", position: 0 } }
 </code></pre>
 <p><code>count</code> resolves to the local <code>main.count</code>, not the global; the global is reachable only as <code>.count</code>. Its hint names the pointer type of the parameter, which is how codegen knows to pass the address of <code>count</code> rather than its value.</p>
-<p>The auto-deref pointers show up as a flag on the variable annotation, not as a type. <code>rDint</code> is annotated with the resulting type <code>DINT</code>, its inner type, and <code>auto_deref: Reference</code>; inside <code>bump</code>, <code>target</code> is annotated <code>DINT</code> with <code>auto_deref: Default</code>. Every stage after the resolver treats such a variable as a <code>DINT</code> and adds one load when it needs the address:</p>
+<p>The auto-deref pointers show up as a flag on the variable annotation, not as a type. <code>rDint</code> is annotated with the resulting type <code>DINT</code>, its inner type with type aliases resolved, and <code>auto_deref: Reference</code>; inside <code>bump</code>, <code>target</code> is annotated <code>DINT</code> with <code>auto_deref: Default</code>. Every stage after the resolver treats such a variable as a <code>DINT</code> and adds one load when it needs the address:</p>
 <pre><code>    rDint REF= i;
     ^^^^^                         { kind: Variable, qualified_name: "main.rDint",    resulting_type: "DINT",  auto_deref: Some(Reference("__main_rDint")) }
     rDint := rDint + 1;
