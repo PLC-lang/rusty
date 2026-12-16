@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-8f67f330.js";
+            window.path_to_searchindex_js = "../../searchindex-b934bb31.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -197,6 +197,7 @@ plc build src/plc.json    # reads the given file
 <tbody>
 <tr><td><code>name</code></td><td>yes</td><td></td><td>The name of the project, and the name of the artifact</td></tr>
 <tr><td><code>files</code></td><td>yes</td><td></td><td>The source files, as paths or glob patterns</td></tr>
+<tr><td><code>exclude</code></td><td>no</td><td>none</td><td>Paths or glob patterns to remove from <code>files</code></td></tr>
 <tr><td><code>compile_type</code></td><td>no</td><td><code>Static</code></td><td>What the build produces</td></tr>
 <tr><td><code>output</code></td><td>no</td><td><code>&lt;name&gt;</code> with the extension of the format</td><td>The name of the artifact</td></tr>
 <tr><td><code>libraries</code></td><td>no</td><td>none</td><td>The libraries to include and to link</td></tr>
@@ -213,6 +214,23 @@ plc build src/plc.json    # reads the given file
     "output": "libmotor.so"
 }
 </code></pre>
+<h2 id="exclude"><a class="header" href="#exclude">exclude</a></h2>
+<p>An <code>exclude</code> entry removes source files from the result of <code>files</code>. It is a file, a folder, or a glob pattern, absolute or relative to the project file. A folder removes every file below it, also when a pattern matches the folder.</p>
+<pre><code class="language-json">{
+    "name": "plant",
+    "files": [ "**/*.st" ],
+    "exclude": [ "libs", "src/pump_draft.st", "**/*_test.st" ]
+}
+</code></pre>
+<p>This project compiles every <code>.st</code> file below the project file, but none from <code>libs</code>, not <code>src/pump_draft.st</code>, and no file with a name that ends in <code>_test.st</code>.</p>
+<ul>
+<li><code>exclude</code> always wins: a file that <code>files</code> names directly is also removed.</li>
+<li>A pattern is expanded in the same way as a pattern in <code>files</code>. <code>libs/**</code> matches only the folders below <code>libs</code>, so the files directly in <code>libs</code> stay. Write <code>libs</code> to exclude the folder with all of its files.</li>
+<li>An entry that matches nothing is not an error, so a project can exclude a folder that does not exist in every checkout.</li>
+<li>An empty entry removes nothing.</li>
+<li>An entry that names an existing path is taken by name, also when the name contains <code>[</code>, <code>]</code>, or <code>?</code>. If no such path exists, the entry is a pattern, and <code>[generated]</code> then matches a file or folder with a one-letter name. Write <code>[[]generated[]]</code> for a name with brackets that does not exist in every checkout.</li>
+<li><code>exclude</code> has no effect on the <code>include_path</code> of a library.</li>
+</ul>
 <h2 id="compile_type"><a class="header" href="#compile_type">compile_type</a></h2>
 <div class="table-wrapper">
 <table>

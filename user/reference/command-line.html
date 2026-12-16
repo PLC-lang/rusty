@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-8f67f330.js";
+            window.path_to_searchindex_js = "../../searchindex-b934bb31.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -213,6 +213,7 @@ plc [OPTIONS] &lt;input-files&gt;... &lt;SUBCOMMAND&gt;
 <tbody>
 <tr><td><code>&lt;input-files&gt;</code></td><td>Paths or glob patterns. Quote a pattern so the compiler expands it</td></tr>
 <tr><td><code>-i</code>, <code>--include &lt;file&gt;</code></td><td>Read declarations without compiling their bodies. Repeatable</td></tr>
+<tr><td><code>--exclude &lt;path&gt;</code></td><td>Remove a file, a folder with every file below it, or the matches of a glob pattern from <code>&lt;input-files&gt;</code>. Quote a pattern so the compiler expands it. Repeatable</td></tr>
 <tr><td><code>--encoding &lt;name&gt;</code></td><td>Read the sources with this encoding instead of UTF-8</td></tr>
 </tbody>
 </table>
