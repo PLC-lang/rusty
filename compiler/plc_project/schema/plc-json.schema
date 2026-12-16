@@ -19,6 +19,12 @@
                 },
                 "minItems": 1
               },
+              "exclude": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
               "compile_type": {
                 "type": "string"
               },

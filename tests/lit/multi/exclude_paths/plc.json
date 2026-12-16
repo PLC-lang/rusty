@@ -1,0 +1,14 @@
+{
+    "name": "ProjectExclude",
+    "files": [
+        "**/*.st",
+        "../../util/printf.pli"
+    ],
+    "exclude": [
+        "libs",
+        "src/not_ready.st",
+        "**/*_draft.st",
+        "optional"
+    ],
+    "compile_type": "Static"
+}

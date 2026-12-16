@@ -48,6 +48,9 @@ pub struct ProjectConfig {
     pub name: String,
     pub files: Vec<PathBuf>,
     #[serde(default)]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub exclude: Vec<PathBuf>,
+    #[serde(default)]
     pub compile_type: FormatOption,
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -275,6 +278,7 @@ mod tests {
         let test_project = ProjectConfig {
             name: "MyProject".to_string(),
             files: vec![PathBuf::from("simple_program.st")],
+            exclude: vec![],
             compile_type: FormatOption::Shared,
             output: Some(String::from("proj.so")),
             libraries: vec![
@@ -357,6 +361,38 @@ mod tests {
         .unwrap();
 
         assert_eq!(proj.libraries[0].link_path, Some(PathBuf::from("libfoo.so.1")));
+    }
+
+    #[test]
+    fn exclude_is_parsed_when_present() {
+        let proj = ProjectConfig::try_parse(
+            r#"
+            {
+                "name": "MyProject",
+                "files" : ["**/*.st"],
+                "exclude" : ["libs", "src/draft.st", "**/*_test.st"],
+                "compile_type" : "Shared"
+            }
+            "#
+            .into(),
+        )
+        .unwrap();
+
+        assert_eq!(
+            proj.exclude,
+            [PathBuf::from("libs"), PathBuf::from("src/draft.st"), PathBuf::from("**/*_test.st")]
+        );
+    }
+
+    #[test]
+    fn exclude_that_is_not_an_array_of_strings_reports_error() {
+        let Err(diag) = ProjectConfig::try_parse(
+            r#"{ "name": "MyProject", "files" : ["main.st"], "exclude" : "libs" }"#.into(),
+        ) else {
+            panic!("expected errors")
+        };
+
+        assert_snapshot!(diag.to_string(), @r#"invalid type: string "libs", expected a sequence  at: <internal>:1:64:{1:64-1:0}:"#);
     }
 
     #[test]
