@@ -154,7 +154,7 @@ For the body of `main`, two statements show most of these at once:
 
 `count` resolves to the local `main.count`, not the global; the global is reachable only as `.count`. Its hint names the pointer type of the parameter, which is how codegen knows to pass the address of `count` rather than its value.
 
-The auto-deref pointers show up as a flag on the variable annotation, not as a type. `rDint` is annotated with the resulting type `DINT`, its inner type, and `auto_deref: Reference`; inside `bump`, `target` is annotated `DINT` with `auto_deref: Default`. Every stage after the resolver treats such a variable as a `DINT` and adds one load when it needs the address:
+The auto-deref pointers show up as a flag on the variable annotation, not as a type. `rDint` is annotated with the resulting type `DINT`, its inner type with type aliases resolved, and `auto_deref: Reference`; inside `bump`, `target` is annotated `DINT` with `auto_deref: Default`. Every stage after the resolver treats such a variable as a `DINT` and adds one load when it needs the address:
 
 ```
     rDint REF= i;

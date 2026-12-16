@@ -877,6 +877,57 @@ fn array_access_through_type_alias_is_valid() {
 }
 
 #[test]
+fn access_through_type_alias_of_by_reference_variable_is_valid() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE SomeStruct : STRUCT
+            field : INT;
+        END_STRUCT END_TYPE
+
+        TYPE SomeArray : ARRAY[1..2] OF INT; END_TYPE
+        TYPE ArrayAlias : SomeArray; END_TYPE
+        TYPE StructAlias : SomeStruct; END_TYPE
+
+        FUNCTION func
+        VAR_OUTPUT
+            out_array : ArrayAlias;
+            out_struct : StructAlias;
+        END_VAR
+        VAR_IN_OUT
+            in_out_array : ArrayAlias;
+            in_out_struct : StructAlias;
+        END_VAR
+        VAR_INPUT {ref}
+            in_array : ArrayAlias;
+            in_struct : StructAlias;
+        END_VAR
+        VAR
+            reference_array : REFERENCE TO ArrayAlias;
+            reference_struct : REFERENCE TO StructAlias;
+        END_VAR
+            out_array[1] := in_array[1];
+            out_struct.field := in_struct.field;
+            in_out_array[1] := 1;
+            in_out_struct.field := 1;
+            reference_array[1] := 1;
+            reference_struct.field := 1;
+        END_FUNCTION
+
+        FUNCTION_BLOCK fb
+        VAR_IN_OUT
+            in_out_array : ArrayAlias;
+            in_out_struct : StructAlias;
+        END_VAR
+            in_out_array[1] := 1;
+            in_out_struct.field := 1;
+        END_FUNCTION_BLOCK
+        ",
+    );
+
+    assert_snapshot!(&diagnostics, @"");
+}
+
+#[test]
 fn array_alias_with_struct_initializers_is_valid() {
     let diagnostics = parse_and_validate_buffered(
         "

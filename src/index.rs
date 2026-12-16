@@ -1765,6 +1765,8 @@ impl Index {
     }
 
     fn get_enum_variants<'a>(&'a self, datatype: &'a DataType) -> Vec<&'a VariableIndexEntry> {
+        let Some(datatype) = self.find_effective_type(datatype) else { return vec![] };
+
         match datatype.get_type_information() {
             DataTypeInformation::Enum { variants, .. } => variants.iter().collect(),
             DataTypeInformation::Pointer { name: _, inner_type_name, auto_deref: Some(_), .. } => {
