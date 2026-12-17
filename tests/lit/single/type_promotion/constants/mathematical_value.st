@@ -1,5 +1,4 @@
 // RUN: %COMPILE %s && %RUN | %CHECK %s
-// XFAIL: *
 // An operation in a constant keeps its mathematical value when that value is outside the range of the operand types.
 VAR_GLOBAL CONSTANT
     cu : USINT := 200;

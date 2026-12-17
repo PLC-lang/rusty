@@ -1,5 +1,4 @@
 // RUN: %COMPILE %s && %RUN | %CHECK %s
-// XFAIL: *
 // A constant value that is outside the range of its declared type is cut to that type.
 VAR_GLOBAL CONSTANT
     dint_of_udint_sum : DINT := UDINT#4294967295 + UDINT#1;

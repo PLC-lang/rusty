@@ -1,5 +1,4 @@
 // RUN: %COMPILE %s && %RUN | %CHECK %s
-// XFAIL: *
 // An LREAL constant that is initialized from a REAL value is read as an LREAL.
 VAR_GLOBAL CONSTANT
     tenth : REAL := 0.1;

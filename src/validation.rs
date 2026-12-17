@@ -186,6 +186,11 @@ impl<'a> Validator<'a> {
                 }
             };
         }
+
+        // ...and the ones that were resolved to a value cut to their type
+        for (reason, location) in index.get_const_expressions().get_overflows() {
+            self.push_diagnostic(Diagnostic::new(reason).with_error_code("E039").with_location(location));
+        }
     }
 
     pub fn visit_unit<T: AnnotationMap>(&mut self, annotations: &T, index: &Index, unit: &CompilationUnit) {

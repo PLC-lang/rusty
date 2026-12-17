@@ -97,6 +97,15 @@ END_VAR
 
 The [basic types](basic-types.md#conversion-between-types) chapter lists which conversions are silent, which warn, and which are rejected.
 
+The compiler computes the initial value of a constant with the full value of each operation, and then keeps the part that the type of the constant holds. An operation does not wrap at the size of its operands, as it does in the body:
+
+```iecst
+VAR_GLOBAL CONSTANT
+    wide: LINT := UDINT#4294967295 + UDINT#1;   (* 4294967296 *)
+    narrow: DINT := UDINT#4294967295 + UDINT#1; (* 0, warning[E039]: This will overflow for type DINT *)
+END_VAR
+```
+
 A variable without an initial value is not undefined. It gets the initial value of its type if the type has one, and zero otherwise: `0` for numbers, `FALSE` for `BOOL`, the empty string for text, and the same rule for every element of an array and every member of a struct.
 
 An array takes a list, a struct takes its members by name:
