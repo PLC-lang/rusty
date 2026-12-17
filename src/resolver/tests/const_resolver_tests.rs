@@ -1003,6 +1003,35 @@ fn not_of_an_unsigned_operand_is_a_value_of_the_type_of_the_operand() {
 }
 
 #[test]
+fn only_the_last_operation_cuts_a_negative_result_of_unsigned_operands() {
+    // GIVEN negative results of unsigned operands, as the last operation and as an operand of another operation
+    let (_, index) = index(
+        "VAR_GLOBAL CONSTANT
+            five : UDINT := 5;
+            ten : UDINT := 10;
+            last : LINT := five - ten;
+            parenthesized : LINT := (five - ten);
+            operand : LINT := five - ten + 20;
+            parenthesized_operand : LINT := (five - ten + ten) / 5;
+            negated : LINT := -(five - ten);
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the last operation has the value of its type, an operand keeps its mathematical value
+    debug_assert_eq!(EMPTY, unresolvable);
+    let value = |name| find_constant_value(&index, name).and_then(AstNode::get_literal_integer_value);
+    assert_eq!(Some(4294967291), value("last"));
+    assert_eq!(Some(4294967291), value("parenthesized"));
+    assert_eq!(Some(15), value("operand"));
+    assert_eq!(Some(1), value("parenthesized_operand"));
+    assert_eq!(Some(5), value("negated"));
+}
+
+#[test]
 fn constant_of_a_subrange_type_is_cut_to_the_base_type() {
     // GIVEN constants of subrange types with values that the base type does not hold
     let (_, index) = index(

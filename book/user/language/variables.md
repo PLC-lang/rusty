@@ -106,19 +106,22 @@ VAR_GLOBAL CONSTANT
 END_VAR
 ```
 
-Two results are no constant values, and a constant with such an operation is rejected: a negative result of two unsigned operands, and a result that the 64-bit range of the type of the operation does not hold. An integer literal without a type prefix has no sign, so `9223372036854775807 + 1` is a constant value for a `ULINT`. A variable that is not a constant accepts both, with the value that the operation has in the body:
+Two results are no constant values, and a constant whose last operation has such a result is rejected: a negative result of two unsigned operands, and a result that the 64-bit range of the type of the operation does not hold. An integer literal without a type prefix has no sign, so `9223372036854775807 + 1` is a constant value for a `ULINT`. An operation that is an operand of another operation is not judged, it keeps its full value. A variable that is not a constant accepts both results, with the value that the operation has in the body:
 
 ```iecst
 VAR_GLOBAL CONSTANT
     below: LINT := UDINT#0 - UDINT#1;           (* error[E033]: Unresolved constant `below` variable: A negative result of unsigned operands is no constant value *)
     above: LINT := LINT#9223372036854775807 + 1; (* error[E033]: Unresolved constant `above` variable: A result out of the 64-bit range of its type is no constant value *)
     signed: LINT := LINT#0 - UDINT#1;           (* -1, one operand is signed *)
+    operand: UDINT := UDINT#5 - UDINT#10 + 20;  (* 15, the last operation has a constant value *)
 END_VAR
 
 VAR_GLOBAL
     wrapped: LINT := UDINT#0 - UDINT#1;         (* 4294967295 *)
 END_VAR
 ```
+
+The elements of an array initializer are computed like constants and are never rejected. Only the last operation of an element wraps as in the body, so an element can differ from the same expression in the body when one of its operands is out of range.
 
 A variable without an initial value is not undefined. It gets the initial value of its type if the type has one, and zero otherwise: `0` for numbers, `FALSE` for `BOOL`, the empty string for text, and the same rule for every element of an array and every member of a struct.
 
