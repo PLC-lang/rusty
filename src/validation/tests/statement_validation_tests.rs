@@ -3648,3 +3648,152 @@ fn by_reference_variable_of_alias_type_is_used_like_its_base_type() {
 
     assert_snapshot!(diagnostics, @"");
 }
+
+#[test]
+fn plain_call_that_resolves_to_a_builtin_function_instead_of_a_method_is_reported() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION_BLOCK Calculator
+            METHOD add: DINT
+                VAR_INPUT
+                    in1, in2: DINT;
+                END_VAR
+            END_METHOD
+
+            METHOD run: DINT
+                run := add(10, 20);
+            END_METHOD
+        END_FUNCTION_BLOCK
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    warning[E167]: `add` is ambiguous. It is defined as `Calculator.add` and as the built-in function `ADD`. Use `THIS^.add` to call the member
+       ┌─ <internal>:10:24
+       │
+     3 │             METHOD add: DINT
+       │                    --- see also
+       ·
+    10 │                 run := add(10, 20);
+       │                        ^^^ `add` is ambiguous. It is defined as `Calculator.add` and as the built-in function `ADD`. Use `THIS^.add` to call the member
+    ");
+}
+
+#[test]
+fn plain_call_that_hides_an_instance_of_a_method_names_no_other_spelling() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION scale: DINT
+        END_FUNCTION
+
+        FUNCTION_BLOCK Scaler
+        END_FUNCTION_BLOCK
+
+        FUNCTION_BLOCK Machine
+            METHOD run
+                VAR
+                    scale: Scaler;
+                END_VAR
+
+                scale();
+            END_METHOD
+        END_FUNCTION_BLOCK
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    warning[E167]: `scale` is ambiguous. It is defined as `Machine.run.scale` and as the function `scale`
+       ┌─ <internal>:14:17
+       │
+     2 │         FUNCTION scale: DINT
+       │                  ----- see also
+       ·
+    11 │                     scale: Scaler;
+       │                     ----- see also
+       ·
+    14 │                 scale();
+       │                 ^^^^^ `scale` is ambiguous. It is defined as `Machine.run.scale` and as the function `scale`
+    ");
+}
+
+#[test]
+fn qualified_call_of_a_method_named_like_a_builtin_function_is_not_reported() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION_BLOCK Calculator
+            METHOD add: DINT
+                VAR_INPUT
+                    in1, in2: DINT;
+                END_VAR
+            END_METHOD
+
+            METHOD run: DINT
+                run := THIS^.add(10, 20);
+            END_METHOD
+        END_FUNCTION_BLOCK
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"");
+}
+
+#[test]
+fn method_named_like_a_builtin_function_takes_the_arguments_of_the_method() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION_BLOCK Counter
+            METHOD add: DINT
+                VAR_INPUT
+                    in: DINT;
+                END_VAR
+            END_METHOD
+        END_FUNCTION_BLOCK
+
+        FUNCTION main: DINT
+            VAR
+                counter: Counter;
+            END_VAR
+
+            main := counter.add(10);
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"");
+}
+
+#[test]
+fn call_of_a_function_named_like_a_variable_that_is_not_callable_is_not_reported() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION scale: DINT
+        END_FUNCTION
+
+        FUNCTION main: DINT
+            VAR
+                scale: DINT;
+            END_VAR
+
+            scale();
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"");
+}
+
+#[test]
+fn recursive_call_of_a_function_that_returns_a_function_block_is_not_reported() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION_BLOCK Counter
+        END_FUNCTION_BLOCK
+
+        FUNCTION make: Counter
+            make();
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"");
+}

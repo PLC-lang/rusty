@@ -373,9 +373,12 @@ impl GenericLowerer {
             self.pending.push((template_name, call_name.clone(), subst));
         }
 
+        // The operator as written stays available to the validation as metadata.
         let location = statement.operator.get_location();
-        *statement.operator =
+        let monomorph =
             create_member_reference_with_location(&call_name, self.id_provider.clone(), None, location);
+        let written = std::mem::replace(statement.operator.as_mut(), monomorph);
+        statement.operator.metadata = Some(written.into());
         self.changed = true;
     }
 }
