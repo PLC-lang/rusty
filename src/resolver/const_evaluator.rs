@@ -6,6 +6,7 @@ use plc_ast::{
         MultipliedStatement, Operator, ReferenceAccess, ReferenceExpr, UnaryExpression,
     },
     literals::{Array, AstLiteral, StringValue},
+    visitor::{AstVisitor, Walker},
 };
 use plc_source::source_location::SourceLocation;
 use serde::{Deserialize, Serialize};
@@ -15,7 +16,7 @@ use crate::{
         const_expressions::{ConstExpression, ConstId, InitData, UnresolvableKind},
         Index, VariableIndexEntry,
     },
-    resolver::{get_binary_operation_type, get_direct_access_type, get_int_type_name_for},
+    resolver::{get_binary_operation_type, get_direct_access_type, get_int_type_name_for, get_literal_operand_type},
     typesystem::{
         get_negated_type, integer_bits_hold, DataType, DataTypeInformation, StringEncoding, BOOL_TYPE,
         VOID_TYPE,
@@ -52,6 +53,68 @@ impl UnresolvableConstant {
 
     pub fn get_reason(&self) -> Option<&str> {
         self.kind.as_ref().map(|it| it.get_reason())
+    }
+}
+
+/// The types of an arithmetic operation on two integers
+struct IntegerOperation<'i> {
+    operation_type: &'i DataTypeInformation,
+    has_unsigned_operands: bool,
+}
+
+impl IntegerOperation<'_> {
+    /// Two unsigned operands have no negative result, the generated code computes such a value in the type of the
+    /// operation
+    fn cuts(&self, value: i128) -> bool {
+        self.has_unsigned_operands && value < 0
+    }
+
+    /// Returns why `value` is no constant value of this operation, or `None` for a constant value
+    fn find_reason_against(&self, value: i128) -> Option<&'static str> {
+        let maximum = if self.operation_type.is_signed_int() { i64::MAX as i128 } else { u64::MAX as i128 };
+        if self.cuts(value) {
+            Some("A negative result of unsigned operands is no constant value")
+        } else if !(i64::MIN as i128..=maximum).contains(&value) {
+            Some("A result out of the 64-bit range of its type is no constant value")
+        } else {
+            None
+        }
+    }
+}
+
+/// Searches an initializer for the first integer operation that has no constant value
+struct OperationSearch<'i> {
+    scope: Option<&'i str>,
+    index: &'i Index,
+    found: Option<(&'static str, SourceLocation)>,
+}
+
+impl AstVisitor for OperationSearch<'_> {
+    fn visit_literal(&mut self, stmt: &AstLiteral, _node: &AstNode) {
+        if let AstLiteral::Array(Array { elements: Some(elements) }) = stmt {
+            self.visit(elements);
+        }
+    }
+
+    fn visit_binary_expression(&mut self, stmt: &BinaryExpression, node: &AstNode) {
+        // the operands are computed first
+        stmt.walk(self);
+        if self.found.is_some() {
+            return;
+        }
+
+        let value_of = |operand: &AstNode| {
+            let literal = evaluate(operand, self.scope, self.index, None).ok().flatten()?;
+            literal.get_literal_integer_value()
+        };
+        let value = value_of(&stmt.left)
+            .zip(value_of(&stmt.right))
+            .and_then(|(left, right)| integer_operation(&stmt.operator, left, right));
+
+        self.found = value
+            .zip(find_integer_operation(node, self.scope, self.index))
+            .and_then(|(value, operation)| operation.find_reason_against(value))
+            .map(|reason| (reason, node.get_location()));
     }
 }
 
@@ -360,6 +423,66 @@ pub(crate) fn integer_operation(operator: &Operator, left: i128, right: i128) ->
     }
 }
 
+/// Returns the reason and the location of the first integer operation in the initializer `expression` that has
+/// no constant value: a negative result of two unsigned operands, or a result out of the 64-bit range of the
+/// type of the operation.
+pub fn find_operation_without_constant_value(
+    expression: &AstNode,
+    scope: Option<&str>,
+    index: &Index,
+) -> Option<(&'static str, SourceLocation)> {
+    let mut search = OperationSearch { scope, index, found: None };
+    search.visit(expression);
+    search.found
+}
+
+/// Returns the types of `operation` if it is an arithmetic operation on two integers
+fn find_integer_operation<'i>(
+    operation: &AstNode,
+    scope: Option<&str>,
+    index: &'i Index,
+) -> Option<IntegerOperation<'i>> {
+    let AstStatement::BinaryExpression(BinaryExpression { left, right, operator }) = operation.get_stmt()
+    else {
+        return None;
+    };
+    let is_arithmetic = matches!(
+        operator,
+        Operator::Plus | Operator::Minus | Operator::Multiplication | Operator::Division | Operator::Modulo
+    );
+    if !is_arithmetic {
+        return None;
+    }
+
+    // the operands, an untyped literal can take the type of the other operand
+    let left_type = find_integer_type(left, scope, index)?;
+    let right_type = find_integer_type(right, scope, index)?;
+    let information_of =
+        |data_type: &DataType| index.get_intrinsic_type_by_name(data_type.get_name()).get_type_information();
+    let left_operand = information_of(get_literal_operand_type(index, left, left_type, right_type));
+    let right_operand = information_of(get_literal_operand_type(index, right, right_type, left_type));
+    if !(is_plain_integer(left_operand) && is_plain_integer(right_operand)) {
+        return None;
+    }
+
+    Some(IntegerOperation {
+        operation_type: information_of(get_binary_operation_type(
+            index,
+            (left, left_type),
+            (right, right_type),
+        )),
+        has_unsigned_operands: left_operand.is_unsigned_int() && right_operand.is_unsigned_int(),
+    })
+}
+
+/// integers without BOOL, the time and date types and the characters
+fn is_plain_integer(information: &DataTypeInformation) -> bool {
+    information.is_int()
+        && !information.is_bool()
+        && !information.is_date_or_time_type()
+        && !information.is_character()
+}
+
 /// The value of `NOT value` for an operand of the given type. An unsigned type inverts its own bits only, so the
 /// result is a value of that type: 255 for `NOT BYTE#0`. A signed or unknown type inverts all bits: -1 for `NOT 0`.
 fn integer_complement(value: i128, operand_type: Option<&DataTypeInformation>) -> i128 {
@@ -619,6 +742,19 @@ fn evaluate_with_target_hint(
                             "Cannot resolve operator {operator:?} in constant evaluation"
                         )))
                     }
+                };
+
+                // a negative value of unsigned operands is cut to the type of the operation, as in the generated code
+                let cut_value = evalualted.get_literal_integer_value().and_then(|value| {
+                    let operation =
+                        find_integer_operation(initial, scope, index).filter(|it| it.cuts(value))?;
+                    Some(operation.operation_type.kept_integer_value(value))
+                });
+                let evalualted = match cut_value {
+                    Some(value) => {
+                        AstNode::new_literal(AstLiteral::new_integer(value), id, evalualted.get_location())
+                    }
+                    None => evalualted,
                 };
 
                 // We have to re-evaluate to detect overflows
