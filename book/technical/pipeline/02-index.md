@@ -228,7 +228,7 @@ the constant store holds one expression per initializer, plus the address `__PI_
 
 1. `MAX_ITEMS + 1`: `MAX_ITEMS` is not resolved yet, back of the queue.
 2. `3`: already a literal, resolved.
-3. `300`: a literal, but it initializes a `SINT` and does not fit; unresolvable, "This will overflow for type SINT".
+3. `300`: a literal, but it initializes a `SINT` and does not fit; resolved to `44`, the value that a `SINT` keeps of it, with the note "This will overflow for type SINT".
 4. `__PI_0_0`: an address, and addresses exist only after codegen has allocated the globals; unresolvable, "Try to re-resolve during codegen", which codegen understands as an instruction.
 5. `5`: resolved.
 6. `NOT_CONST + 1`: references a variable that is not declared constant; unresolvable, "NOT_CONST is no const reference".
@@ -244,7 +244,7 @@ VAR_GLOBAL CONSTANT
     MAX_ITEMS: DINT := 3;
                        ^                  { target_type_name: "DINT", Resolved(3) }
     TOO_BIG: SINT := 300;
-                     ^^^                  { target_type_name: "SINT", Unresolvable("This will overflow for type SINT") }
+                     ^^^                  { target_type_name: "SINT", Resolved(44), noted: "This will overflow for type SINT" }
 END_VAR
 
 VAR_GLOBAL
@@ -260,7 +260,10 @@ VAR_GLOBAL CONSTANT
 END_VAR
 ```
 
-Validation turns the stored reasons into diagnostics: `TOO_BIG` becomes a warning, and `C` an error that aborts the compilation, because codegen has no value to write for it. The evaluator computes integers in 128 bits. An operation whose value 128 bits cannot hold, such as `9223372036854775807 * 9223372036854775807 * 4`, is also unresolvable, "This will overflow in a constant expression". Validation reports it like `TOO_BIG`, as a warning (E039). As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.
+Validation turns the stored notes and reasons into diagnostics: `TOO_BIG` becomes a warning (E039), and `C` an error that aborts the compilation, because codegen has no value to write for it.
+
+A resolved value is a value of its target type: an integer is cut to the size of an integer type and becomes a real for a float type. The evaluator computes integers in 128 bits and cuts only this last value, so `UDINT#4294967295 + UDINT#1` is `4294967296` for an `LINT` and `0` for a `DINT`. An operation whose value 128 bits cannot hold, such as `9223372036854775807 * 9223372036854775807 * 4`, is unresolvable, "This will overflow in a constant expression". Validation reports it as a warning (E039) too.
+As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.
 
 
 ## Where it lives

@@ -372,8 +372,49 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
                 Diagnostic::codegen_error(message, expression)
             })?;
 
+        // a numeric constant is a value of its declared type
+        let type_name = self.annotations.get_type_or_void(expression, self.index).get_name();
+        if let Some(value) = self.generate_numeric_constant(const_expression, type_name)? {
+            return Ok(ExpressionValue::RValue(value));
+        }
+
         //  generate the resulting constant-expression (which should be a Value, no ptr-reference)
         self.generate_expression_value(const_expression)
+    }
+
+    /// Creates the resolved integer or real literal `resolved` as a value of the numeric type `type_name`, or
+    /// returns `None` for another statement or type. The annotations of a resolved literal belong to the
+    /// expression that it was folded from, so they do not give the type of its value.
+    pub fn generate_numeric_constant(
+        &self,
+        resolved: &AstNode,
+        type_name: &str,
+    ) -> Result<Option<BasicValueEnum<'ink>>, CodegenError> {
+        let data_type = self.index.get_intrinsic_type_by_name(type_name);
+        let information = data_type.get_type_information();
+        if information.is_bool() || information.is_character() {
+            return Ok(None);
+        }
+
+        let llvm_type = match information {
+            DataTypeInformation::Integer { .. } | DataTypeInformation::Float { .. } => {
+                self.llvm_index.get_associated_type(data_type.get_name())?
+            }
+            _ => return Ok(None),
+        };
+        match (resolved.get_stmt(), llvm_type) {
+            (AstStatement::Literal(AstLiteral::Integer(value)), BasicTypeEnum::IntType(int_type)) => {
+                Ok(Some(int_type.const_int(*value as u64, false).into()))
+            }
+            (AstStatement::Literal(AstLiteral::Integer(value)), BasicTypeEnum::FloatType(_)) => self
+                .llvm
+                .create_const_numeric(&llvm_type, &value.to_string(), resolved.get_location())
+                .map(Some),
+            (AstStatement::Literal(AstLiteral::Real(value)), BasicTypeEnum::FloatType(_)) => {
+                self.llvm.create_const_numeric(&llvm_type, value, resolved.get_location()).map(Some)
+            }
+            _ => Ok(None),
+        }
     }
 
     /// generates a binary expression (e.g. a + b, x AND y, etc.) and returns the resulting `BasicValueEnum`
@@ -2741,7 +2782,11 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
     ) -> Result<ExpressionValue<'ink>, CodegenError> {
         let mut member_values: Vec<(u32, BasicValueEnum<'ink>)> = Vec::new();
         for (member, value) in member_assignments {
-            member_values.push((member.get_location_in_parent(), self.generate_expression(value)?));
+            let member_value = match self.generate_numeric_constant(value, member.get_type_name())? {
+                Some(member_value) => member_value,
+                None => self.generate_expression(value)?,
+            };
+            member_values.push((member.get_location_in_parent(), member_value));
         }
 
         // fill the members we did not mention with their defaults
@@ -2856,6 +2901,11 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
             self.llvm_index,
         );
         for e in elements {
+            if let Some(value) = ctx_free_gen.generate_numeric_constant(e, inner_type.get_name())? {
+                v.push(value);
+                continue;
+            }
+
             //generate with correct type hint using context-free generator
             let value = ctx_free_gen.generate_literal(e)?.get_basic_value_enum();
             // numeric literals take the type of the array element, e.g. `1.5` in an ARRAY OF INT

@@ -2354,7 +2354,7 @@ fn folded_integer_value<T: AnnotationMap>(node: &AstNode, context: &ValidationCo
             match context.index.find_effective_type_info(type_name)? {
                 DataTypeInformation::Enum { name, .. } => {
                     let variant = context.index.find_enum_variant(name, target.get_flat_reference_name()?)?;
-                    enum_variant_value(variant, context)
+                    constant_variable_value(variant, context)
                 }
                 info if is_foldable_integer(info) => {
                     untyped_integer_literal(target).filter(|value| info.holds_integer_value(*value))
@@ -2383,7 +2383,7 @@ fn folded_integer_value<T: AnnotationMap>(node: &AstNode, context: &ValidationCo
             if let Some(variant) =
                 context.index.find_enum_variant_by_qualified_name(qualified_name).filter(is_bound)
             {
-                return enum_variant_value(variant, context);
+                return constant_variable_value(variant, context);
             }
 
             let variable = context.index.find_fully_qualified_variable(qualified_name).filter(is_bound)?;
@@ -2432,60 +2432,14 @@ fn literal_arithmetic_value<T: AnnotationMap>(
     information.holds_integer_value(value).then_some(value)
 }
 
-/// The resolved integer value of an enum value, as the type of the literal that the generated code creates for it
-/// and then the base type of its enum keep it. The literal can be shared with another enum, whose base type it has
-/// when that enum is declared last.
-fn enum_variant_value<T: AnnotationMap>(
-    variant: &VariableIndexEntry,
-    context: &ValidationContext<T>,
-) -> Option<i128> {
-    let literal = resolved_initializer(variant, context)?;
-    let value = literal_type_of(literal, context)?.kept_integer_value(literal.get_literal_integer_value()?);
-    Some(integer_type_of(variant, context)?.kept_integer_value(value))
-}
-
-/// The resolved integer value of a constant variable, when its type and the type of the literal that the generated
-/// code creates for it hold the value. The resolved literal can come from another constant, such as an enum value,
-/// whose type the generated code cuts the value to, so a value out of either range is not judged.
+/// The integer value that the constant evaluator resolved for a constant variable or an enum value
 fn constant_variable_value<T: AnnotationMap>(
     variable: &VariableIndexEntry,
     context: &ValidationContext<T>,
 ) -> Option<i128> {
-    let literal = resolved_initializer(variable, context)?;
-    let value = literal.get_literal_integer_value()?;
-    let holds = |information: &DataTypeInformation| information.holds_integer_value(value);
-    (holds(integer_type_of(variable, context)?) && holds(literal_type_of(literal, context)?)).then_some(value)
-}
-
-/// The statement that the constant evaluator resolved for the initializer of `variable`
-fn resolved_initializer<'s, T: AnnotationMap>(
-    variable: &VariableIndexEntry,
-    context: &ValidationContext<'s, T>,
-) -> Option<&'s AstNode> {
     let initial_value = variable.initial_value.as_ref()?;
-    context.index.get_const_expressions().get_resolved_constant_statement(initial_value)
-}
-
-/// The type in which the generated code creates `literal`, the base type for an enum type
-fn literal_type_of<'s, T: AnnotationMap>(
-    literal: &AstNode,
-    context: &ValidationContext<'s, T>,
-) -> Option<&'s DataTypeInformation> {
-    let literal_type = context.annotations.get_literal_type(literal, context.index)?;
-    Some(context.index.get_intrinsic_type_information(literal_type.get_type_information()))
-}
-
-/// The type of `variable`, the base type for an enum type
-fn integer_type_of<'i, T: AnnotationMap>(
-    variable: &VariableIndexEntry,
-    context: &ValidationContext<'i, T>,
-) -> Option<&'i DataTypeInformation> {
-    match context.index.find_effective_type_info(variable.get_type_name())? {
-        DataTypeInformation::Enum { referenced_type, .. } => {
-            context.index.find_effective_type_info(referenced_type)
-        }
-        information => Some(information),
-    }
+    let resolved = context.index.get_const_expressions().get_resolved_constant_statement(initial_value)?;
+    resolved.get_literal_integer_value()
 }
 
 /// integers and enums; BOOL, time and date types and characters are no integer values

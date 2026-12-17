@@ -770,7 +770,7 @@ fn const_references_not_function_with_signed_ints() {
 
         VAR_GLOBAL CONSTANT
             a : INT := INT#16#55;       // 85;
-            aa : INT := WORD#16#FFAB;   // 65xxx;
+            aa : INT := WORD#16#FFAB;   // -85, the value that an INT keeps of 65451
             b : INT := a AND _0x00ff;   // 85
             c : INT := a OR _0x00ff;    // 255
             d : INT := a XOR _0x00ff;   // 170
@@ -786,7 +786,7 @@ fn const_references_not_function_with_signed_ints() {
     debug_assert_eq!(EMPTY, unresolvable);
     // AND the index should have literal values
     debug_assert_eq!(&create_int_literal(85), find_constant_value(&index, "a").unwrap());
-    debug_assert_eq!(&create_int_literal(0x0000_ffab), find_constant_value(&index, "aa").unwrap());
+    debug_assert_eq!(&create_int_literal(-85), find_constant_value(&index, "aa").unwrap());
     debug_assert_eq!(&create_int_literal(85), find_constant_value(&index, "b").unwrap());
     debug_assert_eq!(&create_int_literal(255), find_constant_value(&index, "c").unwrap());
     debug_assert_eq!(&create_int_literal(170), find_constant_value(&index, "d").unwrap());

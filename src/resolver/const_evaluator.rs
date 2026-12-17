@@ -149,52 +149,43 @@ pub fn evaluate_constants(mut index: Index) -> (Index, Vec<UnresolvableConstant>
                     const_expr.get_lhs(),
                 );
 
-                match (initial_value_literal, &candidates_type) {
-                    //we found an Int-Value and we found the const's datatype to be an unsigned Integer type (e.g. WORD)
-                    (
-                        Ok(Some(AstNode {
-                            stmt: AstStatement::Literal(AstLiteral::Integer(i)),
-                            id,
-                            location,
-                            ..
-                        })),
-                        Some(DataTypeInformation::Integer { size, signed: false, .. }),
-                    ) => {
-                        // since we store literal-ints as i128 we need to truncate all of them down to their
-                        // original size to avoid negative numbers
-                        let mask = 2_i128.pow(*size) - 1; // bitmask for this type's size
-                        let masked_value = i & mask; //delete all bits > size of data_type
-
-                        index
-                            .get_mut_const_expressions()
-                            .mark_resolved(
-                                &candidate,
-                                AstNode::new_literal(AstLiteral::new_integer(masked_value), id, location),
-                            )
-                            .expect("unknown id for const-expression"); //panic if we dont know the id
-                        failed_tries = 0;
-                    }
-
-                    // we were able to evaluate a valid statement
-                    (Ok(Some(literal)), _) => {
-                        let literal = cast_if_necessary(
-                            literal,
-                            &index.get_const_expressions().find_expression_target_type(&candidate),
+                // a value outside the range of its type is evaluated again without the type, it is cut below
+                let (initial_value_literal, overflow) = match initial_value_literal {
+                    Err(UnresolvableKind::Overflow(reason, location)) => {
+                        let value = evaluate_with_target_hint(
+                            const_expr.get_statement(),
+                            const_expr.get_qualifier(),
                             &index,
+                            None,
+                            const_expr.get_lhs(),
                         );
+                        match value {
+                            Ok(value) => (Ok(value), Some((reason, location))),
+                            Err(_) => (Err(UnresolvableKind::Overflow(reason, location)), None),
+                        }
+                    }
+                    result => (result, None),
+                };
 
+                match initial_value_literal {
+                    // we were able to evaluate a valid statement
+                    Ok(Some(literal)) => {
+                        let literal = convert_to_type(literal, target_type, &index);
                         do_resolve_candidate(&mut index, candidate, literal);
+                        if let Some((reason, location)) = overflow {
+                            index.get_mut_const_expressions().add_overflow(reason, location);
+                        }
                         failed_tries = 0;
                     }
 
                     // we could not evaluate a valid statement - maybe later?
-                    (Ok(None), _) => {
+                    Ok(None) => {
                         failed_tries += 1;
                         remaining_constants.push_back(candidate) //try again later
                     }
 
                     // there was an error during evaluation
-                    (Err(kind), _) => {
+                    Err(kind) => {
                         unresolvable.push(
                             UnresolvableConstant::new(candidate, kind.get_reason()).with_kind(kind.clone()),
                         );
@@ -296,9 +287,9 @@ fn get_default_initializer(
     }
 }
 
-/// transforms the given literal to better fit the datatype of the candidate
-/// effectively this casts an IntLiteral to a RealLiteral if necessary
-fn cast_if_necessary(statement: AstNode, target_type_name: &Option<&str>, index: &Index) -> AstNode {
+/// Converts the given literal to a value of the type that it is assigned to: an integer is cut to the size of an
+/// integer type and becomes a real for a float type, a string takes the encoding of a string type
+fn convert_to_type(statement: AstNode, target_type_name: Option<&str>, index: &Index) -> AstNode {
     let Some(dti) = target_type_name.and_then(|it| index.find_effective_type_info(it)) else {
         return statement;
     };
@@ -308,6 +299,14 @@ fn cast_if_necessary(statement: AstNode, target_type_name: &Option<&str>, index:
         match literal {
             AstLiteral::Integer(value) if dti.is_float() => {
                 return AstNode::new_real(value.to_string(), id, location)
+            }
+
+            AstLiteral::Integer(value) if dti.is_int() => {
+                return AstNode::new_literal(
+                    AstLiteral::new_integer(dti.kept_integer_value(*value)),
+                    id,
+                    location,
+                )
             }
 
             AstLiteral::String(StringValue { value, is_wide: true }) if dti.is_string_utf8() => {
