@@ -1,5 +1,4 @@
 // RUN: %COMPILE %s && %RUN | %CHECK %s
-// XFAIL: *
 // The NOT of an unsigned value has the size of its operand, in a constant as in a statement.
 VAR_GLOBAL CONSTANT
     mask : BYTE := 16#0F;

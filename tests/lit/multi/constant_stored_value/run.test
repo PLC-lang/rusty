@@ -1,6 +1,5 @@
 RUN: %PLC -c --fpic %S/constants.st -o %t.constants.o
 RUN: %COMPILE %S/main.st %t.constants.o && %RUN | %CHECK %s
-XFAIL: *
 
 constants.st is compiled to its own object. Its functions return the constants
 as the code reads them, which is the value that the compiler puts in place of
