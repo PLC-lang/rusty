@@ -88,7 +88,7 @@ FUNCTION main: DINT
 END_FUNCTION
 ```
 
-A call is different. A call by a plain name looks for a global function or program first, and the built-in functions and the functions of a library are global too. A method, an action, or a function block instance of the same name in the POU of the call is not called, and the compiler warns:
+A call is different. A call by a plain name looks for a global function first, and the built-in functions and the functions of a library are global too. A method, an action, or a function block instance of the same name in the POU of the call is not called, and the compiler warns. A global program wins in the same way over a method or an action, but not over a function block instance: there the instance is called, without a warning.
 
 ```iecst
 FUNCTION_BLOCK Calculator

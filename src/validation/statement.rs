@@ -2609,8 +2609,11 @@ fn validate_call<T: AnnotationMap>(
                 // explicit call parameter assignments will be handled by
                 // `visit_statement()` via `Assignment` and `OutputAssignment`
                 if is_implicit {
-                    let builtin_name = fn_ident.get_flat_reference_name().unwrap_or_default();
-                    if !matches!(builtin_name, "REF" | "ADR") {
+                    // the argument of the built-ins REF and ADR is not assigned to a parameter
+                    let name = fn_ident.get_flat_reference_name().unwrap_or_default();
+                    let is_builtin = builtins::get_builtin(pou.get_name()).is_some();
+                    let takes_address = is_builtin && matches!(name, "REF" | "ADR");
+                    if !takes_address {
                         validate_assignment(validator, right, None, &argument.get_location(), context);
                     }
                 }
@@ -2780,11 +2783,9 @@ fn validate_call_hides_member<T: AnnotationMap>(
     let (member, owner, location) = if let Some(method) = index.find_method(pou.get_container(), name) {
         (method.get_name(), method.get_container(), method.get_location())
     } else if let Some(instance) = find_function_block_instance(index, pou_name, name) {
-        (
-            instance.get_qualified_name(),
-            instance.get_qualifier().unwrap_or_default(),
-            &instance.source_location,
-        )
+        // a temporary is not a field of its POU, so it has no qualified name
+        let owner = if instance.is_temp() { "" } else { instance.get_qualifier().unwrap_or_default() };
+        (instance.get_qualified_name(), owner, &instance.source_location)
     } else {
         return;
     };
@@ -2829,7 +2830,16 @@ fn find_function_block_instance<'idx>(
     name: &str,
 ) -> Option<&'idx VariableIndexEntry> {
     let variable = index.find_member(pou_name, name)?;
-    let variable_type = index.find_pou(variable.get_type_name())?;
+    let mut data_type = index.find_effective_type_by_name(variable.get_type_name())?;
+
+    // a variable that is passed by reference has an auto-dereferencing pointer as type
+    if let DataTypeInformation::Pointer { inner_type_name, auto_deref: Some(_), .. } =
+        data_type.get_type_information()
+    {
+        data_type = index.find_effective_type_by_name(inner_type_name)?;
+    }
+
+    let variable_type = index.find_pou(data_type.get_name())?;
     if variable_type.is_function_block() {
         Some(variable)
     } else {
