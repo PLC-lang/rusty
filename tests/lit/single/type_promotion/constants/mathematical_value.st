@@ -29,6 +29,12 @@ VAR_GLOBAL CONSTANT
     sum_remainder : LINT := (UDINT#4294967295 + UDINT#1) MOD 10;
     sum_is_zero : BOOL := (BYTE#255 + BYTE#1) = BYTE#0;
     sum_as_lreal : LREAL := UDINT#4294967295 + UDINT#1;
+
+    // Literals without a type have no sign, their results can be above the LINT range
+    ulint_literal_sum : ULINT := 9223372036854775807 + 1;
+    ulint_literal_product : ULINT := 2 * 9223372036854775807;
+    lword_literal_sum : LWORD := 16#FFFFFFFF00000000 + 16#FF;
+    ulint_literal_and_constant : ULINT := 9223372036854775807 + big;
 END_VAR
 
 FUNCTION main : DINT
@@ -52,4 +58,10 @@ FUNCTION main : DINT
     printf('(UDINT#4294967295 + UDINT#1) MOD 10 = %lld$N', sum_remainder);  // CHECK-NEXT: (UDINT#4294967295 + UDINT#1) MOD 10 = 6
     printf('(BYTE#255 + BYTE#1) = BYTE#0 is %d$N', sum_is_zero);            // CHECK-NEXT: (BYTE#255 + BYTE#1) = BYTE#0 is 0
     printf('LREAL := UDINT#4294967295 + UDINT#1 = %.1f$N', sum_as_lreal);   // CHECK-NEXT: LREAL := UDINT#4294967295 + UDINT#1 = 4294967296.0
+
+    printf('9223372036854775807 + 1 = %llu$N', ulint_literal_sum);          // CHECK-NEXT: 9223372036854775807 + 1 = 9223372036854775808
+    printf('2 * 9223372036854775807 = %llu$N', ulint_literal_product);      // CHECK-NEXT: 2 * 9223372036854775807 = 18446744073709551614
+    printf('16#FFFFFFFF00000000 + 16#FF = %llu$N', lword_literal_sum);      // CHECK-NEXT: 16#FFFFFFFF00000000 + 16#FF = 18446744069414584575
+    printf('9223372036854775807 + UDINT constant 4000000000 = %llu$N', ulint_literal_and_constant);
+    // CHECK-NEXT: 9223372036854775807 + UDINT constant 4000000000 = 9223372040854775807
 END_FUNCTION

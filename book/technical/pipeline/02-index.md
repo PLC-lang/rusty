@@ -266,7 +266,8 @@ A resolved value is a value of its target type: an integer is cut to the size of
 
 The evaluator runs before the [resolver](03-resolver.md), so its expressions have no type annotations. The value of `NOT` depends on the type of its operand, so the evaluator derives that type from the literals, the constants and the operators of the operand, by the rules that the resolver uses later. An unsigned operand inverts the bits of its own type only: `NOT BYTE#0` is `255`. A signed operand and an untyped literal invert all bits: `NOT 0` is `-1`.
 
-The derived type also decides two results that are no constant values: a negative result of two unsigned operands, such as `UDINT#0 - UDINT#1`, and a result that the 64-bit range of the type of the operation does not hold, such as `LINT#9223372036854775807 + 1`. Validation finds these operations in the initializers of constants and rejects them (E033). A variable that is not a constant accepts them, so the evaluator goes on: it cuts the negative result to the type of the operation, which is the value that the same operation has in a body.
+The derived type also decides two results that are no constant values: a negative result of two unsigned operands, such as `UDINT#0 - UDINT#1`, and a result that the 64-bit range of the type of the operation does not hold, such as `LINT#9223372036854775807 + 1`. An integer literal without a type has no sign, so an operation without a signed operand is judged by the unsigned range: `9223372036854775807 + 1` is a constant value. Validation finds these operations in the initializers of constants and rejects them (E033). A variable that is not a constant accepts them, so the evaluator goes on: it cuts the negative result to the type of the operation, which is the value that the same operation has in a body.
+
 As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.
 
 

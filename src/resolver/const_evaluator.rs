@@ -60,6 +60,7 @@ impl UnresolvableConstant {
 struct IntegerOperation<'i> {
     operation_type: &'i DataTypeInformation,
     has_unsigned_operands: bool,
+    has_signed_operand: bool,
 }
 
 impl IntegerOperation<'_> {
@@ -71,7 +72,8 @@ impl IntegerOperation<'_> {
 
     /// Returns why `value` is no constant value of this operation, or `None` for a constant value
     fn find_reason_against(&self, value: i128) -> Option<&'static str> {
-        let maximum = if self.operation_type.is_signed_int() { i64::MAX as i128 } else { u64::MAX as i128 };
+        let is_signed = self.operation_type.is_signed_int() && self.has_signed_operand;
+        let maximum = if is_signed { i64::MAX as i128 } else { u64::MAX as i128 };
         if self.cuts(value) {
             Some("A negative result of unsigned operands is no constant value")
         } else if !(i64::MIN as i128..=maximum).contains(&value) {
@@ -478,7 +480,23 @@ fn find_integer_operation<'i>(
             (right, right_type),
         )),
         has_unsigned_operands: left_operand.is_unsigned_int() && right_operand.is_unsigned_int(),
+        has_signed_operand: is_signed_operand(left, scope, index) || is_signed_operand(right, scope, index),
     })
+}
+
+/// An integer literal without a type is a value of a signed or of an unsigned type, so it is no signed operand,
+/// and neither is an operation on such literals
+fn is_signed_operand(operand: &AstNode, scope: Option<&str>, index: &Index) -> bool {
+    match operand.get_stmt() {
+        AstStatement::Literal(AstLiteral::Integer(_)) => false,
+        AstStatement::ParenExpression(inner) => is_signed_operand(inner, scope, index),
+        AstStatement::BinaryExpression(BinaryExpression { left, right, .. }) => {
+            is_signed_operand(left, scope, index) || is_signed_operand(right, scope, index)
+        }
+        _ => find_integer_type(operand, scope, index).is_some_and(|it| {
+            index.get_intrinsic_type_by_name(it.get_name()).get_type_information().is_signed_int()
+        }),
+    }
 }
 
 /// integers without BOOL, the time and date types and the characters
