@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["lower_literal_arrays"]};
+window.SIDEBAR_ITEMS = {"fn":["lower_literal_arrays","rewrite_const_multiplied_instance_initializers"]};

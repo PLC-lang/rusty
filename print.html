@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-09d9bc8d.js";
+            window.path_to_searchindex_js = "searchindex-95a61c38.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-6f78859b.js"></script>
@@ -548,6 +548,19 @@ END_VAR
 END_VAR
 </code></pre>
 <p>A list that is shorter than the array fills the rest with the default value of the element type, and the compiler warns so that you notice.</p>
+<p>In a program or function block, the list of an array can use the constants of that program or function block, but not its other variables:</p>
+<pre><code class="language-iecst">PROGRAM mainProg
+VAR CONSTANT
+    START: DINT := 5;
+END_VAR
+VAR
+    offset: DINT := 2;
+    fixed: ARRAY[0..1] OF DINT := [START, START + 1];
+    moving: ARRAY[0..1] OF DINT := [2(offset)];   (* error[E033]: Unresolved constant `moving` variable: `offset` is no const reference *)
+END_VAR
+END_PROGRAM
+</code></pre>
+<p>A list that uses such a constant must be constant as a whole, and it must use the constant by its name. A list that mixes it with a variable, as in <code>[START, global_counter]</code>, or that reads a part of it, as in <code>[LIMITS[0], 1]</code>, is not supported.</p>
 <p>Values that are addresses, such as <code>REF(x)</code>, are not constants and cannot be written into the static data of a program. Such a variable starts as a null pointer, and the compiler emits start-up code that sets it before the first call of your code. The <a href="#pointers-and-references">pointers</a> chapter explains <code>REF</code> and the types that hold an address.</p>
 <h2 id="whats-next-4"><a class="header" href="#whats-next-4">What’s next</a></h2>
 <p>Variables need types. The next chapter introduces the <a href="#basic-types">basic types</a>: numbers, bits, and truth values.</p>
@@ -6344,6 +6357,7 @@ END_PROGRAM
 <h2 id="validation-in-participants"><a class="header" href="#validation-in-participants">Validation in participants</a></h2>
 <p>Not every rule can wait for this stage. Some checks must run before lowering removes the original construct. Properties become methods, interface variables become pointer structs, and generic calls become concrete calls. The final validator cannot recover all original rules from those forms.</p>
 <p>Those rules are checked by the participant itself, before it rewrites the tree. The participant keeps its diagnostics until the last <code>post_annotate</code> hook has run, and the stage handles them before global validation, so they appear at the top of the output.</p>
+<p>The <a href="#init">init participant</a> checks its own result in the same way: once its constructors are annotated, it reports the variables of an instance that a constructor cannot resolve in an array literal.</p>
 <p>A participant can also keep the original construct as metadata on the node that replaces it. The <a href="#loop-desugar">loop desugarer</a> does this for the header of a <code>FOR</code> and the condition of a <code>WHILE</code>, so the validator checks them in the lowered tree, with their final types.</p>
 <blockquote class="blockquote-tag blockquote-tag-note">
 <p class="blockquote-tag-title"><svg viewbox="0 0 16 16" width="18" height="18"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path></svg>Note</p>
@@ -8026,6 +8040,8 @@ END_PROGRAM
 +END_FUNCTION
 </code></pre>
 <p>An array of a built-in type gets an empty constructor. An array literal that is not constant, such as <code>[five(), 2]</code>, cannot be static data: the participant assigns it in the constructor and removes it from the declaration, so codegen emits zeros for the global. A constant array literal stays in the declaration and is additionally assigned in the constructor, from the version the constant evaluator folded.</p>
+<p>The constructor of a program or function block cannot read the instance in an array literal: the names in the literal are not qualified with <code>self</code>. An array initializer of an instance variable that reads the instance is therefore rejected. After the constructors are annotated, the participant looks at the array literals that the constructors of the unit assign. It reports each variable of the POU, also an inherited one, that the resolver could not resolve there, and each <code>THIS</code> and <code>SUPER</code>: “Unresolved constant <code>steps</code> variable: <code>start</code> is no const reference” (E033). The assignment stays in the constructor; the error stops the build before codegen. A name that does resolve in the constructor is not reported, for example a global variable, a type or a function, also when a variable of the POU has the same name.</p>
+<p>A literal that the constant evaluator folds is assigned in its folded form, so the constants of the POU work in it, as elements and as repeat count. A literal that is not folded is assigned as written. A constant of the POU in it does not resolve and stops in codegen: <code>[START, global_value]</code> mixes a constant with a runtime value, and <code>[LIMITS[0], 1]</code> reads an element of a constant array. An array in <code>VAR_TEMP</code> or in a function or method is initialized in the body, where the variables of the POU itself are in scope.</p>
 <h3 id="stack-variables"><a class="header" href="#stack-variables">Stack variables</a></h3>
 <p>Function and method locals and outputs, and <code>VAR_TEMP</code> variables in any POU, are initialized at the start of the POU body. These statements use no <code>self.</code> prefix. A function also constructs its return value when needed: <code>FUNCTION useLine: Point</code> with <code>localLine: Line</code> starts with <code>Line__ctor(localLine);</code> and <code>Point__ctor(useLine);</code>. An output of a function or method is caller-owned storage like a return value, and gets the same treatment: codegen zero-fills it on entry, then the constructor call and the initializer assignment run. <code>VAR_IN_OUT</code> variables and variable length array outputs use caller-owned storage that the body must not reset, and get no constructor call; a <code>REFERENCE TO</code> or alias output is bound by the body and is not reset either.</p>
 <h3 id="linkage"><a class="header" href="#linkage">Linkage</a></h3>
@@ -8419,12 +8435,13 @@ END_PROGRAM
 <p>the init participant moves the initializer into <code>main__ctor</code> as <code>self.readings := [sample(), 0, sample()];</code>. The array lowerer then splits it into element assignments. Large repeated segments can become loops.</p>
 <pre class="mermaid">flowchart LR
     pre_index[pre_index] --&gt; index[Index] --&gt; post_index[post_index] --&gt; pre_annotate[pre_annotate] --&gt; annotate[Annotate] --&gt; post_annotate[post_annotate]
+    style post_index fill:#bfdbfe,stroke:#000,stroke-width:1px,stroke-dasharray:4 3,color:#0f172a
     style post_annotate fill:#bfdbfe,stroke:#000,stroke-width:1px,stroke-dasharray:4 3,color:#0f172a
 </pre>
 
-<p>The participant runs once at <code>post_annotate</code>, after all other participants. It uses the index for target array types, evaluated bounds, and constant names. It does not need annotations.</p>
-<p>For each unit, it first resolves the <code>(N)(value)</code> repetition form in declarations and bodies. It then lowers array literal assignments at the top level of each body. Finally, it adds a <code>VAR_TEMP</code> block for generated loop counters.</p>
-<p>The participant rebuilds the index and annotations. Validation and codegen use these final results.</p>
+<p>The participant runs at <code>post_index</code> and at <code>post_annotate</code>, each time after all other participants. It uses the index for target array types, evaluated bounds, and constant names. It does not need annotations.</p>
+<p>At <code>post_index</code> it resolves the <code>(N)(value)</code> repetition form in one place: the array initializer of an instance variable of a program, function block or class that reads a constant of that POU. If it changed a declaration, it rebuilds the index, so that the constant evaluator sees the repetition and can fold the initializer.</p>
+<p>At <code>post_annotate</code> it resolves the <code>(N)(value)</code> form in all other declarations and in bodies for each unit. It then lowers array literal assignments at the top level of each body. Finally, it adds a <code>VAR_TEMP</code> block for generated loop counters. It rebuilds the index and annotations. Validation and codegen use these final results.</p>
 <h2 id="transformation-11"><a class="header" href="#transformation-11">Transformation</a></h2>
 <h3 id="element-lists"><a class="header" href="#element-lists">Element lists</a></h3>
 <p>An assignment whose right side is an array literal is lowered only when one element is not constant: a variable, a call, or a struct literal such as <code>(x := 1)</code>, which codegen cannot evaluate inside an array. Each element becomes an assignment to its own position, counted from the lower bound of the array. The left side is the original reference with an index appended; the element expression is the parser’s node and keeps its location:</p>
@@ -8462,7 +8479,7 @@ END_PROGRAM
 </code></pre>
 <p>A repetition of at least 32 elements that fills a multi-dimensional array becomes nested loops. Each dimension gets a counter, named <code>__literal_idx_0</code>, <code>__literal_idx_1</code>, and so on. For <code>[40(sample())]</code> on <code>ARRAY[0..7, 1..5]</code>, the counters run over <code>0..7</code> and <code>1..5</code>. The innermost body assigns <code>self.big[__literal_idx_0, __literal_idx_1]</code>. A repetition that fills only part of such an array is unrolled.</p>
 <h3 id="constant-multipliers"><a class="header" href="#constant-multipliers">Constant multipliers</a></h3>
-<p>A constant can specify the repeat count: <code>[(N)(0.5)]</code>. The parser treats this as a call to a parenthesized expression. The lowerer looks up <code>N</code> in the enclosing POU or globals. If it is an integer constant, the call becomes a repetition node. This also applies to declaration initializers, which can then remain static data.</p>
+<p>A constant can specify the repeat count: <code>[(N)(0.5)]</code>. The parser treats this as a call to a parenthesized expression. The lowerer looks up <code>N</code> in the enclosing POU or globals. If it is an integer constant, the call becomes a repetition node. This also applies to declaration initializers, which can then remain static data. One kind of declaration is resolved early, at <code>post_index</code>: the initializer of an instance variable that reads a constant of its POU, such as <code>[(N)(VALUE)]</code> with a local constant <code>N</code> or <code>VALUE</code>. The constructor of the POU cannot resolve those names, so the <a href="#init">init participant</a> needs the literal that the constant evaluator folded, and the evaluator cannot fold the call form.</p>
 <p>The generated assignments, loops, indices, and counters carry internal source locations; the copied left side and the element expressions keep the locations they had.</p>
 <h2 id="interactions-11"><a class="header" href="#interactions-11">Interactions</a></h2>
 <p>The <a href="#init">init participant</a> puts non-constant array initializers into constructors or the start of function bodies. These are top-level assignments, where this lowerer can find them. It also handles array literal assignments that the user writes at that level.</p>
@@ -10347,7 +10364,7 @@ entry:
 <h2 id="validation-13"><a class="header" href="#validation-13">Validation</a></h2>
 <p>The validator turns the states of the store into diagnostics. An <code>Unresolvable</code> entry with a <code>Misc</code> reason is an error at the initializer, “Unresolved constant <code>chosen</code> variable: Call-statement ‘pick’ in initializer is not constant.” (E033). The same code is reported for an entry that is still <code>Unresolved</code> after evaluation, which happens when constants reference each other in a cycle, and for a <code>CONSTANT</code> variable whose type has no default that can be resolved. A <code>CONSTANT</code> without an initializer is otherwise fine: the parser gives it a default-value node that folds to the default of the type.</p>
 <p>An <code>Overflow</code> reason is a warning. An <code>Address</code> reason is not an error; the validator checks instead that the pointed-to type matches the declared pointer type. A separate rule rejects the address of a temporary kept in a member variable (E109). It fires when the initializer names the temporary directly, as an <code>AT</code> alias or a <code>REF=</code> binding, but not for <code>ADR</code> or <code>REF</code>: it reads the argument of the call directly, and by then lowering has put that argument in an expression list.</p>
-<p>A scalar initializer containing a call is rejected. The same call inside an array literal can pass because init lowering removes that initializer before validation. Array lowering then turns it into element assignments.</p>
+<p>A scalar initializer containing a call is rejected. The same call inside an array literal can pass because init lowering removes that initializer before validation. Array lowering then turns it into element assignments. One case is reported by init lowering itself, with the same E033 text as for a scalar: an array literal of a program or function block variable that reads the instance (a variable of that POU, <code>THIS</code> or <code>SUPER</code>), which its constructor cannot resolve.</p>
 <h2 id="at-a-glance-7"><a class="header" href="#at-a-glance-7">At a glance</a></h2>
 <div class="table-wrapper">
 <table>

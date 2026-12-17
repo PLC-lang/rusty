@@ -1,1 +1,0 @@
-rd_("CdSet the maximum cache size to persist across builds.")

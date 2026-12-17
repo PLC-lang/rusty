@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-09d9bc8d.js";
+            window.path_to_searchindex_js = "../../searchindex-95a61c38.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -254,6 +254,19 @@ END_VAR
 END_VAR
 </code></pre>
 <p>A list that is shorter than the array fills the rest with the default value of the element type, and the compiler warns so that you notice.</p>
+<p>In a program or function block, the list of an array can use the constants of that program or function block, but not its other variables:</p>
+<pre><code class="language-iecst">PROGRAM mainProg
+VAR CONSTANT
+    START: DINT := 5;
+END_VAR
+VAR
+    offset: DINT := 2;
+    fixed: ARRAY[0..1] OF DINT := [START, START + 1];
+    moving: ARRAY[0..1] OF DINT := [2(offset)];   (* error[E033]: Unresolved constant `moving` variable: `offset` is no const reference *)
+END_VAR
+END_PROGRAM
+</code></pre>
+<p>A list that uses such a constant must be constant as a whole, and it must use the constant by its name. A list that mixes it with a variable, as in <code>[START, global_counter]</code>, or that reads a part of it, as in <code>[LIMITS[0], 1]</code>, is not supported.</p>
 <p>Values that are addresses, such as <code>REF(x)</code>, are not constants and cannot be written into the static data of a program. Such a variable starts as a null pointer, and the compiler emits start-up code that sets it before the first call of your code. The <a href="pointers.html">pointers</a> chapter explains <code>REF</code> and the types that hold an address.</p>
 <h2 id="whats-next"><a class="header" href="#whats-next">What’s next</a></h2>
 <p>Variables need types. The next chapter introduces the <a href="basic-types.html">basic types</a>: numbers, bits, and truth values.</p>

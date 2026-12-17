@@ -1,0 +1,1 @@
+rd_("EnDecode complete input to <code>Cow&lt;&#39;a, str&gt;</code> <em>without BOM handling</em> \xe2\x80\xa6CkThe output reference is to a Objective-C CoreFoundation \xe2\x80\xa6CfThe output reference is to a Objective-C selector ref.CdSet the maximum cache size to persist across builds.")

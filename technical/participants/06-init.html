@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-09d9bc8d.js";
+            window.path_to_searchindex_js = "../../searchindex-95a61c38.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -285,6 +285,8 @@ END_PROGRAM
 +END_FUNCTION
 </code></pre>
 <p>An array of a built-in type gets an empty constructor. An array literal that is not constant, such as <code>[five(), 2]</code>, cannot be static data: the participant assigns it in the constructor and removes it from the declaration, so codegen emits zeros for the global. A constant array literal stays in the declaration and is additionally assigned in the constructor, from the version the constant evaluator folded.</p>
+<p>The constructor of a program or function block cannot read the instance in an array literal: the names in the literal are not qualified with <code>self</code>. An array initializer of an instance variable that reads the instance is therefore rejected. After the constructors are annotated, the participant looks at the array literals that the constructors of the unit assign. It reports each variable of the POU, also an inherited one, that the resolver could not resolve there, and each <code>THIS</code> and <code>SUPER</code>: “Unresolved constant <code>steps</code> variable: <code>start</code> is no const reference” (E033). The assignment stays in the constructor; the error stops the build before codegen. A name that does resolve in the constructor is not reported, for example a global variable, a type or a function, also when a variable of the POU has the same name.</p>
+<p>A literal that the constant evaluator folds is assigned in its folded form, so the constants of the POU work in it, as elements and as repeat count. A literal that is not folded is assigned as written. A constant of the POU in it does not resolve and stops in codegen: <code>[START, global_value]</code> mixes a constant with a runtime value, and <code>[LIMITS[0], 1]</code> reads an element of a constant array. An array in <code>VAR_TEMP</code> or in a function or method is initialized in the body, where the variables of the POU itself are in scope.</p>
 <h3 id="stack-variables"><a class="header" href="#stack-variables">Stack variables</a></h3>
 <p>Function and method locals and outputs, and <code>VAR_TEMP</code> variables in any POU, are initialized at the start of the POU body. These statements use no <code>self.</code> prefix. A function also constructs its return value when needed: <code>FUNCTION useLine: Point</code> with <code>localLine: Line</code> starts with <code>Line__ctor(localLine);</code> and <code>Point__ctor(useLine);</code>. An output of a function or method is caller-owned storage like a return value, and gets the same treatment: codegen zero-fills it on entry, then the constructor call and the initializer assignment run. <code>VAR_IN_OUT</code> variables and variable length array outputs use caller-owned storage that the body must not reset, and get no constructor call; a <code>REFERENCE TO</code> or alias output is bound by the body and is not reset either.</p>
 <h3 id="linkage"><a class="header" href="#linkage">Linkage</a></h3>

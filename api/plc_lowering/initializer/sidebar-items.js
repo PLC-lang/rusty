@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"struct":["Initializer"]};
+window.SIDEBAR_ITEMS = {"fn":["find_unresolved_instance_reads"],"struct":["Initializer"]};

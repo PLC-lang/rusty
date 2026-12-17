@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-09d9bc8d.js";
+            window.path_to_searchindex_js = "../../searchindex-95a61c38.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -349,7 +349,7 @@ entry:
 <h2 id="validation"><a class="header" href="#validation">Validation</a></h2>
 <p>The validator turns the states of the store into diagnostics. An <code>Unresolvable</code> entry with a <code>Misc</code> reason is an error at the initializer, “Unresolved constant <code>chosen</code> variable: Call-statement ‘pick’ in initializer is not constant.” (E033). The same code is reported for an entry that is still <code>Unresolved</code> after evaluation, which happens when constants reference each other in a cycle, and for a <code>CONSTANT</code> variable whose type has no default that can be resolved. A <code>CONSTANT</code> without an initializer is otherwise fine: the parser gives it a default-value node that folds to the default of the type.</p>
 <p>An <code>Overflow</code> reason is a warning. An <code>Address</code> reason is not an error; the validator checks instead that the pointed-to type matches the declared pointer type. A separate rule rejects the address of a temporary kept in a member variable (E109). It fires when the initializer names the temporary directly, as an <code>AT</code> alias or a <code>REF=</code> binding, but not for <code>ADR</code> or <code>REF</code>: it reads the argument of the call directly, and by then lowering has put that argument in an expression list.</p>
-<p>A scalar initializer containing a call is rejected. The same call inside an array literal can pass because init lowering removes that initializer before validation. Array lowering then turns it into element assignments.</p>
+<p>A scalar initializer containing a call is rejected. The same call inside an array literal can pass because init lowering removes that initializer before validation. Array lowering then turns it into element assignments. One case is reported by init lowering itself, with the same E033 text as for a scalar: an array literal of a program or function block variable that reads the instance (a variable of that POU, <code>THIS</code> or <code>SUPER</code>), which its constructor cannot resolve.</p>
 <h2 id="at-a-glance"><a class="header" href="#at-a-glance">At a glance</a></h2>
 <div class="table-wrapper">
 <table>
