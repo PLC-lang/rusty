@@ -3108,9 +3108,9 @@ fn validate_argument_count<T: AnnotationMap>(
                 || (!has_variadic_parameter && arguments.len() > parameters.len())
         }
 
-        PouIndexEntry::Program { .. } | PouIndexEntry::FunctionBlock { .. } => {
-            arguments.len() > parameters.len() && !has_variadic_parameter
-        }
+        PouIndexEntry::Program { .. }
+        | PouIndexEntry::FunctionBlock { .. }
+        | PouIndexEntry::Method { .. } => arguments.len() > parameters.len() && !has_variadic_parameter,
 
         _ => false,
     };
