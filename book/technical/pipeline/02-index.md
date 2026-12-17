@@ -263,6 +263,8 @@ END_VAR
 Validation turns the stored notes and reasons into diagnostics: `TOO_BIG` becomes a warning (E039), and `C` an error that aborts the compilation, because codegen has no value to write for it.
 
 A resolved value is a value of its target type: an integer is cut to the size of an integer type and becomes a real for a float type. The evaluator computes integers in 128 bits and cuts only this last value, so `UDINT#4294967295 + UDINT#1` is `4294967296` for an `LINT` and `0` for a `DINT`. An operation whose value 128 bits cannot hold, such as `9223372036854775807 * 9223372036854775807 * 4`, is unresolvable, "This will overflow in a constant expression". Validation reports it as a warning (E039) too.
+
+The evaluator runs before the [resolver](03-resolver.md), so its expressions have no type annotations. The value of `NOT` depends on the type of its operand, so the evaluator derives that type from the literals, the constants and the operators of the operand, by the rules that the resolver uses later. An unsigned operand inverts the bits of its own type only: `NOT BYTE#0` is `255`. A signed operand and an untyped literal invert all bits: `NOT 0` is `-1`.
 As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.
 
 

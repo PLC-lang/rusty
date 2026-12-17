@@ -1,5 +1,4 @@
 // RUN: %COMPILE %s && %RUN | %CHECK %s
-// XFAIL: *
 // The NOT of an unsigned value has the size of its operand in each declaration that can hold a constant expression.
 TYPE MyByte : BYTE; END_TYPE
 

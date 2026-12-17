@@ -968,6 +968,41 @@ fn const_references_not_function_with_signed_ints() {
 }
 
 #[test]
+fn not_of_an_unsigned_operand_is_a_value_of_the_type_of_the_operand() {
+    // GIVEN NOT on operands of unsigned types, of signed types and on untyped literals
+    let (_, index) = index(
+        "TYPE MyByte : BYTE; END_TYPE
+        VAR_GLOBAL CONSTANT
+            cu : USINT := 200;
+            typed_literal : LINT := NOT BYTE#0;
+            alias : LINT := NOT MyByte#0;
+            constant : LINT := NOT cu;
+            expression : LINT := NOT (WORD#1 + BYTE#2);
+            operand : LINT := (NOT BYTE#0) + 1;
+            twice : LINT := NOT NOT BYTE#1;
+            untyped_literal : LINT := NOT 0;
+            signed_literal : LINT := NOT INT#0;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the unsigned operands invert the bits of their type only, the other operands invert all bits
+    debug_assert_eq!(EMPTY, unresolvable);
+    let value = |name| find_constant_value(&index, name).and_then(AstNode::get_literal_integer_value);
+    assert_eq!(Some(255), value("typed_literal"));
+    assert_eq!(Some(255), value("alias"));
+    assert_eq!(Some(55), value("constant"));
+    assert_eq!(Some(65532), value("expression"));
+    assert_eq!(Some(256), value("operand"));
+    assert_eq!(Some(1), value("twice"));
+    assert_eq!(Some(-1), value("untyped_literal"));
+    assert_eq!(Some(-1), value("signed_literal"));
+}
+
+#[test]
 fn const_references_to_bool_compile_time_evaluation() {
     // GIVEN some BOOL index used as initializers
     let (_, index) = index(

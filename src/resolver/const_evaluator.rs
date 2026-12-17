@@ -15,8 +15,11 @@ use crate::{
         const_expressions::{ConstExpression, ConstId, InitData, UnresolvableKind},
         Index, VariableIndexEntry,
     },
-    resolver::get_direct_access_type,
-    typesystem::{integer_bits_hold, DataType, DataTypeInformation, StringEncoding, VOID_TYPE},
+    resolver::{get_binary_operation_type, get_direct_access_type, get_int_type_name_for},
+    typesystem::{
+        get_negated_type, integer_bits_hold, DataType, DataTypeInformation, StringEncoding, BOOL_TYPE,
+        VOID_TYPE,
+    },
 };
 
 /// a wrapper for an unresolvable const-expression with the reason
@@ -357,6 +360,66 @@ pub(crate) fn integer_operation(operator: &Operator, left: i128, right: i128) ->
     }
 }
 
+/// The value of `NOT value` for an operand of the given type. An unsigned type inverts its own bits only, so the
+/// result is a value of that type: 255 for `NOT BYTE#0`. A signed or unknown type inverts all bits: -1 for `NOT 0`.
+fn integer_complement(value: i128, operand_type: Option<&DataTypeInformation>) -> i128 {
+    match operand_type {
+        Some(DataTypeInformation::Integer { signed: false, size, semantic_size, .. }) => {
+            let bits = semantic_size.unwrap_or(*size);
+            !value & ((1_i128 << bits) - 1)
+        }
+        _ => !value,
+    }
+}
+
+/// Returns the type in which the generated code computes the integer `expression`, by the rules of the
+/// annotator, which runs after the evaluation. An expression that is not made of integer literals, constants and
+/// their operators gives `None`.
+fn find_integer_type<'i>(
+    expression: &AstNode,
+    scope: Option<&str>,
+    index: &'i Index,
+) -> Option<&'i DataType> {
+    match expression.get_stmt() {
+        // operands
+        AstStatement::Literal(AstLiteral::Integer(value)) => {
+            index.find_effective_type_by_name(get_int_type_name_for(*value))
+        }
+        AstStatement::Literal(AstLiteral::Bool(_)) => index.find_effective_type_by_name(BOOL_TYPE),
+        AstStatement::ReferenceExpr(ReferenceExpr {
+            access: ReferenceAccess::Cast(_),
+            base: Some(type_name),
+        }) => index.find_effective_type_by_name(type_name.get_flat_reference_name()?),
+        AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(reference), base }) => {
+            let name = reference.get_flat_reference_name()?;
+            let variable = find_member_variable(base.as_deref(), name, scope, index)?;
+            index.find_effective_type_by_name(variable.get_type_name())
+        }
+
+        // operators
+        AstStatement::ParenExpression(inner) => find_integer_type(inner, scope, index),
+        AstStatement::UnaryExpression(UnaryExpression { operator: Operator::Minus, value }) => {
+            find_integer_type(value, scope, index).map(|operand| get_negated_type(operand, index))
+        }
+        AstStatement::UnaryExpression(UnaryExpression {
+            operator: Operator::Not | Operator::Plus,
+            value,
+        }) => find_integer_type(value, scope, index),
+        AstStatement::BinaryExpression(BinaryExpression { operator, .. })
+            if operator.is_comparison_operator() =>
+        {
+            index.find_effective_type_by_name(BOOL_TYPE)
+        }
+        AstStatement::BinaryExpression(BinaryExpression { left, right, .. }) => {
+            let left_type = find_integer_type(left, scope, index)?;
+            let right_type = find_integer_type(right, scope, index)?;
+            Some(get_binary_operation_type(index, (left, left_type), (right, right_type)))
+        }
+
+        _ => None,
+    }
+}
+
 /// The value of a unary integer operator, or `None` when it is no such operator or when the value is out of the
 /// 128 bits of the evaluator
 pub(crate) fn unary_integer_operation(operator: &Operator, value: i128) -> Option<i128> {
@@ -577,8 +640,10 @@ fn evaluate_with_target_hint(
                     stmt: AstStatement::Literal(AstLiteral::Integer(v)), id, location, ..
                 }) => {
                     evaluate_with_target_hint(eval.as_ref().unwrap(), scope, index, target_type, lhs)?;
-                    let value = unary_integer_operation(&Operator::Not, *v);
-                    value.map(|it| AstFactory::create_literal(AstLiteral::Integer(it), location.clone(), *id))
+                    let operand_type = find_integer_type(value, scope, index)
+                        .map(|it| index.get_intrinsic_type_by_name(it.get_name()).get_type_information());
+                    let value = integer_complement(*v, operand_type);
+                    Some(AstFactory::create_literal(AstLiteral::Integer(value), location.clone(), *id))
                 }
                 None => {
                     None //not yet resolvable
