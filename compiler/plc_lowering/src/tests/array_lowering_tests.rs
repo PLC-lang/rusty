@@ -271,9 +271,12 @@ fn adr_expression_list_is_lowered() {
 fn fb_member_array_non_const_initializer_is_lowered() {
     let project = lower(
         "
+        VAR_GLOBAL
+            x : DINT;
+        END_VAR
+
         FUNCTION_BLOCK Foo
         VAR
-            x : DINT;
             arr : ARRAY[0..2] OF REF_TO DINT := [3(ADR(x))];
         END_VAR
         END_FUNCTION_BLOCK
@@ -281,8 +284,116 @@ fn fb_member_array_non_const_initializer_is_lowered() {
     );
     let stmts = find_impl_stmts(&project, "Foo__ctor");
     assert!(!has_literal_array(stmts), "FB member non-const array should be lowered");
-    // 3 indexed assignments for arr + 1 init for x
+    // 3 indexed assignments for arr + the vtable assignment
     assert_eq!(count_assignments(stmts), 4);
+    assert!(project.diagnostics.is_empty());
+}
+
+/// Verify that an FB member array initializer that reads the instance is reported: its constructor
+/// cannot read the instance in an array literal.
+#[test]
+fn fb_member_array_initializer_that_reads_the_instance_is_reported() {
+    let project = lower(
+        "
+        FUNCTION_BLOCK Foo
+        VAR
+            x : DINT;
+            repeated : ARRAY[0..1] OF DINT := [2(x)];
+            address : ARRAY[0..1] OF REF_TO DINT := [ADR(x), ADR(x)];
+            counted : ARRAY[0..1] OF DINT := [(x)(1)];
+            own : ARRAY[0..1] OF DINT := [THIS^.x, 1];
+        END_VAR
+        VAR_TEMP
+            temporary : ARRAY[0..1] OF DINT := [x, x + 1];
+        END_VAR
+        END_FUNCTION_BLOCK
+        ",
+    );
+
+    // The constructor still assigns the arrays, the build stops on the diagnostics
+    let stmts = find_impl_stmts(&project, "Foo__ctor");
+    assert!(count_assignments(stmts) > 1);
+
+    let messages = project.diagnostics.iter().map(|it| it.get_message()).collect::<Vec<_>>().join("\n");
+    insta::assert_snapshot!(messages, @r"
+    Unresolved constant `repeated` variable: `x` is no const reference
+    Unresolved constant `address` variable: `x` is no const reference
+    Unresolved constant `address` variable: `x` is no const reference
+    Unresolved constant `counted` variable: `x` is no const reference
+    Unresolved constant `own` variable: `THIS` is no const reference
+    ");
+}
+
+/// Verify that an array initializer is not reported where no constructor of the unit assigns it,
+/// or where it folds to a constant.
+#[test]
+fn array_initializer_outside_of_a_constructor_is_not_reported() {
+    let project = lower(
+        "
+        {external}
+        FUNCTION_BLOCK Library
+        VAR
+            x : DINT;
+            arr : ARRAY[0..1] OF DINT := [x, x];
+        END_VAR
+        END_FUNCTION_BLOCK
+
+        FUNCTION_BLOCK Foo
+        VAR
+            x : DINT;
+            flag : BOOL;
+            folded : ARRAY[0..0] OF BOOL := [FALSE AND_THEN flag];
+        END_VAR
+        METHOD bar
+        VAR_INPUT
+            y : DINT;
+            arr : ARRAY[0..1] OF DINT := [x, y];
+        END_VAR
+        END_METHOD
+        END_FUNCTION_BLOCK
+
+        FUNCTION baz : DINT
+        VAR_INPUT
+            y : DINT;
+            arr : ARRAY[0..1] OF DINT := [y, y];
+        END_VAR
+        END_FUNCTION
+        ",
+    );
+
+    assert!(project.diagnostics.is_empty(), "{:?}", project.diagnostics);
+}
+
+/// Verify that a constant of the FB or of its base as repeat count is resolved before the
+/// constants are folded, so the initializer stays a constant literal.
+#[test]
+fn pou_const_variable_as_multiplier_in_fb_member_is_rewritten_and_not_lowered() {
+    let project = lower(
+        "
+        FUNCTION_BLOCK Base
+        VAR CONSTANT
+            BASE_COUNT : DINT := 2;
+        END_VAR
+        END_FUNCTION_BLOCK
+
+        FUNCTION_BLOCK Foo EXTENDS Base
+        VAR CONSTANT
+            COUNT : DINT := 3;
+            VALUE : DINT := 7;
+        END_VAR
+        VAR
+            own : ARRAY[0..2] OF DINT := [(COUNT)(VALUE)];
+            inherited : ARRAY[0..1] OF DINT := [(BASE_COUNT)(VALUE + 1)];
+        END_VAR
+        END_FUNCTION_BLOCK
+        ",
+    );
+    let stmts = find_impl_stmts(&project, "Foo__ctor");
+
+    // Both arrays are assigned whole from the folded literal; the third assignment sets the vtable
+    assert!(has_literal_array(stmts), "Constant multiplied arrays should NOT be lowered");
+    assert_eq!(count_assignments(stmts), 3);
+    assert!(project.diagnostics.is_empty());
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

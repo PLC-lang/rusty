@@ -110,6 +110,23 @@ END_VAR
 
 A list that is shorter than the array fills the rest with the default value of the element type, and the compiler warns so that you notice.
 
+In a program or function block, the list of an array can use the constants of that program or function block, but not its other variables:
+
+```iecst
+PROGRAM mainProg
+VAR CONSTANT
+    START: DINT := 5;
+END_VAR
+VAR
+    offset: DINT := 2;
+    fixed: ARRAY[0..1] OF DINT := [START, START + 1];
+    moving: ARRAY[0..1] OF DINT := [2(offset)];   (* error[E033]: Unresolved constant `moving` variable: `offset` is no const reference *)
+END_VAR
+END_PROGRAM
+```
+
+A list that uses such a constant must be constant as a whole, and it must use the constant by its name. A list that mixes it with a variable, as in `[START, global_counter]`, or that reads a part of it, as in `[LIMITS[0], 1]`, is not supported.
+
 Values that are addresses, such as `REF(x)`, are not constants and cannot be written into the static data of a program. Such a variable starts as a null pointer, and the compiler emits start-up code that sets it before the first call of your code. The [pointers](pointers.md) chapter explains `REF` and the types that hold an address.
 
 
