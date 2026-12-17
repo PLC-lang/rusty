@@ -1,5 +1,4 @@
 // RUN: %COMPILE %s && %RUN | %CHECK %s
-// XFAIL: *
 // A negative result of unsigned operands in the initializer of a variable has the value that it has in a statement.
 VAR_GLOBAL
     difference : UDINT := UDINT#0 - UDINT#1;

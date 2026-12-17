@@ -106,6 +106,20 @@ VAR_GLOBAL CONSTANT
 END_VAR
 ```
 
+Two results are no constant values, and a constant with such an operation is rejected: a negative result of two unsigned operands, and a result that the 64-bit range of the type of the operation does not hold. A variable that is not a constant accepts both, with the value that the operation has in the body:
+
+```iecst
+VAR_GLOBAL CONSTANT
+    below: LINT := UDINT#0 - UDINT#1;           (* error[E033]: Unresolved constant `below` variable: A negative result of unsigned operands is no constant value *)
+    above: LINT := LINT#9223372036854775807 + 1; (* error[E033]: Unresolved constant `above` variable: A result out of the 64-bit range of its type is no constant value *)
+    signed: LINT := LINT#0 - UDINT#1;           (* -1, one operand is signed *)
+END_VAR
+
+VAR_GLOBAL
+    wrapped: LINT := UDINT#0 - UDINT#1;         (* 4294967295 *)
+END_VAR
+```
+
 A variable without an initial value is not undefined. It gets the initial value of its type if the type has one, and zero otherwise: `0` for numbers, `FALSE` for `BOOL`, the empty string for text, and the same rule for every element of an array and every member of a struct.
 
 An array takes a list, a struct takes its members by name:
