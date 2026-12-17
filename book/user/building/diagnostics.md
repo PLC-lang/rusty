@@ -27,7 +27,7 @@ The compiler collects the diagnostics of a stage before it stops, so one run usu
 plc explain E037
 ```
 
-The command prints the explanation of the code: usually a description with an example of the mistake and of the correct form, and for a part of the codes a title and nothing more. It works without a project, and the [error code reference](../reference/error-codes.md) has the same text.
+The command prints the explanation of the code: the rule that the code checks, and for a code that comes from source code an example that reports it and a diff that fixes it. It works without a project, and the [error code reference](../reference/error-codes.md) has the same text.
 
 
 ## Severity
@@ -92,4 +92,4 @@ error: Compilation aborted due to critical errors
 
 ## What's next
 
-The [error code reference](../reference/error-codes.md) has a page per code, with an example of the mistake and of the correct form. The [next chapter](debugging.md) is about the information that the compiler puts into the artifact for a debugger.
+The [error code reference](../reference/error-codes.md) has a page per code, with the same text. The [next chapter](debugging.md) is about the information that the compiler puts into the artifact for a debugger.
