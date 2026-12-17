@@ -354,10 +354,16 @@ fn get_default_initializer(
     }
 }
 
+/// Returns the type that stores the values of the given type: the base type of a subrange or of an enum
+fn find_value_type<'i>(type_name: &str, index: &'i Index) -> Option<&'i DataTypeInformation> {
+    let effective_type = index.find_effective_type_info(type_name)?;
+    Some(index.get_intrinsic_type_by_name(effective_type.get_name()).get_type_information())
+}
+
 /// Converts the given literal to a value of the type that it is assigned to: an integer is cut to the size of an
 /// integer type and becomes a real for a float type, a string takes the encoding of a string type
 fn convert_to_type(statement: AstNode, target_type_name: Option<&str>, index: &Index) -> AstNode {
-    let Some(dti) = target_type_name.and_then(|it| index.find_effective_type_info(it)) else {
+    let Some(dti) = target_type_name.and_then(|it| find_value_type(it, index)) else {
         return statement;
     };
 
@@ -614,7 +620,7 @@ fn evaluate_with_target_hint(
             }
 
             AstLiteral::Integer(_) | AstLiteral::Real(_) => {
-                let dti = target_type.and_then(|it| index.find_effective_type_info(it));
+                let dti = target_type.and_then(|it| find_value_type(it, index));
                 if does_overflow(initial, dti) {
                     return Err(UnresolvableKind::Overflow(
                         format!("This will overflow for type {}", dti.unwrap().get_name()),

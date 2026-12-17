@@ -2294,6 +2294,33 @@ fn bool_temp_initializer_reports_a_constant_value_once() {
 }
 
 #[test]
+fn constant_of_a_subrange_type_overflows_its_base_type() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE Percent : SINT(-100..100); END_TYPE
+        VAR_GLOBAL CONSTANT
+            fits : Percent := 100;
+            overflows : Percent := 300;
+        END_VAR
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:5:36
+      │
+    5 │             overflows : Percent := 300;
+      │                                    ^^^ This will overflow for type SINT
+
+    warning[E067]: Implicit downcast from 'UINT' to 'Percent'.
+      ┌─ <internal>:5:36
+      │
+    5 │             overflows : Percent := 300;
+      │                                    ^^^ Implicit downcast from 'UINT' to 'Percent'.
+    ");
+}
+
+#[test]
 fn negative_result_of_unsigned_operands_is_no_constant_value() {
     let diagnostics = parse_and_validate_buffered(
         "

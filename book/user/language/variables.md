@@ -97,7 +97,7 @@ END_VAR
 
 The [basic types](basic-types.md#conversion-between-types) chapter lists which conversions are silent, which warn, and which are rejected.
 
-The compiler computes the initial value of a constant with the full value of each operation, and then keeps the part that the type of the constant holds. An operation does not wrap at the size of its operands, as it does in the body:
+The compiler computes the initial value of a constant with the full value of each operation, and then keeps the part that the type of the constant holds. A subrange type holds the values of its base type. An operation does not wrap at the size of its operands, as it does in the body:
 
 ```iecst
 VAR_GLOBAL CONSTANT

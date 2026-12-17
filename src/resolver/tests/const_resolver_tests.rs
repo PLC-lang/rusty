@@ -829,6 +829,31 @@ fn not_of_an_unsigned_operand_is_a_value_of_the_type_of_the_operand() {
 }
 
 #[test]
+fn constant_of_a_subrange_type_is_cut_to_the_base_type() {
+    // GIVEN constants of subrange types with values that the base type does not hold
+    let (_, index) = index(
+        "TYPE Percent : SINT(-100..100); END_TYPE
+        VAR_GLOBAL CONSTANT
+            named : Percent := 300;
+            anonymous : USINT(0..200) := 16#1FF;
+            reads_named : DINT := named;
+            reads_anonymous : DINT := anonymous;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, _) = evaluate_constants(index);
+
+    // THEN the constants and their readers have the value that the base type keeps
+    let value = |name| find_constant_value(&index, name).and_then(AstNode::get_literal_integer_value);
+    assert_eq!(Some(44), value("named"));
+    assert_eq!(Some(255), value("anonymous"));
+    assert_eq!(Some(44), value("reads_named"));
+    assert_eq!(Some(255), value("reads_anonymous"));
+}
+
+#[test]
 fn const_references_to_bool_compile_time_evaluation() {
     // GIVEN some BOOL index used as initializers
     let (_, index) = index(
