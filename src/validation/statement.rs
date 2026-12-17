@@ -29,7 +29,7 @@ use crate::validation::statement::helper::{
     get_literal_int_or_const_expr_value, is_literal_or_const_expr_value_zero,
 };
 use crate::{
-    builtins::{self, BuiltIn},
+    builtins,
     codegen::generators::expression_generator::get_implicit_call_parameter,
     index::{ArgumentType, Index, PouIndexEntry, VariableIndexEntry, VariableType},
     resolver::{const_evaluator, AnnotationMap, AutoDerefType, StatementAnnotation},
@@ -2539,12 +2539,8 @@ fn validate_call<T: AnnotationMap>(
         );
     }
 
-    // Check if we're dealing with a builtin function and if so call its validation function
-    if let Some(validation) = builtins::get_builtin(fn_ident.get_flat_reference_name().unwrap_or_default())
-        .and_then(BuiltIn::get_validation)
-    {
-        validation(validator, fn_ident, fn_args, context.annotations, context.index);
-    }
+    validate_builtin_call(validator, fn_ident, fn_args, context);
+    validate_call_hides_member(validator, fn_ident, context);
 
     let Some(pou) = context.find_pou(fn_ident) else {
         // POU could not be found, we can still partially validate the passed parameters
@@ -2730,6 +2726,114 @@ fn validate_call<T: AnnotationMap>(
                 }
             });
         }
+    }
+}
+
+/// Runs the validation of the built-in function that the call resolves to, if it has one
+fn validate_builtin_call<T: AnnotationMap>(
+    validator: &mut Validator,
+    fn_ident: &AstNode,
+    fn_args: Option<&AstNode>,
+    context: &ValidationContext<T>,
+) {
+    let Some(call_name) = context.annotations.get_call_name(fn_ident) else { return };
+    let Some(builtin) = context.index.get_builtin_function(call_name) else { return };
+    let Some(validation) = builtin.get_validation() else { return };
+
+    validation(validator, fn_ident, fn_args, context.annotations, context.index);
+}
+
+/// Reports a call by a plain name that resolves to a global function or program, while the POU of
+/// the call has a method, an action or a function block instance of that name
+fn validate_call_hides_member<T: AnnotationMap>(
+    validator: &mut Validator,
+    fn_ident: &AstNode,
+    context: &ValidationContext<T>,
+) {
+    let index = context.index;
+
+    // a lowered call keeps the operator as written in its metadata
+    let written = match fn_ident.get_metadata() {
+        Some(metadata) => metadata.get_inner(),
+        None => fn_ident,
+    };
+
+    // only a plain name in user code can also mean a member
+    if written.get_base_ref_expr().is_some() || fn_ident.get_location().is_internal() {
+        return;
+    }
+    let Some(name) = written.get_flat_reference_name() else { return };
+    let Some(pou_name) = context.qualifier else { return };
+    let Some(pou) = index.find_pou(pou_name) else { return };
+
+    // the call resolves to a global function or program, and is not a recursive call
+    let Some(global) = index.find_pou(name) else { return };
+    let calls_global = matches!(
+        context.annotations.get(fn_ident),
+        Some(StatementAnnotation::Function { .. } | StatementAnnotation::Program { .. })
+    );
+    if !calls_global || !(global.is_function() || global.is_program()) || global == pou {
+        return;
+    }
+
+    // the POU of the call has a method, an action or a function block instance of that name
+    let (member, owner, location) = if let Some(method) = index.find_method(pou.get_container(), name) {
+        (method.get_name(), method.get_container(), method.get_location())
+    } else if let Some(instance) = find_function_block_instance(index, pou_name, name) {
+        (
+            instance.get_qualified_name(),
+            instance.get_qualifier().unwrap_or_default(),
+            &instance.source_location,
+        )
+    } else {
+        return;
+    };
+
+    let is_builtin = index.get_builtin_function(name).is_some();
+    let kind = if is_builtin {
+        "built-in function"
+    } else if global.is_program() {
+        "program"
+    } else {
+        "function"
+    };
+
+    // a member of a function block or of a program can be called by a qualified name
+    let hint = match index.find_pou(owner) {
+        Some(PouIndexEntry::FunctionBlock { .. }) => format!(". Use `THIS^.{name}` to call the member"),
+        Some(PouIndexEntry::Program { .. }) => format!(". Use `{member}` to call the member"),
+        _ => String::new(),
+    };
+
+    let message = format!(
+        "`{name}` is ambiguous. It is defined as `{member}` and as the {kind} `{}`{hint}",
+        global.get_name()
+    );
+    let mut diagnostic = Diagnostic::new(message)
+        .with_error_code("E167")
+        .with_location(fn_ident)
+        .with_secondary_location(location);
+
+    // a built-in function has no declaration to show
+    if !is_builtin {
+        diagnostic = diagnostic.with_secondary_location(global.get_location());
+    }
+
+    validator.push_diagnostic(diagnostic);
+}
+
+/// The variable `name` that the POU sees by a plain name, if it is an instance of a function block
+fn find_function_block_instance<'idx>(
+    index: &'idx Index,
+    pou_name: &str,
+    name: &str,
+) -> Option<&'idx VariableIndexEntry> {
+    let variable = index.find_member(pou_name, name)?;
+    let variable_type = index.find_pou(variable.get_type_name())?;
+    if variable_type.is_function_block() {
+        Some(variable)
+    } else {
+        None
     }
 }
 

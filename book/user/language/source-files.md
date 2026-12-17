@@ -88,6 +88,31 @@ FUNCTION main: DINT
 END_FUNCTION
 ```
 
+A call is different. A call by a plain name looks for a global function or program first, and the built-in functions and the functions of a library are global too. A method, an action, or a function block instance of the same name in the POU of the call is not called, and the compiler warns:
+
+```iecst
+FUNCTION_BLOCK Calculator
+    METHOD add: DINT
+        VAR_INPUT
+            in1, in2: DINT;
+        END_VAR
+
+        add := in1 * in2;
+    END_METHOD
+
+    METHOD run
+        VAR
+            result: DINT;
+        END_VAR
+
+        result := add(10, 20);          (* 30, the built-in ADD. The compiler warns here *)
+        result := THIS^.add(10, 20);    (* 200, the method *)
+    END_METHOD
+END_FUNCTION_BLOCK
+```
+
+In a function block, `THIS^.` in front of the name calls the member. In a program, the name of the program does. A variable of a function or of a method has no such name, so rename it. The global function has no other name either: to call it from a POU with a member of the same name, rename the member.
+
 There is no block scope. A variable belongs to its POU, not to the `IF` or the `FOR` that uses it.
 
 
