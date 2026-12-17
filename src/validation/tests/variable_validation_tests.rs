@@ -2330,7 +2330,9 @@ fn negative_result_of_unsigned_operands_is_no_constant_value() {
             bit_string : LINT := BYTE#0 - BYTE#1;
             literal_operand : LINT := 0 - UDINT#1;
             constant_operand : LINT := USINT#100 - cu;
-            nested : LINT := (UDINT#1 - UDINT#2) + 5;
+            parenthesized : LINT := (UDINT#0 - UDINT#1);
+            last_operation : LINT := USINT#250 - cu - cu;
+            operand_of_an_operation : LINT := (UDINT#1 - UDINT#2) + 5;
             elements : ARRAY[0..1] OF LINT := [1, UDINT#0 - UDINT#1];
             signed_operand : LINT := UDINT#2 * DINT#-1;
             negation : LINT := -UDINT#1;
@@ -2351,9 +2353,9 @@ fn negative_result_of_unsigned_operands_is_no_constant_value() {
 
     assert_snapshot!(diagnostics, @r"
     error[E033]: Unresolved constant `local` variable: A negative result of unsigned operands is no constant value
-       ┌─ <internal>:21:29
+       ┌─ <internal>:23:29
        │
-    21 │             local : LINT := UDINT#0 - UDINT#1;
+    23 │             local : LINT := UDINT#0 - UDINT#1;
        │                             ^^^^^^^^^^^^^^^^^ Unresolved constant `local` variable: A negative result of unsigned operands is no constant value
 
     error[E033]: Unresolved constant `difference` variable: A negative result of unsigned operands is no constant value
@@ -2380,22 +2382,22 @@ fn negative_result_of_unsigned_operands_is_no_constant_value() {
     7 │             constant_operand : LINT := USINT#100 - cu;
       │                                        ^^^^^^^^^^^^^^ Unresolved constant `constant_operand` variable: A negative result of unsigned operands is no constant value
 
-    error[E033]: Unresolved constant `nested` variable: A negative result of unsigned operands is no constant value
-      ┌─ <internal>:8:31
+    error[E033]: Unresolved constant `parenthesized` variable: A negative result of unsigned operands is no constant value
+      ┌─ <internal>:8:38
       │
-    8 │             nested : LINT := (UDINT#1 - UDINT#2) + 5;
-      │                               ^^^^^^^^^^^^^^^^^ Unresolved constant `nested` variable: A negative result of unsigned operands is no constant value
+    8 │             parenthesized : LINT := (UDINT#0 - UDINT#1);
+      │                                      ^^^^^^^^^^^^^^^^^ Unresolved constant `parenthesized` variable: A negative result of unsigned operands is no constant value
 
-    error[E033]: Unresolved constant `elements` variable: A negative result of unsigned operands is no constant value
-      ┌─ <internal>:9:51
+    error[E033]: Unresolved constant `last_operation` variable: A negative result of unsigned operands is no constant value
+      ┌─ <internal>:9:38
       │
-    9 │             elements : ARRAY[0..1] OF LINT := [1, UDINT#0 - UDINT#1];
-      │                                                   ^^^^^^^^^^^^^^^^^ Unresolved constant `elements` variable: A negative result of unsigned operands is no constant value
+    9 │             last_operation : LINT := USINT#250 - cu - cu;
+      │                                      ^^^^^^^^^^^^^^^^^^^ Unresolved constant `last_operation` variable: A negative result of unsigned operands is no constant value
 
     warning[E161]: Operand of type 'UDINT' is converted to 'DINT', which may change its sign.
-       ┌─ <internal>:10:38
+       ┌─ <internal>:12:38
        │
-    10 │             signed_operand : LINT := UDINT#2 * DINT#-1;
+    12 │             signed_operand : LINT := UDINT#2 * DINT#-1;
        │                                      ^^^^^^^ Operand of type 'UDINT' is converted to 'DINT', which may change its sign.
     ");
 }

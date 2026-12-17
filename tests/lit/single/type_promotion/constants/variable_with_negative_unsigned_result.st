@@ -6,7 +6,7 @@ VAR_GLOBAL
     remainder : LINT := (UDINT#0 - UDINT#1) MOD UDINT#10;
     negation : LINT := -(UDINT#0 - UDINT#1);
     is_greater : BOOL := (UDINT#0 - UDINT#1) > UDINT#0;
-    elements : ARRAY[0..1] OF LINT := [UDINT#0 - UDINT#1, (UDINT#0 - UDINT#1) / UDINT#2];
+    elements : ARRAY[0..1] OF LINT := [UDINT#0 - UDINT#1, UDINT#3 - UDINT#5];
 END_VAR
 
 FUNCTION main : DINT
@@ -22,6 +22,6 @@ FUNCTION main : DINT
     printf('(UDINT#0 - UDINT#1) MOD UDINT#10 = %lld$N', remainder);         // CHECK-NEXT: (UDINT#0 - UDINT#1) MOD UDINT#10 = 5
     printf('-(UDINT#0 - UDINT#1) = %lld$N', negation);                      // CHECK-NEXT: -(UDINT#0 - UDINT#1) = -4294967295
     printf('(UDINT#0 - UDINT#1) > UDINT#0 is %d$N', is_greater);            // CHECK-NEXT: (UDINT#0 - UDINT#1) > UDINT#0 is 1
-    printf('array elements = %lld, %lld$N', elements[0], elements[1]);      // CHECK-NEXT: array elements = 4294967295, 2147483647
+    printf('array elements = %lld, %lld$N', elements[0], elements[1]);      // CHECK-NEXT: array elements = 4294967295, 4294967294
     printf('local variable = %lld$N', local_quotient);                      // CHECK-NEXT: local variable = 2147483647
 END_FUNCTION
