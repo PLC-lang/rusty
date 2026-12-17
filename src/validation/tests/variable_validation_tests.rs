@@ -2408,7 +2408,13 @@ fn result_out_of_the_64_bit_range_is_no_constant_value() {
             above_lint : LINT := LINT#9223372036854775807 + 1;
             below_lint : LINT := LINT#-9223372036854775807 - 2;
             above_ulint : ULINT := ULINT#18446744073709551615 + ULINT#1;
+            literals_above_ulint : ULINT := 18446744073709551615 + 1;
             in_range : LINT := DINT#2147483647 + DINT#1;
+            literals_above_lint : ULINT := 9223372036854775807 + 1;
+            literal_product : ULINT := 2 * 9223372036854775807;
+            literal_bit_string : LWORD := 16#FFFFFFFF00000000 + 16#FF;
+            literal_and_unsigned : ULINT := 9223372036854775807 + c5;
+            c5 : UDINT := 5;
         END_VAR
 
         VAR_GLOBAL
@@ -2436,10 +2442,16 @@ fn result_out_of_the_64_bit_range_is_no_constant_value() {
     5 │             above_ulint : ULINT := ULINT#18446744073709551615 + ULINT#1;
       │                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type ULINT
 
+    warning[E039]: This will overflow for type ULINT
+      ┌─ <internal>:6:45
+      │
+    6 │             literals_above_ulint : ULINT := 18446744073709551615 + 1;
+      │                                             ^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type ULINT
+
     warning[E039]: This will overflow for type LINT
-       ┌─ <internal>:10:37
+       ┌─ <internal>:16:37
        │
-    10 │             variable : LINT := LINT#9223372036854775807 + 1;
+    16 │             variable : LINT := LINT#9223372036854775807 + 1;
        │                                     ^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type LINT
 
     error[E033]: Unresolved constant `above_lint` variable: A result out of the 64-bit range of its type is no constant value
@@ -2459,5 +2471,11 @@ fn result_out_of_the_64_bit_range_is_no_constant_value() {
       │
     5 │             above_ulint : ULINT := ULINT#18446744073709551615 + ULINT#1;
       │                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Unresolved constant `above_ulint` variable: A result out of the 64-bit range of its type is no constant value
+
+    error[E033]: Unresolved constant `literals_above_ulint` variable: A result out of the 64-bit range of its type is no constant value
+      ┌─ <internal>:6:45
+      │
+    6 │             literals_above_ulint : ULINT := 18446744073709551615 + 1;
+      │                                             ^^^^^^^^^^^^^^^^^^^^^^^^ Unresolved constant `literals_above_ulint` variable: A result out of the 64-bit range of its type is no constant value
     ");
 }

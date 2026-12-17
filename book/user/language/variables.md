@@ -106,7 +106,7 @@ VAR_GLOBAL CONSTANT
 END_VAR
 ```
 
-Two results are no constant values, and a constant with such an operation is rejected: a negative result of two unsigned operands, and a result that the 64-bit range of the type of the operation does not hold. A variable that is not a constant accepts both, with the value that the operation has in the body:
+Two results are no constant values, and a constant with such an operation is rejected: a negative result of two unsigned operands, and a result that the 64-bit range of the type of the operation does not hold. An integer literal without a type prefix has no sign, so `9223372036854775807 + 1` is a constant value for a `ULINT`. A variable that is not a constant accepts both, with the value that the operation has in the body:
 
 ```iecst
 VAR_GLOBAL CONSTANT
