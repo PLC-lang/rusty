@@ -3648,3 +3648,59 @@ fn by_reference_variable_of_alias_type_is_used_like_its_base_type() {
 
     assert_snapshot!(diagnostics, @"");
 }
+
+#[test]
+fn method_call_with_too_many_arguments_is_reported() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION_BLOCK Counter
+            METHOD take
+                VAR_INPUT
+                    a, b: DINT;
+                END_VAR
+            END_METHOD
+        END_FUNCTION_BLOCK
+
+        FUNCTION main
+            VAR
+                counter: Counter;
+            END_VAR
+
+            counter.take(1, 2, 3);
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    error[E032]: this POU takes 2 arguments but 3 arguments were supplied
+       ┌─ <internal>:15:13
+       │
+    15 │             counter.take(1, 2, 3);
+       │             ^^^^^^^^^^^^ this POU takes 2 arguments but 3 arguments were supplied
+    ");
+}
+
+#[test]
+fn method_call_that_leaves_out_an_input_is_not_reported() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION_BLOCK Counter
+            METHOD take
+                VAR_INPUT
+                    a, b: DINT;
+                END_VAR
+            END_METHOD
+        END_FUNCTION_BLOCK
+
+        FUNCTION main
+            VAR
+                counter: Counter;
+            END_VAR
+
+            counter.take(1);
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"");
+}

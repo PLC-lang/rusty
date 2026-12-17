@@ -171,10 +171,10 @@ fn pass_this_to_method_is_ok() {
         END_METHOD
         END_FUNCTION_BLOCK
         FUNCTION_BLOCK FB_Test2
-            VAR_INPUT
-                test : FB_Test;
-            END_VAR
             METHOD bar: INT
+                VAR_INPUT
+                    test : FB_Test;
+                END_VAR
             END_METHOD
         END_FUNCTION_BLOCK
     "#,
