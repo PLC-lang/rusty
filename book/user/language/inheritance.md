@@ -94,6 +94,19 @@ IF sensor <> 0 THEN
 END_IF
 ```
 
+Two interface variables of the same type are equal if they refer to the same instance, also when one of them was assigned from a child interface. Only `=` and `<>` compare interfaces, and only with an interface of the same type or with `0`. A child, parent or unrelated interface, an instance and an address are rejected with E167; assign the value to a variable of the same interface first:
+
+```iecst
+VAR
+    other: ISensor;
+    same: BOOL;
+END_VAR
+
+other := analog;
+same := sensor = other;   (* TRUE if both refer to analog *)
+same := sensor = analog;  (* error[E167]: Invalid comparison: 'ISensor' cannot be compared with 'Analog'; an interface can only be compared with an interface of the same type or with 0 *)
+```
+
 A parameter of an interface type is the usual way to write code that works with every implementation:
 
 ```iecst
