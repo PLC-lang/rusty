@@ -72,18 +72,25 @@
 //! __itable_IA#(reference.table^).foo^(reference.data^, args)
 //! ```
 //!
-//! # Comparisons with zero
+//! # Comparisons
 //!
-//! Comparing an interface variable with `0` checks whether an instance is assigned, so the comparison
-//! uses the data pointer, on either side of `=` or `<>`:
+//! Two interfaces of the same type are equal if they refer to the same instance, and comparing an
+//! interface with `0` checks whether an instance is assigned. Both compare the data pointer, on either
+//! side of `=` or `<>`. The table pointer is not compared: an upcast or another path through the
+//! interface hierarchy gives the same instance a different table.
 //!
 //! ```text
 //! // Before:
 //! reference <> 0
+//! reference = other
 //!
 //! // After:
 //! reference.data <> 0
+//! reference.data = other.data
 //! ```
+//!
+//! Any other comparison with an interface operand is an error, and the comparison is replaced with
+//! `FALSE` so later stages do not report the rewritten `__FATPOINTER` types.
 //!
 //! # Call arguments
 //!
@@ -132,8 +139,9 @@ use plc_ast::{
     ast::{
         flatten_expression_list, resolve_argument_slots, steal_expression_list, Allocation, Assignment,
         AstFactory, AstNode, AstStatement, BinaryExpression, CallStatement, CompilationUnit,
-        DataType as AstDataType, DataTypeDeclaration, LinkageType, Operator, UserTypeDeclaration, Variable,
+        DataType as AstDataType, DataTypeDeclaration, LinkageType, UserTypeDeclaration, Variable,
     },
+    literals::AstLiteral,
     mut_visitor::{clone_with_new_ids, AstVisitorMut, WalkerMut},
     provider::IdProvider,
 };
@@ -447,16 +455,35 @@ impl<'a> AstVisitorMut for InterfaceDispatchLowerer<'a> {
         left.walk(self);
         right.walk(self);
 
-        // `itf = 0` and `itf <> 0` compare the instance address: `itf.data = 0`
-        if !matches!(operator, Operator::Equal | Operator::NotEqual) {
+        let left_type = self.annotations.get_type_or_void(left, self.index);
+        let right_type = self.annotations.get_type_or_void(right, self.index);
+        if !operator.is_comparison_operator()
+            || !(left_type.is_interface() || right_type.is_interface())
+            || left_type.is_void()
+            || right_type.is_void()
+        {
             return;
         }
 
-        let is_interface =
-            |node: &AstNode| self.annotations.get_type_or_void(node, self.index).is_interface();
-        if is_interface(left) && right.is_zero() {
+        // An invalid comparison becomes `FALSE`, so later stages do not report the `__FATPOINTER` operands
+        if let Some(diagnostic) = validation::validate_interface_comparison(
+            self.index,
+            operator,
+            (left, left_type),
+            (right, right_type),
+            &node.location,
+        ) {
+            self.diagnostics.push(diagnostic);
+            node.stmt = AstStatement::Literal(AstLiteral::Bool(false));
+            return;
+        }
+
+        // Interfaces are equal if they refer to the same instance: `left.data = right.data`.
+        // A zero literal stays as it is: `itf.data = 0`
+        if left_type.is_interface() {
             **left = helper::create_member_access(&mut self.ids, left, FATPOINTER_DATA_FIELD_NAME);
-        } else if left.is_zero() && is_interface(right) {
+        }
+        if right_type.is_interface() {
             **right = helper::create_member_access(&mut self.ids, right, FATPOINTER_DATA_FIELD_NAME);
         }
     }
@@ -3913,6 +3940,72 @@ mod tests {
             result := 0 = reference.data
             result := 0 <> reference.data
             result := value = 0
+            ");
+        }
+
+        #[test]
+        fn interface_comparison_compares_data_fields() {
+            let source = r#"
+                INTERFACE IA
+                END_INTERFACE
+
+                FUNCTION_BLOCK FbA IMPLEMENTS IA
+                    METHOD self : IA
+                        self := THIS^;
+                    END_METHOD
+                END_FUNCTION_BLOCK
+
+                FUNCTION main
+                    VAR
+                        instance: FbA;
+                        left, right: IA;
+                        references: ARRAY[0..1] OF IA;
+                        result: BOOL;
+                    END_VAR
+
+                    result := left = right;
+                    result := left <> right;
+                    result := references[0] = instance.self();
+                END_FUNCTION
+            "#;
+
+            insta::assert_snapshot!(super::lower_and_serialize_statements(source, &["main"]).join("\n"), @"
+            // Statements in main
+            FbA__ctor(instance)
+            __main_references__ctor(references)
+            result := left.data = right.data
+            result := left.data <> right.data
+            alloca __self0: __FATPOINTER;
+            instance.self(__self0);
+            result := references[0].data = __self0.data;
+            ");
+        }
+
+        #[test]
+        fn invalid_interface_comparison_is_replaced_with_false() {
+            let source = r#"
+                INTERFACE IA
+                END_INTERFACE
+
+                INTERFACE IB EXTENDS IA
+                END_INTERFACE
+
+                FUNCTION main
+                    VAR
+                        left: IA;
+                        right: IB;
+                        result: BOOL;
+                    END_VAR
+
+                    result := left = right;
+                    result := left < left;
+                END_FUNCTION
+            "#;
+
+            insta::assert_snapshot!(super::lower_and_serialize_statements(source, &["main"]).join("\n"), @"
+            // Statements in main
+            result := FALSE
+            result := FALSE
             ");
         }
     }

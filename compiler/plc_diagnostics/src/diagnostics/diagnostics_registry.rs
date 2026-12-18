@@ -278,6 +278,7 @@ lazy_static! {
         E165,   Warning,    include_str!("./error_codes/E165.md"),  // Implicit conversion between BOOL and numbers
         E166,   Warning,    include_str!("./error_codes/E166.md"),  // Unexpected signature of FB_EXIT with bInCopyCode
         E167,   Error,      include_str!("./error_codes/E167.md"),  // __ISVALIDREF argument is not a REFERENCE TO variable
+        E168,   Error,      include_str!("./error_codes/E168.md"),  // Invalid interface comparison
     );
 }
 
