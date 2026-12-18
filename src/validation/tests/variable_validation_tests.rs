@@ -2321,6 +2321,66 @@ fn constant_of_a_subrange_type_overflows_its_base_type() {
 }
 
 #[test]
+fn resolved_value_that_the_declared_type_does_not_hold_overflows() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        VAR_GLOBAL CONSTANT
+            wide : INT := 300;
+            reference : SINT := wide;
+            parenthesized : SINT := (wide);
+            negation : SINT := -wide;
+            complement : WORD := NOT 0;
+            fits : DINT := wide;
+        END_VAR
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:4:33
+      │
+    4 │             reference : SINT := wide;
+      │                                 ^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:5:37
+      │
+    5 │             parenthesized : SINT := (wide);
+      │                                     ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:6:32
+      │
+    6 │             negation : SINT := -wide;
+      │                                ^^^^^ This will overflow for type SINT
+
+    warning[E067]: Implicit downcast from 'INT' to 'SINT'.
+      ┌─ <internal>:4:33
+      │
+    4 │             reference : SINT := wide;
+      │                                 ^^^^ Implicit downcast from 'INT' to 'SINT'.
+
+    warning[E067]: Implicit downcast from 'INT' to 'SINT'.
+      ┌─ <internal>:5:37
+      │
+    5 │             parenthesized : SINT := (wide);
+      │                                     ^^^^^^ Implicit downcast from 'INT' to 'SINT'.
+
+    warning[E067]: Implicit downcast from 'INT' to 'SINT'.
+      ┌─ <internal>:6:33
+      │
+    6 │             negation : SINT := -wide;
+      │                                 ^^^^ Implicit downcast from 'INT' to 'SINT'.
+
+    warning[E160]: Implicit conversion from 'SINT' to 'WORD' may change the sign.
+      ┌─ <internal>:7:34
+      │
+    7 │             complement : WORD := NOT 0;
+      │                                  ^^^^^ Implicit conversion from 'SINT' to 'WORD' may change the sign.
+    ");
+}
+
+#[test]
 fn negative_result_of_unsigned_operands_is_no_constant_value() {
     let diagnostics = parse_and_validate_buffered(
         "
