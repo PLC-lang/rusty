@@ -964,7 +964,6 @@ fn evaluate_binary_expression(
     index: &Index,
     lhs: Option<&str>,
 ) -> Result<Option<AstNode>, UnresolvableKind> {
-    let id = initial.get_id();
     let eval_left = evaluate_operand(left, scope, index, lhs)?;
 
     // Short-circuit on a known boolean LHS, this applies equally to AND/AND_THEN
@@ -985,30 +984,30 @@ fn evaluate_binary_expression(
 
     if let Some((left, right)) = eval_left.zip(eval_right).as_ref() {
         let evaluated = match operator {
-            Operator::Plus => arithmetic_expression!(operator, left, +, right, "+", id)?,
-            Operator::Minus => arithmetic_expression!(operator, left, -, right, "-", id)?,
-            Operator::Multiplication => arithmetic_expression!(operator, left, *, right, "*", id)?,
+            Operator::Plus => arithmetic_expression!(operator, left, +, right, "+", initial)?,
+            Operator::Minus => arithmetic_expression!(operator, left, -, right, "-", initial)?,
+            Operator::Multiplication => arithmetic_expression!(operator, left, *, right, "*", initial)?,
             Operator::Division if !(right.is_real() || left.is_real()) && right.is_zero() => {
                 return Err(UnresolvableKind::Misc("Attempt to divide by zero".to_string()))
             }
-            Operator::Division => arithmetic_expression!(operator, left, /, right, "/", id)?,
+            Operator::Division => arithmetic_expression!(operator, left, /, right, "/", initial)?,
             Operator::Modulo if right.is_zero() => {
                 return Err(UnresolvableKind::Misc(
                     "Attempt to calculate the remainder with a divisor of zero".to_string(),
                 ))
             }
-            Operator::Modulo => arithmetic_expression!(operator, left, %, right, "MOD", id)?,
-            Operator::Equal => compare_expression!(left, ==, right, "=", id)?,
-            Operator::NotEqual => compare_expression!(left, !=, right, "<>", id)?,
-            Operator::Greater => compare_expression!(left, >, right, ">", id)?,
-            Operator::GreaterOrEqual => compare_expression!(left, >=, right, ">=", id)?,
-            Operator::Less => compare_expression!(left, <, right, "<", id)?,
-            Operator::LessOrEqual => compare_expression!(left, <=, right, "<=", id)?,
-            Operator::And => bitwise_expression!(left, & , right, "AND", id)?,
-            Operator::AndThen => bitwise_expression!(left, & , right, "AND_THEN", id)?,
-            Operator::Or => bitwise_expression!(left, | , right, "OR", id)?,
-            Operator::OrElse => bitwise_expression!(left, | , right, "OR_ELSE", id)?,
-            Operator::Xor => bitwise_expression!(left, ^, right, "XOR", id)?,
+            Operator::Modulo => arithmetic_expression!(operator, left, %, right, "MOD", initial)?,
+            Operator::Equal => compare_expression!(left, ==, right, "=")?,
+            Operator::NotEqual => compare_expression!(left, !=, right, "<>")?,
+            Operator::Greater => compare_expression!(left, >, right, ">")?,
+            Operator::GreaterOrEqual => compare_expression!(left, >=, right, ">=")?,
+            Operator::Less => compare_expression!(left, <, right, "<")?,
+            Operator::LessOrEqual => compare_expression!(left, <=, right, "<=")?,
+            Operator::And => bitwise_expression!(left, &, right, "AND")?,
+            Operator::AndThen => bitwise_expression!(left, &, right, "AND_THEN")?,
+            Operator::Or => bitwise_expression!(left, |, right, "OR")?,
+            Operator::OrElse => bitwise_expression!(left, |, right, "OR_ELSE")?,
+            Operator::Xor => bitwise_expression!(left, ^, right, "XOR")?,
             _ => {
                 return Err(UnresolvableKind::Misc(format!(
                     "Cannot resolve operator {operator:?} in constant evaluation"
@@ -1016,7 +1015,7 @@ fn evaluate_binary_expression(
             }
         };
 
-        Ok(Some(evaluated))
+        Ok(Some(AstNode::new(evaluated, initial.get_id(), initial.get_location())))
     } else {
         Ok(None) //not all operators can be resolved
     }
@@ -1211,10 +1210,7 @@ macro_rules! cannot_eval_error {
 use cannot_eval_error;
 
 macro_rules! arithmetic_expression {
-    ($operator:expr, $left:expr, $op:tt, $right:expr, $op_text:expr, $resulting_id:expr) => {
-        {
-        let loc_left = $left.get_location();
-        let loc_right = $right.get_location();
+    ($operator:expr, $left:expr, $op:tt, $right:expr, $op_text:expr, $operation:expr) => {
         match ($left.get_stmt(), $right.get_stmt()) {
             (   AstStatement::Literal(AstLiteral::Integer(lvalue)),
                 AstStatement::Literal(AstLiteral::Integer(rvalue))) => {
@@ -1222,7 +1218,7 @@ macro_rules! arithmetic_expression {
                         .map(|value| AstStatement::Literal(AstLiteral::new_integer(value)))
                         .ok_or_else(|| UnresolvableKind::Overflow(
                             "This will overflow in a constant expression".into(),
-                            loc_left.span(&loc_right),
+                            $operation.get_location(),
                         ))
             },
 
@@ -1252,16 +1248,13 @@ macro_rules! arithmetic_expression {
                     ))
             },
             _ => cannot_eval_error!($left, $op_text, $right),
-        }.map(|it| AstNode::new(it, $resulting_id, loc_left.span(&loc_right)))
         }
     }
 }
 use arithmetic_expression;
 
 macro_rules! bitwise_expression {
-    ($left:expr, $op:tt, $right:expr, $op_text:expr, $resulting_id:expr) => {{
-        let loc_left = $left.get_location();
-        let loc_right = $right.get_location();
+    ($left:expr, $op:tt, $right:expr, $op_text:expr) => {
         match ($left.get_stmt(), $right.get_stmt()) {
             (   AstStatement::Literal(AstLiteral::Integer(lvalue)),
                 AstStatement::Literal(AstLiteral::Integer(rvalue))) => {
@@ -1273,15 +1266,13 @@ macro_rules! bitwise_expression {
                 Ok(AstStatement::Literal(AstLiteral::new_bool(lvalue $op rvalue)))
             },
             _ => cannot_eval_error!($left, $op_text, $right),
-        }.map(|it| AstNode::new(it, $resulting_id, loc_left.span(&loc_right)))
+        }
     }
-}}
+}
 use bitwise_expression;
 
 macro_rules! compare_expression {
-    ($left:expr, $op:tt, $right:expr, $op_text:expr, $resulting_id:expr) => {{
-        let loc_left = $left.get_location();
-        let loc_right = $right.get_location();
+    ($left:expr, $op:tt, $right:expr, $op_text:expr) => {
         match ($left.get_stmt(), $right.get_stmt()) {
             (   AstStatement::Literal(AstLiteral::Integer(lvalue)),
                 AstStatement::Literal(AstLiteral::Integer(rvalue))) => {
@@ -1297,7 +1288,7 @@ macro_rules! compare_expression {
                     Ok(AstStatement::Literal(AstLiteral::new_bool(lvalue $op rvalue)))
             },
             _ => cannot_eval_error!($left, $op_text, $right),
-        }.map(|it| AstNode::new(it, $resulting_id, loc_left.span(&loc_right)))
-    }}
+        }
+    }
 }
 use compare_expression;
