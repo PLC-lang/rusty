@@ -268,6 +268,7 @@ lazy_static! {
         E164,   Warning,    include_str!("./error_codes/E164.md"),  // Implicit conversion between time or date and other types
         E165,   Warning,    include_str!("./error_codes/E165.md"),  // Implicit conversion between BOOL and numbers
         E166,   Warning,    include_str!("./error_codes/E166.md"),  // Unexpected signature of FB_EXIT with bInCopyCode
+        E167,   Error,      include_str!("./error_codes/E167.md"),  // __ISVALIDREF argument is not a REFERENCE TO variable
     );
 }
 

@@ -240,11 +240,11 @@ A variable whose annotation carries an auto-deref kind gets the same load insert
   store i32 %tmpVar5, ptr %deref3, align 4
 ```
 
-The left and right side of `rDint := rDint + 1` each load the pointer once. A `REF=` assignment is the one place where an auto-deref variable is not dereferenced: `rDint REF= i` stores the address of `i` into the slot, `store ptr %i, ptr %rDint`.
+The left and right side of `rDint := rDint + 1` each load the pointer once. A `REF=` assignment is the one place where an auto-deref variable is not dereferenced: `rDint REF= i` stores the address of `i` into the slot, `store ptr %i, ptr %rDint`. `rDint REF= 0` stores a null pointer, `store ptr null, ptr %rDint`, whatever the referenced type is.
 
 ### Address
 
-`ADR(x)` and `REF(x)` generate the address of their argument and stop there, so `pShape := ADR(shape)` is one store of the member pointer: `store ptr %shape, ptr %pShape`. When the argument names a function or a method, the address of that function is taken instead. Passing `count` to the `VAR_IN_OUT` parameter of `bump` works the same way without a call to `ADR`: the argument hint names a pointer type, so codegen passes the address, `call i32 @bump(ptr %count, i16 2)`.
+`ADR(x)` and `REF(x)` generate the address of their argument and stop there, so `pShape := ADR(shape)` is one store of the member pointer: `store ptr %shape, ptr %pShape`. When the argument names a function or a method, the address of that function is taken instead. `__ISVALIDREF(r)` takes the same address of a `REFERENCE TO` variable and compares it with null without loading through it: `icmp ne ptr %deref, null`. Passing `count` to the `VAR_IN_OUT` parameter of `bump` works the same way without a call to `ADR`: the argument hint names a pointer type, so codegen passes the address, `call i32 @bump(ptr %count, i16 2)`.
 
 ### Cast
 
