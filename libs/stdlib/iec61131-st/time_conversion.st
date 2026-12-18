@@ -548,188 +548,6 @@ END_FUNCTION
 
 (********************
 *
-* Converts LDT to SINT
-*
-*********************)
-FUNCTION LDT_TO_SINT : SINT
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_SINT := LINT_TO_SINT(LDT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to USINT
-*
-*********************)
-FUNCTION LDT_TO_USINT : USINT
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_USINT := LINT_TO_USINT(LDT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to INT
-*
-*********************)
-FUNCTION LDT_TO_INT : INT
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_INT := LINT_TO_INT(LDT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to UINT
-*
-*********************)
-FUNCTION LDT_TO_UINT : UINT
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_UINT := LINT_TO_UINT(LDT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to DINT
-*
-*********************)
-FUNCTION LDT_TO_DINT : DINT
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_DINT := LINT_TO_DINT(LDT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to UDINT
-*
-*********************)
-FUNCTION LDT_TO_UDINT : UDINT
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_UDINT := LINT_TO_UDINT(LDT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to LINT
-*
-*********************)
-FUNCTION LDT_TO_LINT : LINT
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_LINT := in;
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to ULINT
-*
-*********************)
-FUNCTION LDT_TO_ULINT : ULINT
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_ULINT := LINT_TO_ULINT(LDT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to BYTE
-*
-*********************)
-FUNCTION LDT_TO_BYTE : BYTE
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_BYTE := LINT_TO_BYTE(LDT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to WORD
-*
-*********************)
-FUNCTION LDT_TO_WORD : WORD
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_WORD := LINT_TO_WORD(LDT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to DWORD
-*
-*********************)
-FUNCTION LDT_TO_DWORD : DWORD
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_DWORD := LINT_TO_DWORD(LDT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to LWORD
-*
-*********************)
-FUNCTION LDT_TO_LWORD : LWORD
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_LWORD := LINT_TO_LWORD(LDT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to REAL
-*
-*********************)
-FUNCTION LDT_TO_REAL : REAL
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_REAL := LINT_TO_REAL(LDT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to LREAL
-*
-*********************)
-FUNCTION LDT_TO_LREAL : LREAL
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    LDT_TO_LREAL := LINT_TO_LREAL(LDT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
 * Converts DATE to SINT
 *
 *********************)
@@ -1458,6 +1276,188 @@ END_FUNCTION
 
 (********************
 *
+* Converts LDT to SINT
+*
+*********************)
+FUNCTION LDT_TO_SINT : SINT
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_SINT := LINT_TO_SINT(LDT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
+* Converts LDT to USINT
+*
+*********************)
+FUNCTION LDT_TO_USINT : USINT
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_USINT := LINT_TO_USINT(LDT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
+* Converts LDT to INT
+*
+*********************)
+FUNCTION LDT_TO_INT : INT
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_INT := LINT_TO_INT(LDT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
+* Converts LDT to UINT
+*
+*********************)
+FUNCTION LDT_TO_UINT : UINT
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_UINT := LINT_TO_UINT(LDT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
+* Converts LDT to DINT
+*
+*********************)
+FUNCTION LDT_TO_DINT : DINT
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_DINT := LINT_TO_DINT(LDT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
+* Converts LDT to UDINT
+*
+*********************)
+FUNCTION LDT_TO_UDINT : UDINT
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_UDINT := LINT_TO_UDINT(LDT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
+* Converts LDT to LINT
+*
+*********************)
+FUNCTION LDT_TO_LINT : LINT
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_LINT := in;
+END_FUNCTION
+
+(********************
+*
+* Converts LDT to ULINT
+*
+*********************)
+FUNCTION LDT_TO_ULINT : ULINT
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_ULINT := LINT_TO_ULINT(LDT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
+* Converts LDT to BYTE
+*
+*********************)
+FUNCTION LDT_TO_BYTE : BYTE
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_BYTE := LINT_TO_BYTE(LDT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
+* Converts LDT to WORD
+*
+*********************)
+FUNCTION LDT_TO_WORD : WORD
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_WORD := LINT_TO_WORD(LDT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
+* Converts LDT to DWORD
+*
+*********************)
+FUNCTION LDT_TO_DWORD : DWORD
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_DWORD := LINT_TO_DWORD(LDT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
+* Converts LDT to LWORD
+*
+*********************)
+FUNCTION LDT_TO_LWORD : LWORD
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_LWORD := LINT_TO_LWORD(LDT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
+* Converts LDT to REAL
+*
+*********************)
+FUNCTION LDT_TO_REAL : REAL
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_REAL := LINT_TO_REAL(LDT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
+* Converts LDT to LREAL
+*
+*********************)
+FUNCTION LDT_TO_LREAL : LREAL
+    VAR_INPUT
+        in : LDT;
+    END_VAR
+
+    LDT_TO_LREAL := LINT_TO_LREAL(LDT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
 * Converts SINT to TIME
 *
 *********************)
@@ -1493,19 +1493,6 @@ FUNCTION SINT_TO_DT : DT
     END_VAR
 
     SINT_TO_DT := LINT_TO_DT(SINT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts SINT to LDT
-*
-*********************)
-FUNCTION SINT_TO_LDT : LDT
-    VAR_INPUT
-        in : SINT;
-    END_VAR
-
-    SINT_TO_LDT := LINT_TO_LDT(SINT_TO_LINT(in));
 END_FUNCTION
 
 (********************
@@ -1562,6 +1549,19 @@ END_FUNCTION
 
 (********************
 *
+* Converts SINT to LDT
+*
+*********************)
+FUNCTION SINT_TO_LDT : LDT
+    VAR_INPUT
+        in : SINT;
+    END_VAR
+
+    SINT_TO_LDT := LINT_TO_LDT(SINT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
 * Converts USINT to TIME
 *
 *********************)
@@ -1597,19 +1597,6 @@ FUNCTION USINT_TO_DT : DT
     END_VAR
 
     USINT_TO_DT := LINT_TO_DT(USINT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts USINT to LDT
-*
-*********************)
-FUNCTION USINT_TO_LDT : LDT
-    VAR_INPUT
-        in : USINT;
-    END_VAR
-
-    USINT_TO_LDT := LINT_TO_LDT(USINT_TO_LINT(in));
 END_FUNCTION
 
 (********************
@@ -1666,6 +1653,19 @@ END_FUNCTION
 
 (********************
 *
+* Converts USINT to LDT
+*
+*********************)
+FUNCTION USINT_TO_LDT : LDT
+    VAR_INPUT
+        in : USINT;
+    END_VAR
+
+    USINT_TO_LDT := LINT_TO_LDT(USINT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
 * Converts INT to TIME
 *
 *********************)
@@ -1701,19 +1701,6 @@ FUNCTION INT_TO_DT : DT
     END_VAR
 
     INT_TO_DT := LINT_TO_DT(INT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts INT to LDT
-*
-*********************)
-FUNCTION INT_TO_LDT : LDT
-    VAR_INPUT
-        in : INT;
-    END_VAR
-
-    INT_TO_LDT := LINT_TO_LDT(INT_TO_LINT(in));
 END_FUNCTION
 
 (********************
@@ -1770,6 +1757,19 @@ END_FUNCTION
 
 (********************
 *
+* Converts INT to LDT
+*
+*********************)
+FUNCTION INT_TO_LDT : LDT
+    VAR_INPUT
+        in : INT;
+    END_VAR
+
+    INT_TO_LDT := LINT_TO_LDT(INT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
 * Converts UINT to TIME
 *
 *********************)
@@ -1805,19 +1805,6 @@ FUNCTION UINT_TO_DT : DT
     END_VAR
 
     UINT_TO_DT := LINT_TO_DT(UINT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts UINT to LDT
-*
-*********************)
-FUNCTION UINT_TO_LDT : LDT
-    VAR_INPUT
-        in : UINT;
-    END_VAR
-
-    UINT_TO_LDT := LINT_TO_LDT(UINT_TO_LINT(in));
 END_FUNCTION
 
 (********************
@@ -1874,6 +1861,19 @@ END_FUNCTION
 
 (********************
 *
+* Converts UINT to LDT
+*
+*********************)
+FUNCTION UINT_TO_LDT : LDT
+    VAR_INPUT
+        in : UINT;
+    END_VAR
+
+    UINT_TO_LDT := LINT_TO_LDT(UINT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
 * Converts DINT to TIME
 *
 *********************)
@@ -1909,19 +1909,6 @@ FUNCTION DINT_TO_DT : DT
     END_VAR
 
     DINT_TO_DT := LINT_TO_DT(DINT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts DINT to LDT
-*
-*********************)
-FUNCTION DINT_TO_LDT : LDT
-    VAR_INPUT
-        in : DINT;
-    END_VAR
-
-    DINT_TO_LDT := LINT_TO_LDT(DINT_TO_LINT(in));
 END_FUNCTION
 
 (********************
@@ -1978,6 +1965,19 @@ END_FUNCTION
 
 (********************
 *
+* Converts DINT to LDT
+*
+*********************)
+FUNCTION DINT_TO_LDT : LDT
+    VAR_INPUT
+        in : DINT;
+    END_VAR
+
+    DINT_TO_LDT := LINT_TO_LDT(DINT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
 * Converts UDINT to TIME
 *
 *********************)
@@ -2013,19 +2013,6 @@ FUNCTION UDINT_TO_DT : DT
     END_VAR
 
     UDINT_TO_DT := LINT_TO_DT(UDINT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts UDINT to LDT
-*
-*********************)
-FUNCTION UDINT_TO_LDT : LDT
-    VAR_INPUT
-        in : UDINT;
-    END_VAR
-
-    UDINT_TO_LDT := LINT_TO_LDT(UDINT_TO_LINT(in));
 END_FUNCTION
 
 (********************
@@ -2082,6 +2069,19 @@ END_FUNCTION
 
 (********************
 *
+* Converts UDINT to LDT
+*
+*********************)
+FUNCTION UDINT_TO_LDT : LDT
+    VAR_INPUT
+        in : UDINT;
+    END_VAR
+
+    UDINT_TO_LDT := LINT_TO_LDT(UDINT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
 * Converts LINT to TIME
 *
 *********************)
@@ -2117,19 +2117,6 @@ FUNCTION LINT_TO_DT : DT
     END_VAR
 
     LINT_TO_DT := in;
-END_FUNCTION
-
-(********************
-*
-* Converts LINT to LDT
-*
-*********************)
-FUNCTION LINT_TO_LDT : LDT
-    VAR_INPUT
-        in : LINT;
-    END_VAR
-
-    LINT_TO_LDT := in;
 END_FUNCTION
 
 (********************
@@ -2186,6 +2173,19 @@ END_FUNCTION
 
 (********************
 *
+* Converts LINT to LDT
+*
+*********************)
+FUNCTION LINT_TO_LDT : LDT
+    VAR_INPUT
+        in : LINT;
+    END_VAR
+
+    LINT_TO_LDT := in;
+END_FUNCTION
+
+(********************
+*
 * Converts ULINT to TIME
 *
 *********************)
@@ -2221,19 +2221,6 @@ FUNCTION ULINT_TO_DT : DT
     END_VAR
 
     ULINT_TO_DT := LINT_TO_DT(ULINT_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts ULINT to LDT
-*
-*********************)
-FUNCTION ULINT_TO_LDT : LDT
-    VAR_INPUT
-        in : ULINT;
-    END_VAR
-
-    ULINT_TO_LDT := LINT_TO_LDT(ULINT_TO_LINT(in));
 END_FUNCTION
 
 (********************
@@ -2290,6 +2277,19 @@ END_FUNCTION
 
 (********************
 *
+* Converts ULINT to LDT
+*
+*********************)
+FUNCTION ULINT_TO_LDT : LDT
+    VAR_INPUT
+        in : ULINT;
+    END_VAR
+
+    ULINT_TO_LDT := LINT_TO_LDT(ULINT_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
 * Converts BYTE to TIME
 *
 *********************)
@@ -2325,19 +2325,6 @@ FUNCTION BYTE_TO_DT : DT
     END_VAR
 
     BYTE_TO_DT := LINT_TO_DT(BYTE_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts BYTE to LDT
-*
-*********************)
-FUNCTION BYTE_TO_LDT : LDT
-    VAR_INPUT
-        in : BYTE;
-    END_VAR
-
-    BYTE_TO_LDT := LINT_TO_LDT(BYTE_TO_LINT(in));
 END_FUNCTION
 
 (********************
@@ -2394,6 +2381,19 @@ END_FUNCTION
 
 (********************
 *
+* Converts BYTE to LDT
+*
+*********************)
+FUNCTION BYTE_TO_LDT : LDT
+    VAR_INPUT
+        in : BYTE;
+    END_VAR
+
+    BYTE_TO_LDT := LINT_TO_LDT(BYTE_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
 * Converts WORD to TIME
 *
 *********************)
@@ -2429,19 +2429,6 @@ FUNCTION WORD_TO_DT : DT
     END_VAR
 
     WORD_TO_DT := LINT_TO_DT(WORD_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts WORD to LDT
-*
-*********************)
-FUNCTION WORD_TO_LDT : LDT
-    VAR_INPUT
-        in : WORD;
-    END_VAR
-
-    WORD_TO_LDT := LINT_TO_LDT(WORD_TO_LINT(in));
 END_FUNCTION
 
 (********************
@@ -2498,6 +2485,19 @@ END_FUNCTION
 
 (********************
 *
+* Converts WORD to LDT
+*
+*********************)
+FUNCTION WORD_TO_LDT : LDT
+    VAR_INPUT
+        in : WORD;
+    END_VAR
+
+    WORD_TO_LDT := LINT_TO_LDT(WORD_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
 * Converts DWORD to TIME
 *
 *********************)
@@ -2533,19 +2533,6 @@ FUNCTION DWORD_TO_DT : DT
     END_VAR
 
     DWORD_TO_DT := LINT_TO_DT(DWORD_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts DWORD to LDT
-*
-*********************)
-FUNCTION DWORD_TO_LDT : LDT
-    VAR_INPUT
-        in : DWORD;
-    END_VAR
-
-    DWORD_TO_LDT := LINT_TO_LDT(DWORD_TO_LINT(in));
 END_FUNCTION
 
 (********************
@@ -2602,6 +2589,19 @@ END_FUNCTION
 
 (********************
 *
+* Converts DWORD to LDT
+*
+*********************)
+FUNCTION DWORD_TO_LDT : LDT
+    VAR_INPUT
+        in : DWORD;
+    END_VAR
+
+    DWORD_TO_LDT := LINT_TO_LDT(DWORD_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
 * Converts LWORD to TIME
 *
 *********************)
@@ -2637,19 +2637,6 @@ FUNCTION LWORD_TO_DT : DT
     END_VAR
 
     LWORD_TO_DT := LINT_TO_DT(LWORD_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts LWORD to LDT
-*
-*********************)
-FUNCTION LWORD_TO_LDT : LDT
-    VAR_INPUT
-        in : LWORD;
-    END_VAR
-
-    LWORD_TO_LDT := LINT_TO_LDT(LWORD_TO_LINT(in));
 END_FUNCTION
 
 (********************
@@ -2702,6 +2689,19 @@ FUNCTION LWORD_TO_LTOD : LTOD
     END_VAR
 
     LWORD_TO_LTOD := LINT_TO_LTOD(LWORD_TO_LINT(in));
+END_FUNCTION
+
+(********************
+*
+* Converts LWORD to LDT
+*
+*********************)
+FUNCTION LWORD_TO_LDT : LDT
+    VAR_INPUT
+        in : LWORD;
+    END_VAR
+
+    LWORD_TO_LDT := LINT_TO_LDT(LWORD_TO_LINT(in));
 END_FUNCTION
 
 (********************
@@ -2793,1838 +2793,5 @@ FUNCTION LTOD_TO_LTIME : LTIME
     END_VAR
 
     LTOD_TO_LTIME := LINT_TO_LTIME(LTOD_TO_LINT(in));
-END_FUNCTION
-
-(********************
-*
-* Converts SINT to TIME
-*
-*********************)
-FUNCTION TO_TIME__SINT : TIME
-    VAR_INPUT
-        in : SINT;
-    END_VAR
-
-    TO_TIME__SINT := SINT_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts SINT to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__SINT : LTIME
-    VAR_INPUT
-        in : SINT;
-    END_VAR
-
-    TO_LTIME__SINT := SINT_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts SINT to DT
-*
-*********************)
-FUNCTION TO_DT__SINT : DT
-    VAR_INPUT
-        in : SINT;
-    END_VAR
-
-    TO_DT__SINT := SINT_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts SINT to LDT
-*
-*********************)
-FUNCTION TO_LDT__SINT : LDT
-    VAR_INPUT
-        in : SINT;
-    END_VAR
-
-    TO_LDT__SINT := SINT_TO_LDT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts SINT to DATE
-*
-*********************)
-FUNCTION TO_DATE__SINT : DATE
-    VAR_INPUT
-        in : SINT;
-    END_VAR
-
-    TO_DATE__SINT := SINT_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts SINT to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__SINT : LDATE
-    VAR_INPUT
-        in : SINT;
-    END_VAR
-
-    TO_LDATE__SINT := SINT_TO_LDATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts SINT to TOD
-*
-*********************)
-FUNCTION TO_TOD__SINT : TOD
-    VAR_INPUT
-        in : SINT;
-    END_VAR
-
-    TO_TOD__SINT := SINT_TO_TOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts SINT to LTOD
-*
-*********************)
-FUNCTION TO_LTOD__SINT : LTOD
-    VAR_INPUT
-        in : SINT;
-    END_VAR
-
-    TO_LTOD__SINT := SINT_TO_LTOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts USINT to TIME
-*
-*********************)
-FUNCTION TO_TIME__USINT : TIME
-    VAR_INPUT
-        in : USINT;
-    END_VAR
-
-    TO_TIME__USINT := USINT_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts USINT to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__USINT : LTIME
-    VAR_INPUT
-        in : USINT;
-    END_VAR
-
-    TO_LTIME__USINT := USINT_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts USINT to DT
-*
-*********************)
-FUNCTION TO_DT__USINT : DT
-    VAR_INPUT
-        in : USINT;
-    END_VAR
-
-    TO_DT__USINT := USINT_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts USINT to LDT
-*
-*********************)
-FUNCTION TO_LDT__USINT : LDT
-    VAR_INPUT
-        in : USINT;
-    END_VAR
-
-    TO_LDT__USINT := USINT_TO_LDT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts USINT to DATE
-*
-*********************)
-FUNCTION TO_DATE__USINT : DATE
-    VAR_INPUT
-        in : USINT;
-    END_VAR
-
-    TO_DATE__USINT := USINT_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts USINT to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__USINT : LDATE
-    VAR_INPUT
-        in : USINT;
-    END_VAR
-
-    TO_LDATE__USINT := USINT_TO_LDATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts USINT to TOD
-*
-*********************)
-FUNCTION TO_TOD__USINT : TOD
-    VAR_INPUT
-        in : USINT;
-    END_VAR
-
-    TO_TOD__USINT := USINT_TO_TOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts USINT to LTOD
-*
-*********************)
-FUNCTION TO_LTOD__USINT : LTOD
-    VAR_INPUT
-        in : USINT;
-    END_VAR
-
-    TO_LTOD__USINT := USINT_TO_LTOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts INT to TIME
-*
-*********************)
-FUNCTION TO_TIME__INT : TIME
-    VAR_INPUT
-        in : INT;
-    END_VAR
-
-    TO_TIME__INT := INT_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts INT to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__INT : LTIME
-    VAR_INPUT
-        in : INT;
-    END_VAR
-
-    TO_LTIME__INT := INT_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts INT to DT
-*
-*********************)
-FUNCTION TO_DT__INT : DT
-    VAR_INPUT
-        in : INT;
-    END_VAR
-
-    TO_DT__INT := INT_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts INT to LDT
-*
-*********************)
-FUNCTION TO_LDT__INT : LDT
-    VAR_INPUT
-        in : INT;
-    END_VAR
-
-    TO_LDT__INT := INT_TO_LDT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts INT to DATE
-*
-*********************)
-FUNCTION TO_DATE__INT : DATE
-    VAR_INPUT
-        in : INT;
-    END_VAR
-
-    TO_DATE__INT := INT_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts INT to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__INT : LDATE
-    VAR_INPUT
-        in : INT;
-    END_VAR
-
-    TO_LDATE__INT := INT_TO_LDATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts INT to TOD
-*
-*********************)
-FUNCTION TO_TOD__INT : TOD
-    VAR_INPUT
-        in : INT;
-    END_VAR
-
-    TO_TOD__INT := INT_TO_TOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts INT to LTOD
-*
-*********************)
-FUNCTION TO_LTOD__INT : LTOD
-    VAR_INPUT
-        in : INT;
-    END_VAR
-
-    TO_LTOD__INT := INT_TO_LTOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UINT to TIME
-*
-*********************)
-FUNCTION TO_TIME__UINT : TIME
-    VAR_INPUT
-        in : UINT;
-    END_VAR
-
-    TO_TIME__UINT := UINT_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UINT to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__UINT : LTIME
-    VAR_INPUT
-        in : UINT;
-    END_VAR
-
-    TO_LTIME__UINT := UINT_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UINT to DT
-*
-*********************)
-FUNCTION TO_DT__UINT : DT
-    VAR_INPUT
-        in : UINT;
-    END_VAR
-
-    TO_DT__UINT := UINT_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UINT to LDT
-*
-*********************)
-FUNCTION TO_LDT__UINT : LDT
-    VAR_INPUT
-        in : UINT;
-    END_VAR
-
-    TO_LDT__UINT := UINT_TO_LDT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UINT to DATE
-*
-*********************)
-FUNCTION TO_DATE__UINT : DATE
-    VAR_INPUT
-        in : UINT;
-    END_VAR
-
-    TO_DATE__UINT := UINT_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UINT to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__UINT : LDATE
-    VAR_INPUT
-        in : UINT;
-    END_VAR
-
-    TO_LDATE__UINT := UINT_TO_LDATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UINT to TOD
-*
-*********************)
-FUNCTION TO_TOD__UINT : TOD
-    VAR_INPUT
-        in : UINT;
-    END_VAR
-
-    TO_TOD__UINT := UINT_TO_TOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UINT to LTOD
-*
-*********************)
-FUNCTION TO_LTOD__UINT : LTOD
-    VAR_INPUT
-        in : UINT;
-    END_VAR
-
-    TO_LTOD__UINT := UINT_TO_LTOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DINT to TIME
-*
-*********************)
-FUNCTION TO_TIME__DINT : TIME
-    VAR_INPUT
-        in : DINT;
-    END_VAR
-
-    TO_TIME__DINT := DINT_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DINT to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__DINT : LTIME
-    VAR_INPUT
-        in : DINT;
-    END_VAR
-
-    TO_LTIME__DINT := DINT_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DINT to DT
-*
-*********************)
-FUNCTION TO_DT__DINT : DT
-    VAR_INPUT
-        in : DINT;
-    END_VAR
-
-    TO_DT__DINT := DINT_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DINT to LDT
-*
-*********************)
-FUNCTION TO_LDT__DINT : LDT
-    VAR_INPUT
-        in : DINT;
-    END_VAR
-
-    TO_LDT__DINT := DINT_TO_LDT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DINT to DATE
-*
-*********************)
-FUNCTION TO_DATE__DINT : DATE
-    VAR_INPUT
-        in : DINT;
-    END_VAR
-
-    TO_DATE__DINT := DINT_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DINT to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__DINT : LDATE
-    VAR_INPUT
-        in : DINT;
-    END_VAR
-
-    TO_LDATE__DINT := DINT_TO_LDATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DINT to TOD
-*
-*********************)
-FUNCTION TO_TOD__DINT : TOD
-    VAR_INPUT
-        in : DINT;
-    END_VAR
-
-    TO_TOD__DINT := DINT_TO_TOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DINT to LTOD
-*
-*********************)
-FUNCTION TO_LTOD__DINT : LTOD
-    VAR_INPUT
-        in : DINT;
-    END_VAR
-
-    TO_LTOD__DINT := DINT_TO_LTOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UDINT to TIME
-*
-*********************)
-FUNCTION TO_TIME__UDINT : TIME
-    VAR_INPUT
-        in : UDINT;
-    END_VAR
-
-    TO_TIME__UDINT := UDINT_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UDINT to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__UDINT : LTIME
-    VAR_INPUT
-        in : UDINT;
-    END_VAR
-
-    TO_LTIME__UDINT := UDINT_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UDINT to DT
-*
-*********************)
-FUNCTION TO_DT__UDINT : DT
-    VAR_INPUT
-        in : UDINT;
-    END_VAR
-
-    TO_DT__UDINT := UDINT_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UDINT to LDT
-*
-*********************)
-FUNCTION TO_LDT__UDINT : LDT
-    VAR_INPUT
-        in : UDINT;
-    END_VAR
-
-    TO_LDT__UDINT := UDINT_TO_LDT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UDINT to DATE
-*
-*********************)
-FUNCTION TO_DATE__UDINT : DATE
-    VAR_INPUT
-        in : UDINT;
-    END_VAR
-
-    TO_DATE__UDINT := UDINT_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UDINT to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__UDINT : LDATE
-    VAR_INPUT
-        in : UDINT;
-    END_VAR
-
-    TO_LDATE__UDINT := UDINT_TO_LDATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UDINT to TOD
-*
-*********************)
-FUNCTION TO_TOD__UDINT : TOD
-    VAR_INPUT
-        in : UDINT;
-    END_VAR
-
-    TO_TOD__UDINT := UDINT_TO_TOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts UDINT to LTOD
-*
-*********************)
-FUNCTION TO_LTOD__UDINT : LTOD
-    VAR_INPUT
-        in : UDINT;
-    END_VAR
-
-    TO_LTOD__UDINT := UDINT_TO_LTOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LINT to TIME
-*
-*********************)
-FUNCTION TO_TIME__LINT : TIME
-    VAR_INPUT
-        in : LINT;
-    END_VAR
-
-    TO_TIME__LINT := LINT_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LINT to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__LINT : LTIME
-    VAR_INPUT
-        in : LINT;
-    END_VAR
-
-    TO_LTIME__LINT := LINT_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LINT to DT
-*
-*********************)
-FUNCTION TO_DT__LINT : DT
-    VAR_INPUT
-        in : LINT;
-    END_VAR
-
-    TO_DT__LINT := LINT_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LINT to LDT
-*
-*********************)
-FUNCTION TO_LDT__LINT : LDT
-    VAR_INPUT
-        in : LINT;
-    END_VAR
-
-    TO_LDT__LINT := LINT_TO_LDT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LINT to DATE
-*
-*********************)
-FUNCTION TO_DATE__LINT : DATE
-    VAR_INPUT
-        in : LINT;
-    END_VAR
-
-    TO_DATE__LINT := LINT_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LINT to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__LINT : LDATE
-    VAR_INPUT
-        in : LINT;
-    END_VAR
-
-    TO_LDATE__LINT := LINT_TO_LDATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LINT to TOD
-*
-*********************)
-FUNCTION TO_TOD__LINT : TOD
-    VAR_INPUT
-        in : LINT;
-    END_VAR
-
-    TO_TOD__LINT := LINT_TO_TOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LINT to LTOD
-*
-*********************)
-FUNCTION TO_LTOD__LINT : LTOD
-    VAR_INPUT
-        in : LINT;
-    END_VAR
-
-    TO_LTOD__LINT := LINT_TO_LTOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts ULINT to TIME
-*
-*********************)
-FUNCTION TO_TIME__ULINT : TIME
-    VAR_INPUT
-        in : ULINT;
-    END_VAR
-
-    TO_TIME__ULINT := ULINT_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts ULINT to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__ULINT : LTIME
-    VAR_INPUT
-        in : ULINT;
-    END_VAR
-
-    TO_LTIME__ULINT := ULINT_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts ULINT to DT
-*
-*********************)
-FUNCTION TO_DT__ULINT : DT
-    VAR_INPUT
-        in : ULINT;
-    END_VAR
-
-    TO_DT__ULINT := ULINT_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts ULINT to LDT
-*
-*********************)
-FUNCTION TO_LDT__ULINT : LDT
-    VAR_INPUT
-        in : ULINT;
-    END_VAR
-
-    TO_LDT__ULINT := ULINT_TO_LDT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts ULINT to DATE
-*
-*********************)
-FUNCTION TO_DATE__ULINT : DATE
-    VAR_INPUT
-        in : ULINT;
-    END_VAR
-
-    TO_DATE__ULINT := ULINT_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts ULINT to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__ULINT : LDATE
-    VAR_INPUT
-        in : ULINT;
-    END_VAR
-
-    TO_LDATE__ULINT := ULINT_TO_LDATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts ULINT to TOD
-*
-*********************)
-FUNCTION TO_TOD__ULINT : TOD
-    VAR_INPUT
-        in : ULINT;
-    END_VAR
-
-    TO_TOD__ULINT := ULINT_TO_TOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts ULINT to LTOD
-*
-*********************)
-FUNCTION TO_LTOD__ULINT : LTOD
-    VAR_INPUT
-        in : ULINT;
-    END_VAR
-
-    TO_LTOD__ULINT := ULINT_TO_LTOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts BYTE to TIME
-*
-*********************)
-FUNCTION TO_TIME__BYTE : TIME
-    VAR_INPUT
-        in : BYTE;
-    END_VAR
-
-    TO_TIME__BYTE := BYTE_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts BYTE to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__BYTE : LTIME
-    VAR_INPUT
-        in : BYTE;
-    END_VAR
-
-    TO_LTIME__BYTE := BYTE_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts BYTE to DT
-*
-*********************)
-FUNCTION TO_DT__BYTE : DT
-    VAR_INPUT
-        in : BYTE;
-    END_VAR
-
-    TO_DT__BYTE := BYTE_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts BYTE to LDT
-*
-*********************)
-FUNCTION TO_LDT__BYTE : LDT
-    VAR_INPUT
-        in : BYTE;
-    END_VAR
-
-    TO_LDT__BYTE := BYTE_TO_LDT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts BYTE to DATE
-*
-*********************)
-FUNCTION TO_DATE__BYTE : DATE
-    VAR_INPUT
-        in : BYTE;
-    END_VAR
-
-    TO_DATE__BYTE := BYTE_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts BYTE to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__BYTE : LDATE
-    VAR_INPUT
-        in : BYTE;
-    END_VAR
-
-    TO_LDATE__BYTE := BYTE_TO_LDATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts BYTE to TOD
-*
-*********************)
-FUNCTION TO_TOD__BYTE : TOD
-    VAR_INPUT
-        in : BYTE;
-    END_VAR
-
-    TO_TOD__BYTE := BYTE_TO_TOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts BYTE to LTOD
-*
-*********************)
-FUNCTION TO_LTOD__BYTE : LTOD
-    VAR_INPUT
-        in : BYTE;
-    END_VAR
-
-    TO_LTOD__BYTE := BYTE_TO_LTOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts WORD to TIME
-*
-*********************)
-FUNCTION TO_TIME__WORD : TIME
-    VAR_INPUT
-        in : WORD;
-    END_VAR
-
-    TO_TIME__WORD := WORD_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts WORD to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__WORD : LTIME
-    VAR_INPUT
-        in : WORD;
-    END_VAR
-
-    TO_LTIME__WORD := WORD_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts WORD to DT
-*
-*********************)
-FUNCTION TO_DT__WORD : DT
-    VAR_INPUT
-        in : WORD;
-    END_VAR
-
-    TO_DT__WORD := WORD_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts WORD to LDT
-*
-*********************)
-FUNCTION TO_LDT__WORD : LDT
-    VAR_INPUT
-        in : WORD;
-    END_VAR
-
-    TO_LDT__WORD := WORD_TO_LDT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts WORD to DATE
-*
-*********************)
-FUNCTION TO_DATE__WORD : DATE
-    VAR_INPUT
-        in : WORD;
-    END_VAR
-
-    TO_DATE__WORD := WORD_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts WORD to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__WORD : LDATE
-    VAR_INPUT
-        in : WORD;
-    END_VAR
-
-    TO_LDATE__WORD := WORD_TO_LDATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts WORD to TOD
-*
-*********************)
-FUNCTION TO_TOD__WORD : TOD
-    VAR_INPUT
-        in : WORD;
-    END_VAR
-
-    TO_TOD__WORD := WORD_TO_TOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts WORD to LTOD
-*
-*********************)
-FUNCTION TO_LTOD__WORD : LTOD
-    VAR_INPUT
-        in : WORD;
-    END_VAR
-
-    TO_LTOD__WORD := WORD_TO_LTOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DWORD to TIME
-*
-*********************)
-FUNCTION TO_TIME__DWORD : TIME
-    VAR_INPUT
-        in : DWORD;
-    END_VAR
-
-    TO_TIME__DWORD := DWORD_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DWORD to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__DWORD : LTIME
-    VAR_INPUT
-        in : DWORD;
-    END_VAR
-
-    TO_LTIME__DWORD := DWORD_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DWORD to DT
-*
-*********************)
-FUNCTION TO_DT__DWORD : DT
-    VAR_INPUT
-        in : DWORD;
-    END_VAR
-
-    TO_DT__DWORD := DWORD_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DWORD to LDT
-*
-*********************)
-FUNCTION TO_LDT__DWORD : LDT
-    VAR_INPUT
-        in : DWORD;
-    END_VAR
-
-    TO_LDT__DWORD := DWORD_TO_LDT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DWORD to DATE
-*
-*********************)
-FUNCTION TO_DATE__DWORD : DATE
-    VAR_INPUT
-        in : DWORD;
-    END_VAR
-
-    TO_DATE__DWORD := DWORD_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DWORD to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__DWORD : LDATE
-    VAR_INPUT
-        in : DWORD;
-    END_VAR
-
-    TO_LDATE__DWORD := DWORD_TO_LDATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DWORD to TOD
-*
-*********************)
-FUNCTION TO_TOD__DWORD : TOD
-    VAR_INPUT
-        in : DWORD;
-    END_VAR
-
-    TO_TOD__DWORD := DWORD_TO_TOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DWORD to LTOD
-*
-*********************)
-FUNCTION TO_LTOD__DWORD : LTOD
-    VAR_INPUT
-        in : DWORD;
-    END_VAR
-
-    TO_LTOD__DWORD := DWORD_TO_LTOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LWORD to TIME
-*
-*********************)
-FUNCTION TO_TIME__LWORD : TIME
-    VAR_INPUT
-        in : LWORD;
-    END_VAR
-
-    TO_TIME__LWORD := LWORD_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LWORD to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__LWORD : LTIME
-    VAR_INPUT
-        in : LWORD;
-    END_VAR
-
-    TO_LTIME__LWORD := LWORD_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LWORD to DT
-*
-*********************)
-FUNCTION TO_DT__LWORD : DT
-    VAR_INPUT
-        in : LWORD;
-    END_VAR
-
-    TO_DT__LWORD := LWORD_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LWORD to LDT
-*
-*********************)
-FUNCTION TO_LDT__LWORD : LDT
-    VAR_INPUT
-        in : LWORD;
-    END_VAR
-
-    TO_LDT__LWORD := LWORD_TO_LDT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LWORD to DATE
-*
-*********************)
-FUNCTION TO_DATE__LWORD : DATE
-    VAR_INPUT
-        in : LWORD;
-    END_VAR
-
-    TO_DATE__LWORD := LWORD_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LWORD to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__LWORD : LDATE
-    VAR_INPUT
-        in : LWORD;
-    END_VAR
-
-    TO_LDATE__LWORD := LWORD_TO_LDATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LWORD to TOD
-*
-*********************)
-FUNCTION TO_TOD__LWORD : TOD
-    VAR_INPUT
-        in : LWORD;
-    END_VAR
-
-    TO_TOD__LWORD := LWORD_TO_TOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LWORD to LTOD
-*
-*********************)
-FUNCTION TO_LTOD__LWORD : LTOD
-    VAR_INPUT
-        in : LWORD;
-    END_VAR
-
-    TO_LTOD__LWORD := LWORD_TO_LTOD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts TIME to BYTE
-*
-*********************)
-FUNCTION TO_BYTE__TIME : BYTE
-    VAR_INPUT
-        in : TIME;
-    END_VAR
-
-    TO_BYTE__TIME := TIME_TO_BYTE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts TIME to WORD
-*
-*********************)
-FUNCTION TO_WORD__TIME : WORD
-    VAR_INPUT
-        in : TIME;
-    END_VAR
-
-    TO_WORD__TIME := TIME_TO_WORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts TIME to DWORD
-*
-*********************)
-FUNCTION TO_DWORD__TIME : DWORD
-    VAR_INPUT
-        in : TIME;
-    END_VAR
-
-    TO_DWORD__TIME := TIME_TO_DWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts TIME to LWORD
-*
-*********************)
-FUNCTION TO_LWORD__TIME : LWORD
-    VAR_INPUT
-        in : TIME;
-    END_VAR
-
-    TO_LWORD__TIME := TIME_TO_LWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LTIME to BYTE
-*
-*********************)
-FUNCTION TO_BYTE__LTIME : BYTE
-    VAR_INPUT
-        in : LTIME;
-    END_VAR
-
-    TO_BYTE__LTIME := LTIME_TO_BYTE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LTIME to WORD
-*
-*********************)
-FUNCTION TO_WORD__LTIME : WORD
-    VAR_INPUT
-        in : LTIME;
-    END_VAR
-
-    TO_WORD__LTIME := LTIME_TO_WORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LTIME to DWORD
-*
-*********************)
-FUNCTION TO_DWORD__LTIME : DWORD
-    VAR_INPUT
-        in : LTIME;
-    END_VAR
-
-    TO_DWORD__LTIME := LTIME_TO_DWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LTIME to LWORD
-*
-*********************)
-FUNCTION TO_LWORD__LTIME : LWORD
-    VAR_INPUT
-        in : LTIME;
-    END_VAR
-
-    TO_LWORD__LTIME := LTIME_TO_LWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DT to BYTE
-*
-*********************)
-FUNCTION TO_BYTE__DATE_AND_TIME : BYTE
-    VAR_INPUT
-        in : DT;
-    END_VAR
-
-    TO_BYTE__DATE_AND_TIME := DT_TO_BYTE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DT to WORD
-*
-*********************)
-FUNCTION TO_WORD__DATE_AND_TIME : WORD
-    VAR_INPUT
-        in : DT;
-    END_VAR
-
-    TO_WORD__DATE_AND_TIME := DT_TO_WORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DT to DWORD
-*
-*********************)
-FUNCTION TO_DWORD__DATE_AND_TIME : DWORD
-    VAR_INPUT
-        in : DT;
-    END_VAR
-
-    TO_DWORD__DATE_AND_TIME := DT_TO_DWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DT to LWORD
-*
-*********************)
-FUNCTION TO_LWORD__DATE_AND_TIME : LWORD
-    VAR_INPUT
-        in : DT;
-    END_VAR
-
-    TO_LWORD__DATE_AND_TIME := DT_TO_LWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to BYTE
-*
-*********************)
-FUNCTION TO_BYTE__LDATE_AND_TIME : BYTE
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    TO_BYTE__LDATE_AND_TIME := LDT_TO_BYTE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to WORD
-*
-*********************)
-FUNCTION TO_WORD__LDATE_AND_TIME : WORD
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    TO_WORD__LDATE_AND_TIME := LDT_TO_WORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to DWORD
-*
-*********************)
-FUNCTION TO_DWORD__LDATE_AND_TIME : DWORD
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    TO_DWORD__LDATE_AND_TIME := LDT_TO_DWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LDT to LWORD
-*
-*********************)
-FUNCTION TO_LWORD__LDATE_AND_TIME : LWORD
-    VAR_INPUT
-        in : LDT;
-    END_VAR
-
-    TO_LWORD__LDATE_AND_TIME := LDT_TO_LWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DATE to BYTE
-*
-*********************)
-FUNCTION TO_BYTE__DATE : BYTE
-    VAR_INPUT
-        in : DATE;
-    END_VAR
-
-    TO_BYTE__DATE := DATE_TO_BYTE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DATE to WORD
-*
-*********************)
-FUNCTION TO_WORD__DATE : WORD
-    VAR_INPUT
-        in : DATE;
-    END_VAR
-
-    TO_WORD__DATE := DATE_TO_WORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DATE to DWORD
-*
-*********************)
-FUNCTION TO_DWORD__DATE : DWORD
-    VAR_INPUT
-        in : DATE;
-    END_VAR
-
-    TO_DWORD__DATE := DATE_TO_DWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DATE to LWORD
-*
-*********************)
-FUNCTION TO_LWORD__DATE : LWORD
-    VAR_INPUT
-        in : DATE;
-    END_VAR
-
-    TO_LWORD__DATE := DATE_TO_LWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LDATE to BYTE
-*
-*********************)
-FUNCTION TO_BYTE__LDATE : BYTE
-    VAR_INPUT
-        in : LDATE;
-    END_VAR
-
-    TO_BYTE__LDATE := LDATE_TO_BYTE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LDATE to WORD
-*
-*********************)
-FUNCTION TO_WORD__LDATE : WORD
-    VAR_INPUT
-        in : LDATE;
-    END_VAR
-
-    TO_WORD__LDATE := LDATE_TO_WORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LDATE to DWORD
-*
-*********************)
-FUNCTION TO_DWORD__LDATE : DWORD
-    VAR_INPUT
-        in : LDATE;
-    END_VAR
-
-    TO_DWORD__LDATE := LDATE_TO_DWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LDATE to LWORD
-*
-*********************)
-FUNCTION TO_LWORD__LDATE : LWORD
-    VAR_INPUT
-        in : LDATE;
-    END_VAR
-
-    TO_LWORD__LDATE := LDATE_TO_LWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts TOD to BYTE
-*
-*********************)
-FUNCTION TO_BYTE__TIME_OF_DAY : BYTE
-    VAR_INPUT
-        in : TOD;
-    END_VAR
-
-    TO_BYTE__TIME_OF_DAY := TOD_TO_BYTE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts TOD to WORD
-*
-*********************)
-FUNCTION TO_WORD__TIME_OF_DAY : WORD
-    VAR_INPUT
-        in : TOD;
-    END_VAR
-
-    TO_WORD__TIME_OF_DAY := TOD_TO_WORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts TOD to DWORD
-*
-*********************)
-FUNCTION TO_DWORD__TIME_OF_DAY : DWORD
-    VAR_INPUT
-        in : TOD;
-    END_VAR
-
-    TO_DWORD__TIME_OF_DAY := TOD_TO_DWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts TOD to LWORD
-*
-*********************)
-FUNCTION TO_LWORD__TIME_OF_DAY : LWORD
-    VAR_INPUT
-        in : TOD;
-    END_VAR
-
-    TO_LWORD__TIME_OF_DAY := TOD_TO_LWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LTOD to BYTE
-*
-*********************)
-FUNCTION TO_BYTE__LTIME_OF_DAY : BYTE
-    VAR_INPUT
-        in : LTOD;
-    END_VAR
-
-    TO_BYTE__LTIME_OF_DAY := LTOD_TO_BYTE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LTOD to WORD
-*
-*********************)
-FUNCTION TO_WORD__LTIME_OF_DAY : WORD
-    VAR_INPUT
-        in : LTOD;
-    END_VAR
-
-    TO_WORD__LTIME_OF_DAY := LTOD_TO_WORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LTOD to DWORD
-*
-*********************)
-FUNCTION TO_DWORD__LTIME_OF_DAY : DWORD
-    VAR_INPUT
-        in : LTOD;
-    END_VAR
-
-    TO_DWORD__LTIME_OF_DAY := LTOD_TO_DWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LTOD to LWORD
-*
-*********************)
-FUNCTION TO_LWORD__LTIME_OF_DAY : LWORD
-    VAR_INPUT
-        in : LTOD;
-    END_VAR
-
-    TO_LWORD__LTIME_OF_DAY := LTOD_TO_LWORD(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DATE to DT
-*
-*********************)
-FUNCTION TO_DT__DATE : DT
-    VAR_INPUT
-        in : DATE;
-    END_VAR
-
-    TO_DT__DATE := DATE_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LDATE to LDT
-*
-*********************)
-FUNCTION TO_LDT__LDATE : LDT
-    VAR_INPUT
-        in : LDATE;
-    END_VAR
-
-    TO_LDT__LDATE := LDATE_TO_LDT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts TOD to TIME
-*
-*********************)
-FUNCTION TO_TIME__TIME_OF_DAY : TIME
-    VAR_INPUT
-        in : TOD;
-    END_VAR
-
-    TO_TIME__TIME_OF_DAY := TOD_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LTOD to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__LTIME_OF_DAY : LTIME
-    VAR_INPUT
-        in : LTOD;
-    END_VAR
-
-    TO_LTIME__LTIME_OF_DAY := LTOD_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts LDATE to DATE
-*
-*********************)
-FUNCTION TO_DATE__LDATE : DATE
-    VAR_INPUT
-        in : LDATE;
-    END_VAR
-
-    TO_DATE__LDATE := LDATE_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DATE to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__DATE : LDATE
-    VAR_INPUT
-        in : DATE;
-    END_VAR
-
-    TO_LDATE__DATE := DATE_TO_LDATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts DATE to DATE
-*
-*********************)
-FUNCTION TO_DATE__DATE : DATE
-    VAR_INPUT
-        in : DATE;
-    END_VAR
-
-    TO_DATE__DATE := in;
-END_FUNCTION
-
-(********************
-*
-* Converts LDATE to LDATE
-*
-*********************)
-FUNCTION TO_LDATE__LDATE : LDATE
-    VAR_INPUT
-        in : LDATE;
-    END_VAR
-
-    TO_LDATE__LDATE := in;
-END_FUNCTION
-
-(********************
-*
-* Converts STRING to TIME
-*
-*********************)
-FUNCTION TO_TIME__STRING : TIME
-    VAR_INPUT {ref}
-        in : STRING;
-    END_VAR
-
-    TO_TIME__STRING := STRING_TO_TIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts STRING to LTIME
-*
-*********************)
-FUNCTION TO_LTIME__STRING : LTIME
-    VAR_INPUT {ref}
-        in : STRING;
-    END_VAR
-
-    TO_LTIME__STRING := STRING_TO_LTIME(in);
-END_FUNCTION
-
-(********************
-*
-* Converts STRING to DT
-*
-*********************)
-FUNCTION TO_DT__STRING : DT
-    VAR_INPUT {ref}
-        in : STRING;
-    END_VAR
-
-    TO_DT__STRING := STRING_TO_DT(in);
-END_FUNCTION
-
-(********************
-*
-* Converts STRING to DATE
-*
-*********************)
-FUNCTION TO_DATE__STRING : DATE
-    VAR_INPUT {ref}
-        in : STRING;
-    END_VAR
-
-    TO_DATE__STRING := STRING_TO_DATE(in);
-END_FUNCTION
-
-(********************
-*
-* Converts STRING to TOD
-*
-*********************)
-FUNCTION TO_TOD__STRING : TOD
-    VAR_INPUT {ref}
-        in : STRING;
-    END_VAR
-
-    TO_TOD__STRING := STRING_TO_TOD(in);
 END_FUNCTION
 
