@@ -145,6 +145,7 @@ fn inline_enum_declaration_can_be_parsed() {
         initializer: None,
         address: None,
         location: SourceLocation::internal(),
+        is_synthetic_return_ref: false,
     };
     let expected_ast = format!("{:#?}", v);
     assert_eq!(ast_string, expected_ast);

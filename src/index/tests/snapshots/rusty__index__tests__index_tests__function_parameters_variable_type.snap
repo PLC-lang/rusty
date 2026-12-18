@@ -1,5 +1,6 @@
 ---
 source: src/index/tests/index_tests.rs
+assertion_line: 1528
 expression: members
 ---
 [
@@ -24,6 +25,7 @@ expression: members
             ),
         },
         varargs: None,
+        is_synthetic_return_ref: false,
     },
     VariableIndexEntry {
         name: "output1",
@@ -46,6 +48,7 @@ expression: members
             ),
         },
         varargs: None,
+        is_synthetic_return_ref: false,
     },
     VariableIndexEntry {
         name: "inout1",
@@ -68,6 +71,7 @@ expression: members
             ),
         },
         varargs: None,
+        is_synthetic_return_ref: false,
     },
     VariableIndexEntry {
         name: "foo",
@@ -90,5 +94,6 @@ expression: members
             ),
         },
         varargs: None,
+        is_synthetic_return_ref: false,
     },
 ]

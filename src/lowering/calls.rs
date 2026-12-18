@@ -197,6 +197,7 @@ impl AstVisitorMut for AggregateTypeLowerer {
                     initializer: None,
                     address: None,
                     location: pou.name_location.clone(),
+                    is_synthetic_return_ref: false,
                 }],
                 kind: VariableBlockType::InOut,
                 linkage: LinkageType::Internal,

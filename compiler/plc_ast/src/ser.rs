@@ -612,6 +612,7 @@ mod tests {
             )),
             address: None,
             location: SourceLocation::undefined(),
+            is_synthetic_return_ref: false,
         };
         let block = VariableBlock::default().with_variables(vec![variable]);
 

@@ -80,6 +80,7 @@ fn programs_state_is_stored_in_a_struct() {
                             ),
                         },
                         varargs: None,
+                        is_synthetic_return_ref: false,
                     },
                     VariableIndexEntry {
                         name: "io",
@@ -102,6 +103,7 @@ fn programs_state_is_stored_in_a_struct() {
                             ),
                         },
                         varargs: None,
+                        is_synthetic_return_ref: false,
                     },
                     VariableIndexEntry {
                         name: "o",
@@ -124,6 +126,7 @@ fn programs_state_is_stored_in_a_struct() {
                             ),
                         },
                         varargs: None,
+                        is_synthetic_return_ref: false,
                     },
                     VariableIndexEntry {
                         name: "v",
@@ -146,6 +149,7 @@ fn programs_state_is_stored_in_a_struct() {
                             ),
                         },
                         varargs: None,
+                        is_synthetic_return_ref: false,
                     },
                     VariableIndexEntry {
                         name: "vt",
@@ -168,6 +172,7 @@ fn programs_state_is_stored_in_a_struct() {
                             ),
                         },
                         varargs: None,
+                        is_synthetic_return_ref: false,
                     },
                 ],
                 source: Pou(

@@ -1379,6 +1379,7 @@ fn a_program_pou_is_indexed() {
                 binding: None,
                 source_location: source_location_factory.create_range(17..26),
                 varargs: None,
+                is_synthetic_return_ref: false,
             })
         }),
         index.find_pou("myProgram"),
@@ -1655,7 +1656,8 @@ fn internal_vla_struct_type_is_indexed_correctly() {
                     linkage: LinkageType::Internal,
                     binding: None,
                     source_location: SourceLocation::internal(),
-                    varargs: None
+                    varargs: None,
+                    is_synthetic_return_ref: false,
                 },
                 VariableIndexEntry {
                     name: "dimensions".to_string(),
@@ -1670,7 +1672,8 @@ fn internal_vla_struct_type_is_indexed_correctly() {
                     linkage: LinkageType::Internal,
                     binding: None,
                     source_location: SourceLocation::internal(),
-                    varargs: None
+                    varargs: None,
+                    is_synthetic_return_ref: false,
                 }
             ],
             source: StructSource::Internal(InternalType::VariableLengthArray {
@@ -1775,6 +1778,7 @@ fn aliased_hardware_access_variable_has_implicit_initial_value_declaration() {
             ),
         },
         varargs: None,
+        is_synthetic_return_ref: false,
     }
     "#);
 }
@@ -1814,6 +1818,7 @@ fn aliased_hardware_access_variable_creates_global_var_for_address() {
             ),
         },
         varargs: None,
+        is_synthetic_return_ref: false,
     }
     "#);
 
@@ -1952,6 +1957,7 @@ fn address_used_in_2_aliases_only_created_once() {
                 ),
             },
             varargs: None,
+            is_synthetic_return_ref: false,
         },
     )
     "#);
@@ -1996,6 +2002,7 @@ fn aliased_variable_with_in_or_out_directions_create_the_same_variable() {
                 ),
             },
             varargs: None,
+            is_synthetic_return_ref: false,
         },
     )
     "#);
@@ -2022,6 +2029,7 @@ fn aliased_variable_with_in_or_out_directions_create_the_same_variable() {
                 ),
             },
             varargs: None,
+            is_synthetic_return_ref: false,
         },
     )
     "#);
@@ -2064,6 +2072,7 @@ fn if_two_aliased_var_of_different_types_use_the_same_address_the_first_wins() {
                 ),
             },
             varargs: None,
+            is_synthetic_return_ref: false,
         },
     )
     "#);
@@ -2103,6 +2112,7 @@ fn var_config_hardware_address_creates_global_variable() {
             ),
         },
         varargs: None,
+        is_synthetic_return_ref: false,
     }
     "#);
 }

@@ -267,6 +267,7 @@ fn aliased_structs_are_retrieved() {
                     ),
                 },
                 varargs: None,
+                is_synthetic_return_ref: false,
             },
         ),
         (
@@ -298,6 +299,7 @@ fn aliased_structs_are_retrieved() {
                     ),
                 },
                 varargs: None,
+                is_synthetic_return_ref: false,
             },
         ),
         (
@@ -332,6 +334,7 @@ fn aliased_structs_are_retrieved() {
                     ),
                 },
                 varargs: None,
+                is_synthetic_return_ref: false,
             },
         ),
     ]
@@ -384,6 +387,7 @@ fn enum_variables_are_not_recursed() {
                     ),
                 },
                 varargs: None,
+                is_synthetic_return_ref: false,
             },
         ),
     ]
