@@ -202,6 +202,8 @@ pub fn evaluate_constants(mut index: Index) -> (Index, Vec<UnresolvableConstant>
                 match initial_value_literal {
                     // we were able to evaluate a valid statement
                     Ok(Some(literal)) => {
+                        let overflow = overflow
+                            .or_else(|| find_cut(&literal, const_expr.get_statement(), target_type, &index));
                         let literal = convert_to_type(literal, target_type, &index);
                         do_resolve_candidate(&mut index, candidate, literal);
                         if let Some((reason, location)) = overflow {
@@ -360,6 +362,39 @@ fn convert_to_type(statement: AstNode, target_type_name: Option<&str>, index: &I
     };
 
     statement
+}
+
+/// Returns the reason if the type `target_type_name` does not hold the value of the given literal
+fn find_overflow(literal: &AstNode, target_type_name: Option<&str>, index: &Index) -> Option<String> {
+    let dti = target_type_name.and_then(|it| find_value_type(it, index))?;
+    does_overflow(literal, Some(dti)).then(|| format!("This will overflow for type {}", dti.get_name()))
+}
+
+/// Returns the note for the resolved value `literal` of `initializer` if the cut to the type `target_type_name`
+/// changes it. A complement is a pattern of bits and no such value, and a number for a `BOOL` has its own check
+/// in the validation.
+fn find_cut(
+    literal: &AstNode,
+    initializer: &AstNode,
+    target_type_name: Option<&str>,
+    index: &Index,
+) -> Option<(String, SourceLocation)> {
+    let is_bool =
+        target_type_name.and_then(|it| find_value_type(it, index)).is_some_and(DataTypeInformation::is_bool);
+    if is_bool || is_complement(initializer) {
+        return None;
+    }
+
+    let reason = find_overflow(literal, target_type_name, index)?;
+    Some((reason, initializer.get_location()))
+}
+
+fn is_complement(statement: &AstNode) -> bool {
+    match statement.get_stmt() {
+        AstStatement::ParenExpression(inner) => is_complement(inner),
+        AstStatement::UnaryExpression(UnaryExpression { operator: Operator::Not, .. }) => true,
+        _ => false,
+    }
 }
 
 /// Checks if a literal integer or float overflows based on its value, and if so returns true.
@@ -615,12 +650,8 @@ fn evaluate_with_target_hint(
             }
 
             AstLiteral::Integer(_) | AstLiteral::Real(_) => {
-                let dti = target_type.and_then(|it| find_value_type(it, index));
-                if does_overflow(initial, dti) {
-                    return Err(UnresolvableKind::Overflow(
-                        format!("This will overflow for type {}", dti.unwrap().get_name()),
-                        initial.get_location(),
-                    ));
+                if let Some(reason) = find_overflow(initial, target_type, index) {
+                    return Err(UnresolvableKind::Overflow(reason, initial.get_location()));
                 }
 
                 return Ok(Some(initial.clone()));

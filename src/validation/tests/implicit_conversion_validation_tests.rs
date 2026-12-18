@@ -810,6 +810,12 @@ fn initializers_are_converted_to_the_declared_type() {
 
     assert_snapshot!(diagnostics, @"
     warning[E039]: This will overflow for type UDINT
+      ┌─ <internal>:9:37
+      │
+    9 │             fromNegative : UDINT := negative;
+      │                                     ^^^^^^^^ This will overflow for type UDINT
+
+    warning[E039]: This will overflow for type UDINT
        ┌─ <internal>:11:44
        │
     11 │             fromNegativeLiteral : UDINT := -1;
@@ -2128,6 +2134,36 @@ fn out_of_range_constants_and_enum_values_are_judged_by_the_value_that_their_typ
     );
 
     assert_snapshot!(diagnostics, @"
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:3:32
+      │
+    3 │             cWrapped : SINT := -(255);
+      │                                ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:5:35
+      │
+    5 │             cWrappedTwo : SINT := -(254);
+      │                                   ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:9:39
+      │
+    9 │         TYPE Small : SINT (wrapped := -(255), negative := -(5), wrappedTwo := -(254), wideWrapped := -(65279)); END_TYPE
+      │                                       ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:9:79
+      │
+    9 │         TYPE Small : SINT (wrapped := -(255), negative := -(5), wrappedTwo := -(254), wideWrapped := -(65279)); END_TYPE
+      │                                                                               ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:9:102
+      │
+    9 │         TYPE Small : SINT (wrapped := -(255), negative := -(5), wrappedTwo := -(254), wideWrapped := -(65279)); END_TYPE
+      │                                                                                                      ^^^^^^^^ This will overflow for type SINT
+
     warning[E067]: Implicit downcast from 'INT' to 'SINT'.
       ┌─ <internal>:3:33
       │
@@ -2234,6 +2270,24 @@ fn wider_constants_are_judged_by_the_value_that_their_source_keeps() {
     );
 
     assert_snapshot!(diagnostics, @"
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:8:32
+      │
+    8 │             sWrapped : SINT := -(255);
+      │                                ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:2:39
+      │
+    2 │         TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), negative := -(5)); END_TYPE
+      │                                       ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:2:61
+      │
+    2 │         TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), negative := -(5)); END_TYPE
+      │                                                             ^^^^^^ This will overflow for type SINT
+
     warning[E067]: Implicit downcast from 'INT' to 'SINT'.
       ┌─ <internal>:8:33
       │
@@ -2316,6 +2370,18 @@ fn enum_values_copied_from_another_enum_keep_the_bits_of_the_copied_value() {
     let small_first = conversions(&format!("{small}\n{wide}\n{main}"));
 
     assert_snapshot!(wide_first, @"
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:2:31
+      │
+    2 │ TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), fine := -(5)); END_TYPE
+      │                               ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:2:53
+      │
+    2 │ TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), fine := -(5)); END_TYPE
+      │                                                     ^^^^^^ This will overflow for type SINT
+
     warning[E067]: Implicit downcast from 'Wide' to 'BOOL'.
        ┌─ <internal>:11:18
        │
@@ -2353,6 +2419,18 @@ fn enum_values_copied_from_another_enum_keep_the_bits_of_the_copied_value() {
        │                  ^^^^^^^ Implicit conversion from 'DINT' to 'BOOL' mixes BOOL with a numeric type.
     ");
     assert_snapshot!(small_first, @"
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:1:31
+      │
+    1 │ TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), fine := -(5)); END_TYPE
+      │                               ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:1:53
+      │
+    1 │ TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), fine := -(5)); END_TYPE
+      │                                                     ^^^^^^ This will overflow for type SINT
+
     warning[E067]: Implicit downcast from 'Wide' to 'BOOL'.
        ┌─ <internal>:11:18
        │
