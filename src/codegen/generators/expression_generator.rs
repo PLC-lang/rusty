@@ -417,6 +417,18 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
         }
     }
 
+    /// Generates the initial value of a variable of the type `type_name`
+    pub fn generate_initial_value(
+        &self,
+        initial_value: &AstNode,
+        type_name: &str,
+    ) -> Result<BasicValueEnum<'ink>, CodegenError> {
+        match self.generate_numeric_constant(initial_value, type_name)? {
+            Some(value) => Ok(value),
+            None => self.generate_expression(initial_value),
+        }
+    }
+
     /// generates a binary expression (e.g. a + b, x AND y, etc.) and returns the resulting `BasicValueEnum`
     /// - `left` the AstStatement left of the operator
     /// - `right` the AstStatement right of the operator
@@ -1638,14 +1650,16 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
                 Ok(ptr_value.as_basic_value_enum())
             }
             ArgumentType::ByVal(..) => match initial_value {
-                Some(initial_value) => self.generate_expression(initial_value),
+                Some(initial_value) => self.generate_initial_value(initial_value, &parameter_type_name),
                 None => Ok(parameter_type.const_zero()),
             },
             _ => {
                 // by-ref parameters receive the address of an initialized temporary
                 let ptr_value = self.llvm.builder.build_alloca(parameter_type, "")?;
                 let value = match initial_value {
-                    Some(initial_value) => self.generate_expression(initial_value)?,
+                    Some(initial_value) => {
+                        self.generate_initial_value(initial_value, &parameter_type_name)?
+                    }
                     None => parameter_type.const_zero(),
                 };
                 self.llvm.builder.build_store(ptr_value, value)?;
@@ -2782,10 +2796,7 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
     ) -> Result<ExpressionValue<'ink>, CodegenError> {
         let mut member_values: Vec<(u32, BasicValueEnum<'ink>)> = Vec::new();
         for (member, value) in member_assignments {
-            let member_value = match self.generate_numeric_constant(value, member.get_type_name())? {
-                Some(member_value) => member_value,
-                None => self.generate_expression(value)?,
-            };
+            let member_value = self.generate_initial_value(value, member.get_type_name())?;
             member_values.push((member.get_location_in_parent(), member_value));
         }
 
