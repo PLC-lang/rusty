@@ -2524,24 +2524,24 @@ fn result_out_of_the_64_bit_range_is_no_constant_value() {
         ",
     );
 
-    assert_snapshot!(diagnostics, @r"
+    assert_snapshot!(diagnostics, @"
     warning[E039]: This will overflow for type LINT
-      ┌─ <internal>:3:39
+      ┌─ <internal>:3:34
       │
     3 │             above_lint : LINT := LINT#9223372036854775807 + 1;
-      │                                       ^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type LINT
+      │                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type LINT
 
     warning[E039]: This will overflow for type LINT
-      ┌─ <internal>:4:39
+      ┌─ <internal>:4:34
       │
     4 │             below_lint : LINT := LINT#-9223372036854775807 - 2;
-      │                                       ^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type LINT
+      │                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type LINT
 
     warning[E039]: This will overflow for type ULINT
-      ┌─ <internal>:5:42
+      ┌─ <internal>:5:36
       │
     5 │             above_ulint : ULINT := ULINT#18446744073709551615 + ULINT#1;
-      │                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type ULINT
+      │                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type ULINT
 
     warning[E039]: This will overflow for type ULINT
       ┌─ <internal>:6:45
@@ -2550,10 +2550,10 @@ fn result_out_of_the_64_bit_range_is_no_constant_value() {
       │                                             ^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type ULINT
 
     warning[E039]: This will overflow for type LINT
-       ┌─ <internal>:16:37
+       ┌─ <internal>:16:32
        │
     16 │             variable : LINT := LINT#9223372036854775807 + 1;
-       │                                     ^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type LINT
+       │                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type LINT
 
     error[E033]: Unresolved constant `above_lint` variable: A result out of the 64-bit range of its type is no constant value
       ┌─ <internal>:3:34
