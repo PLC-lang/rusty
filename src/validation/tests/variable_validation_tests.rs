@@ -2403,6 +2403,105 @@ fn negative_result_of_unsigned_operands_is_no_constant_value() {
 }
 
 #[test]
+fn operands_of_derived_types_are_judged_by_their_base_type() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE Alias : UDINT; END_TYPE
+        TYPE Percent : UDINT(0..100); END_TYPE
+        TYPE Color : (red := 1, green := 2) UDINT; END_TYPE
+        TYPE SignedColor : (blue := 1, yellow := 2) DINT; END_TYPE
+
+        VAR_GLOBAL CONSTANT
+            ten : UDINT := 10;
+            alias : Alias := 5;
+            percent : Percent := 5;
+            highest : LINT := 9223372036854775807;
+            alias_operand : LINT := alias - ten;
+            subrange_operand : LINT := percent - ten;
+            enum_operand : LINT := Color.red - ten;
+            signed_enum_operand : LINT := SignedColor.blue - ten;
+            signed_constant_operand : ULINT := highest + 1;
+        END_VAR
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    error[E033]: Unresolved constant `alias_operand` variable: A negative result of unsigned operands is no constant value
+       ┌─ <internal>:12:37
+       │
+    12 │             alias_operand : LINT := alias - ten;
+       │                                     ^^^^^^^^^^^ Unresolved constant `alias_operand` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `subrange_operand` variable: A negative result of unsigned operands is no constant value
+       ┌─ <internal>:13:40
+       │
+    13 │             subrange_operand : LINT := percent - ten;
+       │                                        ^^^^^^^^^^^^^ Unresolved constant `subrange_operand` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `enum_operand` variable: A negative result of unsigned operands is no constant value
+       ┌─ <internal>:14:36
+       │
+    14 │             enum_operand : LINT := Color.red - ten;
+       │                                    ^^^^^^^^^^^^^^^ Unresolved constant `enum_operand` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `signed_constant_operand` variable: A result out of the 64-bit range of its type is no constant value
+       ┌─ <internal>:16:48
+       │
+    16 │             signed_constant_operand : ULINT := highest + 1;
+       │                                                ^^^^^^^^^^^ Unresolved constant `signed_constant_operand` variable: A result out of the 64-bit range of its type is no constant value
+    ");
+}
+
+#[test]
+fn constants_of_a_pou_are_checked_for_a_constant_value() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION_BLOCK Block
+        VAR CONSTANT
+            five : UDINT := 5;
+            in_block : LINT := five - UDINT#10;
+        END_VAR
+
+        METHOD run
+        VAR CONSTANT
+            in_method : LINT := five - UDINT#10;
+        END_VAR
+        END_METHOD
+        END_FUNCTION_BLOCK
+
+        PROGRAM mainProg
+        VAR CONSTANT
+            in_program : LINT := UDINT#5 - UDINT#10;
+        END_VAR
+        VAR
+            variable : LINT := UDINT#5 - UDINT#10;
+        END_VAR
+        END_PROGRAM
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    error[E033]: Unresolved constant `in_block` variable: A negative result of unsigned operands is no constant value
+      ┌─ <internal>:5:32
+      │
+    5 │             in_block : LINT := five - UDINT#10;
+      │                                ^^^^^^^^^^^^^^^ Unresolved constant `in_block` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `in_method` variable: A negative result of unsigned operands is no constant value
+       ┌─ <internal>:10:33
+       │
+    10 │             in_method : LINT := five - UDINT#10;
+       │                                 ^^^^^^^^^^^^^^^ Unresolved constant `in_method` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `in_program` variable: A negative result of unsigned operands is no constant value
+       ┌─ <internal>:17:34
+       │
+    17 │             in_program : LINT := UDINT#5 - UDINT#10;
+       │                                  ^^^^^^^^^^^^^^^^^^ Unresolved constant `in_program` variable: A negative result of unsigned operands is no constant value
+    ");
+}
+
+#[test]
 fn result_out_of_the_64_bit_range_is_no_constant_value() {
     let diagnostics = parse_and_validate_buffered(
         "

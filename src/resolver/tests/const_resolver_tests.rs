@@ -830,11 +830,15 @@ fn not_of_an_unsigned_operand_is_a_value_of_the_type_of_the_operand() {
 
 #[test]
 fn only_the_last_operation_cuts_a_negative_result_of_unsigned_operands() {
-    // GIVEN negative results of unsigned operands, as the last operation and as an operand of another operation
+    // GIVEN variables with negative results of unsigned operands, as the last operation and as an operand of
+    // another operation
     let (_, index) = index(
         "VAR_GLOBAL CONSTANT
             five : UDINT := 5;
             ten : UDINT := 10;
+        END_VAR
+
+        VAR_GLOBAL
             last : LINT := five - ten;
             parenthesized : LINT := (five - ten);
             operand : LINT := five - ten + 20;
@@ -872,9 +876,10 @@ fn constant_of_a_subrange_type_is_cut_to_the_base_type() {
     );
 
     // WHEN compile-time evaluation is applied
-    let (index, _) = evaluate_constants(index);
+    let (index, unresolvable) = evaluate_constants(index);
 
     // THEN the constants and their readers have the value that the base type keeps
+    debug_assert_eq!(EMPTY, unresolvable);
     let value = |name| find_constant_value(&index, name).and_then(AstNode::get_literal_integer_value);
     assert_eq!(Some(44), value("named"));
     assert_eq!(Some(255), value("anonymous"));

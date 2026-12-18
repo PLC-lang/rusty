@@ -1,5 +1,6 @@
 // RUN: %COMPILE %s && %RUN | %CHECK %s
 // A negative result of unsigned operands in the initializer of a variable has the value that it has in a statement.
+// In an array element, only the last operation has that value.
 VAR_GLOBAL
     difference : UDINT := UDINT#0 - UDINT#1;
     quotient : LINT := (UDINT#0 - UDINT#1) / UDINT#2;
