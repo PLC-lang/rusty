@@ -967,7 +967,7 @@ fn evaluate_binary_expression(
     let id = initial.get_id();
     let eval_left = evaluate_operand(left, scope, index, lhs)?;
 
-    // Short-circuit on a known boolean LHS — applies equally to AND/AND_THEN
+    // Short-circuit on a known boolean LHS, this applies equally to AND/AND_THEN
     // and OR/OR_ELSE. Side-stepping the RHS in const-eval prevents spurious
     // errors like a div-by-zero on the unreachable side of `FALSE AND_THEN ...`.
     if let Some(left_node) = eval_left.as_ref() {

@@ -121,7 +121,18 @@ VAR_GLOBAL
 END_VAR
 ```
 
-The elements of an array initializer are computed like constants and are never rejected. Only the last operation of an element wraps as in the body, so an element can differ from the same expression in the body when one of its operands is out of range.
+The elements of an array initializer are computed like constants, with the full value of each operation, and are never rejected. A negative result of two unsigned operands in the last operation of an element is cut to the type of that operation. As a result, an element can differ from the same expression in the body, and from the initial value of a variable that is not an array:
+
+```iecst
+VAR_GLOBAL CONSTANT
+    big: UDINT := 4000000000;
+END_VAR
+
+VAR_GLOBAL
+    sum: LINT := big + big;                     (* 3705032704, as in the body *)
+    sums: ARRAY[0..0] OF LINT := [big + big];   (* 8000000000 *)
+END_VAR
+```
 
 A variable without an initial value is not undefined. It gets the initial value of its type if the type has one, and zero otherwise: `0` for numbers, `FALSE` for `BOOL`, the empty string for text, and the same rule for every element of an array and every member of a struct.
 
