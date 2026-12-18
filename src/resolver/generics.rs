@@ -407,17 +407,62 @@ pub(crate) fn get_generic_candidate<'idx>(
     };
 
     //If generic add a generic annotation
-    if let Some(DataTypeInformation::Generic { generic_symbol, .. }) = candidate {
+    if let Some(DataTypeInformation::Generic { generic_symbol, nature, .. }) = candidate {
         let statement = match statement.get_stmt() {
             //The right side of the assignment is the source of truth
             AstStatement::Assignment(data) => &data.right,
             _ => statement,
         };
         //Find the statement's type
-        annotations.get_type(statement, index).map(|it| (generic_symbol.as_str(), it.get_name()))
+        let inferred = annotations.get_type(statement, index)?;
+        // Arithmetic on bit strings is inferred as a signed integer. For an
+        // ANY_BIT generic keep the bit strings' width, not the integer
+        // result's nature (which would make ROL/ROR fall back to BOOL).
+        let resolved = if *nature == TypeNature::Bit
+            && inferred.get_type_information().is_int()
+            && !inferred.has_nature(TypeNature::Bit, index)
+        {
+            widest_bit_string_operand(annotations, index, statement).unwrap_or(inferred)
+        } else {
+            inferred
+        };
+        Some((generic_symbol.as_str(), resolved.get_name()))
     } else {
         None
     }
+}
+
+/// The widest bit-string type among the operands of an integer expression over bit strings.
+/// The arithmetic promotes `BYTE`/`WORD` operands to a signed integer, but the value's width
+/// originates from a bit-string operand anywhere in the expression, so an `ANY_BIT` generic
+/// argument keeps that width — whether the bit string is the left operand (`ROR(b,3) - 1`),
+/// the right one (`1 - ROR(b,3)`) or buried in a chain (`ROR(b,3) - 1 - 1`). Returns `None`
+/// if the expression has no bit-string operand.
+fn widest_bit_string_operand<'idx>(
+    annotations: &'idx (dyn AnnotationMap + 'idx),
+    index: &'idx Index,
+    statement: &AstNode,
+) -> Option<&'idx DataType> {
+    let own_type = annotations.get_type(statement, index)?;
+    if own_type.has_nature(TypeNature::Bit, index) {
+        return Some(own_type);
+    }
+    let (left, right) = match statement.get_stmt() {
+        AstStatement::BinaryExpression(binary) => (Some(&binary.left), Some(&binary.right)),
+        AstStatement::UnaryExpression(unary) => (Some(&unary.value), None),
+        AstStatement::ParenExpression(inner) => (Some(inner), None),
+        _ => return None,
+    };
+    [left, right]
+        .into_iter()
+        .flatten()
+        .filter_map(|operand| widest_bit_string_operand(annotations, index, operand))
+        .fold(None, |wider: Option<&'idx DataType>, ty| {
+            Some(match wider {
+                Some(previous) => typesystem::get_bigger_type(previous, ty, index),
+                None => ty,
+            })
+        })
 }
 
 /// Takes the generic signature of a function and resolves it to its specific types according to

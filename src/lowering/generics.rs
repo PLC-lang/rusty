@@ -304,7 +304,8 @@ impl GenericLowerer {
             // validator performed against the first pass's resolved type hint pre-refactor.
             let mut diagnostics = Vec::new();
             for (param_type, arg) in &pairs {
-                let Some((symbol, _)) = get_generic_candidate(index, annotations, param_type, arg) else {
+                let Some((symbol, candidate)) = get_generic_candidate(index, annotations, param_type, arg)
+                else {
                     continue;
                 };
                 let Some(binding) = generics.iter().find(|it| it.name == symbol) else { continue };
@@ -313,6 +314,16 @@ impl GenericLowerer {
                     _ => *arg,
                 };
                 let Some(actual) = annotations.get_type(value, index) else { continue };
+                // `candidate` is the type the derivation used for this argument. It matches the
+                // annotation except when `get_generic_candidate` recovered a bit-string operand's
+                // width from arithmetic over it (the annotation is then the promoted integer);
+                // check the nature against that recovered type, so the monomorphization it
+                // parameterizes isn't rejected.
+                let actual = if actual.get_name() != candidate {
+                    index.find_effective_type_by_name(candidate).unwrap_or(actual)
+                } else {
+                    actual
+                };
                 let hint = generic_map
                     .get(symbol)
                     .and_then(|ty| index.find_effective_type_by_name(ty.derived_type()))
