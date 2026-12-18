@@ -388,7 +388,7 @@ fn unresolved_constant_diagnostic_message(variable: &Variable, type_name: &str) 
     }
 }
 
-/// the integer operations in the initializer of a constant have a constant value
+/// the last integer operation in the initializer of a constant has a constant value
 fn validate_constant_operations<T: AnnotationMap>(
     validator: &mut Validator,
     variable: &Variable,
