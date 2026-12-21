@@ -158,7 +158,7 @@ An argument that is a VLA parameter of the caller already has a struct. The call
   %call = call i32 @sum(ptr %deref)
 ```
 
-The structs `__forward_values` and `__sum_values` are two types with the same layout, because validation accepts the call only when the element type and the dimension count agree.
+The structs `__forward_values` and `__sum_values` are two types with the same layout, because validation accepts the call only when the element type and the dimension count agree. The dereferenced pointer to a VLA (`target^` with `target: POINTER TO ARRAY[*] OF DINT`) is passed on in the same way.
 
 A call of a function block builds the struct in the same way. It has no parameter to pass, so it stores the address of a struct in the `VAR_IN_OUT` member of the instance before the call. The instance keeps that address after the call, so the struct cannot be in a slot that the next run of the same call statement fills again: the call copies it to a third slot that it allocates at the position of the call. For an instance `f` of a function block `fb` whose only parameter is `a: ARRAY[*] OF DINT`, the call `f(arr)` ends with:
 
@@ -227,8 +227,10 @@ The validator keeps VLAs to the places where a struct of caller-owned storage ma
 
 A named type such as `TYPE AnyLength: ARRAY[*] OF DINT; END_TYPE` is a VLA wherever it is used, so the same rules apply to a variable of that type. The resolver lists the helper types of a named VLA type as dependencies of the unit, because no variable declaration leads to them when no parameter uses the type.
 
+A pointer to a VLA (`POINTER TO ARRAY[*] OF DINT`, `REF_TO ARRAY[*] OF DINT`) points to the struct, not to the array. The dereferenced pointer is a VLA: `target^[i]` and `UPPER_BOUND(target^, 1)` read through the struct, and `sum(target^)` passes it on. The pointer has the lifetime of the struct it points to.
+
 > [!WARNING]
-> The validator does not report a VLA as the target of a pointer or of a `REFERENCE TO`. The declaration compiles, but no value can be bound to such a pointer and an access through it fails in codegen.
+> A pointer to a VLA is only partly validated. `target := ADR(values)` binds it without a check, and `target := REF(values)` gets the warning E090 (`Pointers REF_TO ARRAY[*] OF DINT and __sum_values have different types` for the parameter `values` of `sum`), because the two VLA types have two names. The address of a fixed array is accepted in the same way, although no struct exists for it, and a bound read through such a pointer returns a random value. A `REFERENCE TO ARRAY[*]` can be declared but not bound: `r REF= values` is an invalid assignment (E037).
 
 At a call, the argument is a fixed array or a VLA parameter of the caller, and it must match the parameter in element type and dimension count. The two element types are declared in two places and can have two names, such as `__main_names_` and `__MyFunc_Elements_` for two inline `STRING[255]`, so the validator compares their representation: aliases and subranges count as their base type, two strings agree in encoding and length, two arrays in bounds and element type, and two pointers in their target type. Every other pair must be the same type. `sum(ints)` with an `INT` array, `sum(grid)` with a two-dimensional array, and an `ARRAY[0..1] OF STRING[10]` for an `ARRAY[*] OF STRING[255]` are invalid assignments (E037), reported with the array types in the message. Inside a body, a VLA cannot be assigned to another VLA or to a fixed array (E037).
 

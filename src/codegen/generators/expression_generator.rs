@@ -3241,19 +3241,14 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
     fn generate_element_pointer_for_vla(
         &self,
         reference: ExpressionValue<'ink>,
-        reference_annotation: &StatementAnnotation,
+        reference_type: &DataType,
         access: &AstNode,
     ) -> Result<PointerValue<'ink>, CodegenError> {
         let builder = &self.llvm.builder;
 
-        let StatementAnnotation::Variable { resulting_type: reference_type, .. } = reference_annotation
-        else {
-            unreachable!();
-        };
-
         let struct_ptr = reference.get_basic_value_enum().into_pointer_value();
 
-        let type_ = self.index.get_type_information_or_void(reference_type);
+        let type_ = reference_type.get_type_information();
         let vla_struct_type = self.llvm_index.get_associated_type(type_.get_name())?;
 
         let arr_ptr_gep =
@@ -3386,10 +3381,11 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
 
             // `base[idx]`
             (ReferenceAccess::Index(array_idx), Some(base)) => {
-                if self.annotations.get_type_or_void(base, self.index).is_vla() {
+                let base_type = self.annotations.get_type_or_void(base, self.index);
+                if base_type.is_vla() {
                     let value = self.generate_element_pointer_for_vla(
                         self.generate_expression_value(base)?,
-                        self.annotations.get(base).expect(""),
+                        base_type,
                         array_idx.as_ref(),
                     )?;
                     let pointee = {
