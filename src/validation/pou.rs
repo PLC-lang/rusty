@@ -13,9 +13,10 @@ use super::{
 use crate::resolver::{AnnotationMap, StatementAnnotation};
 
 pub fn visit_pou<T: AnnotationMap>(validator: &mut Validator, pou: &Pou, context: &ValidationContext<'_, T>) {
+    validate_return_type(validator, pou, context);
+
     if !pou.linkage.is_external_or_included() && !pou.kind.is_generated() {
         validate_pou(validator, pou);
-        validate_return_type(validator, pou, context);
         validate_interface_impl(validator, context, pou);
         validate_base_class(validator, context, pou);
         validate_methods_overrides(validator, context, pou.id, &pou.name, &pou.name_location);
@@ -384,6 +385,7 @@ pub fn visit_interface<T: AnnotationMap>(
         }
     });
     validate_methods_overrides(validator, context, interface.id, name, location);
+    interface.methods.iter().for_each(|method| validate_return_type(validator, method, context));
     property::validate_properties_in_interfaces(validator, context, interface);
 }
 

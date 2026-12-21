@@ -1,7 +1,7 @@
 // RUN: not %COMPILE --error-format clang %s 2>&1 | %CHECK %s
 // RUN: not %COMPILE --error-format clang %s 2>&1 | grep -c "error\[" | FileCheck-21 --check-prefix=COUNT %s
 
-// COUNT: 5
+// COUNT: 7
 
 // A Variable Length Array borrows the array of a caller. A return value and an element of an
 // array have no caller that passes an array.
@@ -15,6 +15,16 @@ END_FUNCTION
 // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:26:{{.*}}error[E044]: Variable Length Arrays are not allowed to be defined as a return type
 FUNCTION returns_named : AnyLength
 END_FUNCTION
+
+// CHECK-DAG: {{.*}}.st:[[@LINE+1]]:40:{{.*}}error[E044]: Variable Length Arrays are not allowed to be defined as a return type
+{external} FUNCTION returns_external : ARRAY[*] OF DINT
+END_FUNCTION
+
+INTERFACE Returning
+    // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:22:{{.*}}error[E044]: Variable Length Arrays are not allowed to be defined as a return type
+    METHOD returns : ARRAY[*] OF DINT
+    END_METHOD
+END_INTERFACE
 
 FUNCTION_BLOCK Block
     // CHECK-DAG: {{.*}}.st:[[@LINE+1]]:22:{{.*}}error[E044]: Variable Length Arrays are not allowed to be defined as a return type
