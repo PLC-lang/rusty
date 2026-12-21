@@ -68,6 +68,8 @@ Pre-processing fixes this before indexing starts. It walks each unit, turns ever
 
 The same happens to pointers (`REF_TO INT`) and to the type parameters of generic functions (`__ADD__T` for parameter `T` of `ADD`).
 
+A generated type can contain an inline type of its own, such as the struct member `deep: STRUCT ... END_STRUCT` inside the inline struct of the member `inner` of `Outer`. Pre-processing repeats the step for the types it generated until no inline type is left, with the generated name as the container: `__Outer_inner`, then `____Outer_inner_deep`.
+
 A generated type takes the linkage of its container. The parameter types of a method declared in an interface from an include file are therefore only declared, like the types of an included or `{external}` POU, and only the object built from the declaring unit defines their constructors.
 
 Pre-processing also gives enum variants explicit values. `TYPE Speed: (Slow, Normal, Fast := 10); END_TYPE` becomes `Slow := 0, Normal := Speed#Slow + 1, Fast := 10`.

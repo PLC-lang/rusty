@@ -63,10 +63,11 @@ pub fn pre_process(unit: &mut CompilationUnit, mut id_provider: IdProvider) {
     // inside a STRUCT). Creates the backing __PI_* global and sets the member's initializer.
     process_struct_hardware_variables(unit, &mut id_provider, &mut known_hw_globals);
 
-    //process all variables in dataTypes
-    let mut new_types = vec![];
-    for dt in unit.user_types.iter_mut() {
-        {
+    //process all variables in dataTypes, a new type can have members that need a type of their own
+    let mut unprocessed_types = std::mem::take(&mut unit.user_types);
+    while !unprocessed_types.is_empty() {
+        let mut new_types = vec![];
+        for dt in unprocessed_types.iter_mut() {
             match &mut dt.data_type {
                 DataType::StructType { name, variables, .. } => {
                     let name: &str = name.as_ref().map(|it| it.as_str()).unwrap_or("undefined");
@@ -167,8 +168,9 @@ pub fn pre_process(unit: &mut CompilationUnit, mut id_provider: IdProvider) {
                 _ => {}
             }
         }
+        unit.user_types.append(&mut unprocessed_types);
+        unprocessed_types = new_types;
     }
-    unit.user_types.append(&mut new_types);
 }
 
 fn process_pou_variables(pou: &mut Pou, user_types: &mut Vec<UserTypeDeclaration>) {
