@@ -1,7 +1,7 @@
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
 use inkwell::{
     context::Context,
-    types::{FloatType, IntType},
+    types::{BasicTypeEnum, FloatType, IntType},
     values::{ArrayValue, BasicValueEnum, FloatValue, IntValue, PointerValue},
 };
 use plc_source::source_location::SourceLocation;
@@ -417,7 +417,7 @@ impl<'ctx, 'cast> Castable<'ctx, 'cast> for PointerValue<'ctx> {
 
                 // create a pointer to the generated StructValue
                 let struct_ptr =
-                    cast_data.llvm.builder.build_alloca(struct_val.get_type(), "vla_struct_ptr")?;
+                    create_entry_local_variable(cast_data, "vla_struct_ptr", struct_val.get_type())?;
                 cast_data.llvm.builder.build_store(struct_ptr, struct_val)?;
                 Ok(struct_ptr.into())
             }
@@ -493,8 +493,7 @@ fn generate_vla_struct<'ctx>(
         unsafe { builder.build_in_bounds_gep(pointee, array_pointer, &[zero, zero], "outer_arr_gep")? };
 
     // -- Generate struct & arr_ptr --
-    let ty = associated_type.into_struct_type();
-    let vla_struct = builder.build_alloca(ty, "vla_struct")?;
+    let vla_struct = create_entry_local_variable(cast_data, "vla_struct", associated_type)?;
 
     let vla_arr_ptr = builder.build_struct_gep(associated_type, vla_struct, 0, "vla_array_gep")?;
 
@@ -519,6 +518,24 @@ fn generate_vla_struct<'ctx>(
     builder.build_store(vla_arr_ptr, arr_gep)?;
 
     builder.build_load(associated_type, vla_struct, "").map_err(Into::into)
+}
+
+/// Allocates a local variable in the entry block of the function the builder is positioned in, a call
+/// in a loop then uses one stack slot for all iterations.
+fn create_entry_local_variable<'ctx>(
+    cast_data: &CastInstructionData<'ctx, '_>,
+    name: &str,
+    data_type: BasicTypeEnum<'ctx>,
+) -> Result<PointerValue<'ctx>, CodegenError> {
+    let function =
+        cast_data.llvm.builder.get_insert_block().and_then(|block| block.get_parent()).ok_or_else(|| {
+            CodegenError::new(
+                "Cannot create a local variable outside of a function",
+                SourceLocation::internal(),
+            )
+        })?;
+
+    cast_data.llvm.create_entry_local_variable(function, name, &data_type)
 }
 
 impl<'ctx, 'cast> Promotable<'ctx, 'cast> for IntValue<'ctx> {

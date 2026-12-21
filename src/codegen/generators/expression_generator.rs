@@ -1366,9 +1366,9 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
             let target_type_info = self.index.find_elementary_pointer_type(&hint.information);
 
             if target_type_info.is_vla() {
-                // XXX: Calling `cast_if_needed` will result in an `alloca` call for EVERY function call.
-                // LLVM might be able to optimize it away but ideally we find a solution for this at some
-                // point? For a more in-depth description see the `pass` function in `vla_adr.rs`
+                // XXX: Calling `cast_if_needed` allocates stack slots in the entry block for EVERY call
+                // site. LLVM might be able to optimize them away but ideally we find a solution for this at
+                // some point? For a more in-depth description see the `pass` function in `vla_adr.rs`
                 return cast_if_needed!(
                     self,
                     hint,

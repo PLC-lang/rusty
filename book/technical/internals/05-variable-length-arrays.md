@@ -149,7 +149,7 @@ The caller allocates the VLA struct on its stack when a fixed-array argument has
 The same call with `small` stores `[i32 0, i32 2]`. The callee only ever sees the struct, so `sum` compiles once and runs on both arrays.
 
 > [!NOTE]
-> **Developer note.** Every call allocates a fresh struct, and the value is copied once more into a second stack slot before the call (`%vla_struct` then `%vla_struct_ptr`). A loop that calls `sum` a thousand times performs a thousand allocations; the optimizer removes most of them. Without optimization (`-Onone`) each allocation stays until the caller returns, so a loop with some hundred thousand such calls exhausts the stack. The wrap is done by the argument generator, for the arguments of functions and methods and for the `VAR_IN_OUT` of a function block.
+> **Developer note.** Each call site has two stack slots: the struct is built in the first (`%vla_struct`) and copied to the second (`%vla_struct_ptr`), whose address the callee gets. Both slots are allocated in the entry block of the caller, so a call in a loop uses the same slots in every iteration, also without optimization (`-Onone`). The body of `main` is one block, which is why the `alloca` instructions of the example stand next to the call. The wrap is done by the argument generator, for the arguments of functions and methods and for the `VAR_IN_OUT` of a function block.
 
 An argument that is a VLA parameter of the caller already has a struct. The caller copies that struct to a slot of its own and passes the address of the copy, so the callee sees the bounds and the elements of the original array. For a function `forward` with the parameter `values: ARRAY[*] OF DINT`, the call `sum(values)` is:
 
