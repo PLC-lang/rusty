@@ -7,6 +7,7 @@ TYPE Outer : STRUCT
         deep : STRUCT
             name : STRING[20] := 'deep';
             kind : (low, mid := 4, high) := mid;
+            input AT %IX1.2 : BOOL;
         END_STRUCT;
     END_STRUCT;
     direct : (off, on) := on;
@@ -35,4 +36,8 @@ FUNCTION main
     // CHECK: 4 5 1
     printf('%d %d$N', holder.inline.deep.values[1], holder.inline.deep.values[2]);
     // CHECK: 5 6
+
+    outer.inner.deep.input := TRUE;
+    printf('%d$N', outer.inner.deep.input);
+    // CHECK: 1
 END_FUNCTION
