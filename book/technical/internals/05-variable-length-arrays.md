@@ -149,7 +149,18 @@ The caller allocates the VLA struct on its stack when a fixed-array argument has
 The same call with `small` stores `[i32 0, i32 2]`. The callee only ever sees the struct, so `sum` compiles once and runs on both arrays.
 
 > [!NOTE]
-> **Developer note.** Every call allocates a fresh struct, and the value is copied once more into a second stack slot before the call (`%vla_struct` then `%vla_struct_ptr`). A loop that calls `sum` a thousand times performs a thousand allocations; the optimizer removes most of them. The wrap is done by the argument generator for functions and methods.
+> **Developer note.** Every call allocates a fresh struct, and the value is copied once more into a second stack slot before the call (`%vla_struct` then `%vla_struct_ptr`). A loop that calls `sum` a thousand times performs a thousand allocations; the optimizer removes most of them. The wrap is done by the argument generator, for the arguments of functions and methods and for the `VAR_IN_OUT` of a function block.
+
+A call of a function block builds the struct in the same way. It has no parameter to pass, so it stores the address of the struct in the `VAR_IN_OUT` member of the instance before the call:
+
+```llvm
+  %0 = getelementptr inbounds %fb, ptr %f, i32 0, i32 1
+  ...
+  store ptr %vla_struct_ptr, ptr %0, align 8
+  call void @fb(ptr %f)
+```
+
+The struct is in the stack frame of the caller. A method or an action that reads the parameter after that caller has returned reads a pointer that is no longer valid, also when the array itself still exists.
 
 ### Element access
 
@@ -200,9 +211,6 @@ No bounds check is generated for an element access; an index outside the passed 
 ## Validation
 
 The validator keeps VLAs to the places where a struct of caller-owned storage makes sense. A VLA is accepted as `VAR_INPUT {ref}`, `VAR_OUTPUT`, or `VAR_IN_OUT` of a function or method, and as `VAR_IN_OUT` of a function block. Every other block of a function, a method, or a function block is rejected with E044, `Variable Length Arrays are not allowed to be defined as Local variables inside a Function`. E044 also rejects a VLA in a program, a global VLA, and a VLA that is a member of a struct. A by-value `VAR_INPUT` without `{ref}` in a function is only the warning E047, `Variable Length Arrays are always by-ref, even when declared in a by-value block`; the parameter is still passed as a pointer to the struct.
-
-> [!WARNING]
-> The accepted `VAR_IN_OUT` of a function block is unsafe today: the caller stores the bare array address into the parameter instead of the wrapped struct, and the function block then reads that address as a struct.
 
 At a call, the argument must match the parameter in element type and dimension count. `sum(ints)` with an `INT` array and `sum(grid)` with a two-dimensional array are invalid assignments (E037), reported with the array types in the message. Inside a body, a VLA cannot be assigned to another VLA (E037).
 
