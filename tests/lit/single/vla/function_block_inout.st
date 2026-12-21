@@ -1,6 +1,7 @@
 // RUN: %COMPILE %s && %RUN | %CHECK %s
 // A function block receives a variable length array VAR_IN_OUT with the bounds and the data of
-// the array the caller passed. The body, a method, an action, and a child block access it.
+// the array the caller passed. The body, a method, an action, and a child block access it. The
+// array can be a member or a VAR_IN_OUT of the calling function block.
 FUNCTION_BLOCK Parent
     VAR_IN_OUT
         values : ARRAY[*] OF DINT;
@@ -31,6 +32,21 @@ FUNCTION_BLOCK Grid
     cells[LOWER_BOUND(cells, 1), UPPER_BOUND(cells, 2)] := 5;
 END_FUNCTION_BLOCK
 
+FUNCTION_BLOCK Caller
+    VAR
+        own : ARRAY[10..12] OF DINT := [1, 2, 3];
+        callee : Parent;
+    END_VAR
+    VAR_IN_OUT
+        passed : ARRAY[5..6] OF DINT;
+    END_VAR
+
+    callee(own);
+    printf('%d %d$N', callee.first(), own[12]);
+    callee(passed);
+    printf('%d$N', callee.first());
+END_FUNCTION_BLOCK
+
 VAR_GLOBAL
     shared : ARRAY[-1..1] OF DINT := [7, 8, 9];
 END_VAR
@@ -42,6 +58,8 @@ FUNCTION main
         grid : Grid;
         local : ARRAY[2..5] OF DINT := [1, 2, 3, 4];
         table : ARRAY[0..1, 3..4] OF INT;
+        caller : Caller;
+        pair : ARRAY[5..6] OF DINT := [50, 60];
     END_VAR
 
     parent(local);
@@ -67,4 +85,12 @@ FUNCTION main
     // CHECK: grid 0..1, 3..4
     printf('%d$N', table[0, 4]);
     // CHECK: 5
+
+    caller(passed := pair);
+    // CHECK: body 10..12
+    // CHECK: 1 40
+    // CHECK: body 5..6
+    // CHECK: 50
+    printf('%d$N', pair[6]);
+    // CHECK: 40
 END_FUNCTION

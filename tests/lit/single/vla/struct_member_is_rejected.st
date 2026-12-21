@@ -1,6 +1,9 @@
 // RUN: rm -f %t.out
 // RUN: not %COMPILE --error-format clang %s 2>&1 | %CHECK %s
 // RUN: test ! -e %t.out
+// RUN: not %COMPILE --error-format clang %s 2>&1 | grep -c "error\[" | FileCheck-21 --check-prefix=COUNT %s
+
+// COUNT: 4
 
 // A struct has no caller that passes an array, so a Variable Length Array cannot be a member of
 // a struct. This applies to a named struct, to a struct defined in a variable block, to a member

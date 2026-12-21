@@ -163,6 +163,56 @@ mod structs {
     }
 }
 
+mod invalid_location_with_access {
+    use crate::test_utils::tests::parse_and_validate_buffered;
+    use insta::assert_snapshot;
+
+    #[test]
+    fn variable_length_array_is_reported_when_a_body_accesses_it() {
+        let diagnostics = parse_and_validate_buffered(
+            r#"
+            VAR_GLOBAL
+                global : ARRAY[*] OF DINT;
+            END_VAR
+
+            PROGRAM prog
+            VAR
+                in_program : ARRAY[*] OF DINT;
+            END_VAR
+                in_program[0] := global[0];
+            END_PROGRAM
+
+            FUNCTION_BLOCK fb
+            VAR
+                in_block : ARRAY[*] OF DINT;
+            END_VAR
+                in_block[0] := global[0];
+            END_FUNCTION_BLOCK
+            "#,
+        );
+
+        assert_snapshot!(diagnostics, @r"
+        error[E044]: Variable Length Arrays are not allowed to be defined inside a Program
+          ┌─ <internal>:8:17
+          │
+        8 │                 in_program : ARRAY[*] OF DINT;
+          │                 ^^^^^^^^^^ Variable Length Arrays are not allowed to be defined inside a Program
+
+        error[E044]: Variable Length Arrays are not allowed to be defined as Local variables inside a FunctionBlock
+           ┌─ <internal>:15:17
+           │
+        15 │                 in_block : ARRAY[*] OF DINT;
+           │                 ^^^^^^^^ Variable Length Arrays are not allowed to be defined as Local variables inside a FunctionBlock
+
+        error[E044]: VLAs can not be defined as global variables
+          ┌─ <internal>:3:17
+          │
+        3 │                 global : ARRAY[*] OF DINT;
+          │                 ^^^^^^ VLAs can not be defined as global variables
+        ");
+    }
+}
+
 mod function_blocks {
     use crate::test_utils::tests::parse_and_validate_buffered;
 
