@@ -418,11 +418,13 @@ impl TypeAnnotator<'_> {
                 if let Some((key, candidate)) = self.get_generic_candidate(type_name, argument) {
                     generics_candidates.entry(key.to_string()).or_default().push(candidate.to_string());
                 } else {
+                    let (declaring_pou, depth) =
+                        TypeAnnotator::find_declaring_pou_and_depth(self.index, pou_name, parameter);
                     self.annotate_argument(
-                        pou_name,
+                        declaring_pou,
                         argument,
                         type_name,
-                        0,
+                        depth,
                         parameter.get_location_in_parent() as usize,
                     );
                 }
@@ -519,11 +521,8 @@ impl TypeAnnotator<'_> {
                 }
 
                 None => {
-                    // an inherited parameter is a member of the POU that declares it
                     let (declaring_pou, depth) =
-                        TypeAnnotator::find_pou_member_and_depth(self.index, pou_name, parameter.get_name())
-                            .and_then(|(member, depth)| member.get_qualifier().zip(Some(depth)))
-                            .unwrap_or((pou_name, 0));
+                        TypeAnnotator::find_declaring_pou_and_depth(self.index, pou_name, parameter);
                     let candidate = (
                         argument,
                         parameter_type_name.to_string(),
@@ -621,6 +620,18 @@ impl TypeAnnotator<'_> {
         };
 
         type_name.to_string()
+    }
+
+    /// Returns the POU that declares the given parameter of `pou`, which is a base of `pou` for an
+    /// inherited parameter, along with the inheritance depth between the two.
+    fn find_declaring_pou_and_depth<'a>(
+        index: &'a Index,
+        pou: &'a str,
+        parameter: &VariableIndexEntry,
+    ) -> (&'a str, usize) {
+        TypeAnnotator::find_pou_member_and_depth(index, pou, parameter.get_name())
+            .and_then(|(member, depth)| member.get_qualifier().zip(Some(depth)))
+            .unwrap_or((pou, 0))
     }
 
     /// Finds a member in the specified POU, traversing the inheritance chain if necessary. Returns the

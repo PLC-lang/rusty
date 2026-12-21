@@ -1,6 +1,7 @@
 // RUN: %COMPILE %s && %RUN | %CHECK %s
 // A positional call of a function block passes the inherited parameters first, in the order of
 // their declaration, and binds each argument to the function block that declares the parameter.
+// This also applies to the positional arguments of a call that names its other arguments.
 FUNCTION_BLOCK Grand
     VAR_INPUT
         a : DINT;
@@ -54,4 +55,9 @@ FUNCTION main
     // CHECK: a=5 b=6 c=7
     printf('x=%d y=%d doubled=%d$N', x, y, doubled);
     // CHECK: x=16 y=28 doubled=32
+
+    child(4, x, doubled => doubled, b := 2, other := y, c := 9);
+    // CHECK: a=4 b=2 c=9
+    printf('x=%d y=%d doubled=%d$N', x, y, doubled);
+    // CHECK: x=20 y=30 doubled=40
 END_FUNCTION
