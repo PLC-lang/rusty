@@ -1322,6 +1322,16 @@ fn validate_call_by_ref<T: AnnotationMap>(
     }
 }
 
+/// Returns the type that defines the memory layout of `ty`: a subrange has the layout of its base type.
+fn representation<'idx>(index: &'idx Index, ty: &'idx DataType) -> &'idx DataType {
+    match ty.get_type_information() {
+        DataTypeInformation::SubRange { referenced_type, .. } => {
+            index.get_effective_type_or_void_by_name(referenced_type)
+        }
+        _ => ty,
+    }
+}
+
 /// A parameter that is passed by reference (`VAR_IN_OUT`, a function `VAR_OUTPUT`,
 /// `VAR_INPUT {ref}` or a `REFERENCE TO` type) binds the address of its argument, so implicit
 /// conversions are not possible: the argument must have exactly the parameter's type.
@@ -1384,15 +1394,6 @@ fn validate_by_ref_argument_type<T: AnnotationMap>(
     // is read or written beyond its bounds, a larger or equal-sized one is reinterpreted with
     // byte-order dependent results. Require a representation match: subranges share their
     // intrinsic type's representation and bind in both directions.
-    fn representation<'idx>(index: &'idx Index, ty: &'idx DataType) -> &'idx DataType {
-        match ty.get_type_information() {
-            DataTypeInformation::SubRange { referenced_type, .. } => {
-                index.get_effective_type_or_void_by_name(referenced_type)
-            }
-            _ => ty,
-        }
-    }
-
     if representation(context.index, arg_type).get_name()
         != representation(context.index, param_type).get_name()
     {
@@ -1798,9 +1799,9 @@ pub(super) fn validate_assignment<T: AnnotationMap>(
         let left_type = normalized_left_type_for_assignment(context, left_type, right);
         let right_type = normalized_right_type_for_assignment(context, right_type, right);
 
-        // VLA <- ARRAY assignments are valid when the array is passed to a function expecting a VLA, but
-        // are no longer allowed inside a POU body
-        if left_type.is_vla() && right_type.is_array() && context.is_call() {
+        // VLA <- ARRAY and VLA <- VLA assignments are valid when the argument is passed to a POU
+        // expecting a VLA, but are not allowed inside a POU body
+        if left_type.is_vla() && (right_type.is_array() || right_type.is_vla()) && context.is_call() {
             validate_variable_length_array_assignment(validator, context, location, left_type, right_type);
             return;
         }
@@ -2174,20 +2175,56 @@ fn validate_variable_length_array_assignment<T: AnnotationMap>(
     right_type: &DataType,
 ) {
     let left_inner_type = left_type.get_type_information().get_vla_referenced_type().unwrap();
-    let right_inner_type = right_type.get_type_information().get_inner_array_type_name().unwrap();
-
-    let left_dt = context.index.get_effective_type_or_void_by_name(left_inner_type);
-    let right_dt = context.index.get_effective_type_or_void_by_name(right_inner_type);
+    let right_info = right_type.get_type_information();
+    let right_inner_type =
+        right_info.get_vla_referenced_type().or_else(|| right_info.get_inner_array_type_name()).unwrap();
 
     let left_dims = left_type.get_type_information().get_dimension_count().unwrap();
-    let right_dims = right_type.get_type_information().get_dimension_count().unwrap();
+    let right_dims = right_info.get_dimension_count().unwrap();
 
-    if left_dt != right_dt || left_dims != right_dims {
+    if !have_same_representation(context.index, left_inner_type, right_inner_type) || left_dims != right_dims
+    {
         validator.push_diagnostic(Diagnostic::invalid_assignment(
             &validator.get_type_name_or_slice(right_type),
             &validator.get_type_name_or_slice(left_type),
             location,
         ));
+    }
+}
+
+/// Two types that are declared in different places have different names. They have the same
+/// representation when they are the same type behind aliases and subranges, or when they are
+/// strings, arrays, or pointers of the same shape.
+fn have_same_representation(index: &Index, left: &str, right: &str) -> bool {
+    let left = representation(index, index.get_effective_type_or_void_by_name(left));
+    let right = representation(index, index.get_effective_type_or_void_by_name(right));
+    if left.get_name().eq_ignore_ascii_case(right.get_name()) {
+        return true;
+    }
+
+    match (left.get_type_information(), right.get_type_information()) {
+        (
+            DataTypeInformation::String { size: left_size, encoding: left_encoding, .. },
+            DataTypeInformation::String { size: right_size, encoding: right_encoding, .. },
+        ) => {
+            left_encoding == right_encoding
+                && left_size.as_int_value(index).is_ok_and(|size| right_size.as_int_value(index) == Ok(size))
+        }
+        (
+            DataTypeInformation::Array { inner_type_name: left_inner, dimensions: left_dimensions, .. },
+            DataTypeInformation::Array { inner_type_name: right_inner, dimensions: right_dimensions, .. },
+        ) => {
+            left_dimensions.len() == right_dimensions.len()
+                && left_dimensions.iter().zip(right_dimensions).all(|(left, right)| {
+                    left.get_range(index).is_ok_and(|range| right.get_range(index).ok() == Some(range))
+                })
+                && have_same_representation(index, left_inner, right_inner)
+        }
+        (
+            DataTypeInformation::Pointer { inner_type_name: left_inner, auto_deref: left_deref, .. },
+            DataTypeInformation::Pointer { inner_type_name: right_inner, auto_deref: right_deref, .. },
+        ) => left_deref == right_deref && have_same_representation(index, left_inner, right_inner),
+        _ => false,
     }
 }
 

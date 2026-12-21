@@ -151,6 +151,18 @@ The same call with `small` stores `[i32 0, i32 2]`. The callee only ever sees th
 > [!NOTE]
 > **Developer note.** Every call allocates a fresh struct, and the value is copied once more into a second stack slot before the call (`%vla_struct` then `%vla_struct_ptr`). A loop that calls `sum` a thousand times performs a thousand allocations; the optimizer removes most of them. Without optimization (`-Onone`) each allocation stays until the caller returns, so a loop with some hundred thousand such calls exhausts the stack. The wrap is done by the argument generator, for the arguments of functions and methods and for the `VAR_IN_OUT` of a function block.
 
+An argument that is a VLA parameter of the caller already has a struct. The caller copies that struct to a slot of its own and passes the address of the copy, so the callee sees the bounds and the elements of the original array. For a function `forward` with the parameter `values: ARRAY[*] OF DINT`, the call `sum(values)` is:
+
+```llvm
+  %deref = load ptr, ptr %values, align 8
+  %auto_deref = load %__forward_values, ptr %deref, align 8
+  %vla_struct_ptr = alloca %__forward_values, align 8
+  store %__forward_values %auto_deref, ptr %vla_struct_ptr, align 8
+  %call = call i32 @sum(ptr %vla_struct_ptr)
+```
+
+The structs `__forward_values` and `__sum_values` are two types with the same layout, because validation accepts the call only when the element type and the dimension count agree.
+
 A call of a function block builds the struct in the same way. It has no parameter to pass, so it stores the address of the struct in the `VAR_IN_OUT` member of the instance before the call. For an instance `f` of a function block `fb` whose only parameter is `a: ARRAY[*] OF DINT`, the call `f(arr)` ends with:
 
 ```llvm
@@ -215,7 +227,7 @@ The validator keeps VLAs to the places where a struct of caller-owned storage ma
 > [!WARNING]
 > The validator does not report every other form yet. A VLA as the return type of a function, as the element type of an array, as the target of a pointer, and as a named type of its own gets no diagnostic. These forms fail in codegen, or compile to code that is not usable.
 
-At a call, the argument must match the parameter in element type and dimension count. `sum(ints)` with an `INT` array and `sum(grid)` with a two-dimensional array are invalid assignments (E037), reported with the array types in the message. Inside a body, a VLA cannot be assigned to another VLA (E037).
+At a call, the argument is a fixed array or a VLA parameter of the caller, and it must match the parameter in element type and dimension count. The two element types are declared in two places and can have two names, such as `__main_names_` and `__MyFunc_Elements_` for two inline `STRING[255]`, so the validator compares their representation: aliases and subranges count as their base type, two strings agree in encoding and length, two arrays in bounds and element type, and two pointers in their target type. Every other pair must be the same type. `sum(ints)` with an `INT` array, `sum(grid)` with a two-dimensional array, and an `ARRAY[0..1] OF STRING[10]` for an `ARRAY[*] OF STRING[255]` are invalid assignments (E037), reported with the array types in the message. Inside a body, a VLA cannot be assigned to another VLA or to a fixed array (E037).
 
 An access must use as many indices as the VLA has dimensions (E045), and a literal dimension passed to `LOWER_BOUND` or `UPPER_BOUND` must be between one and the dimension count (E046). A fixed array passed to a bound function fails the generic constraint and is reported against the placeholder type as `cannot assign 'ARRAY[0..2] OF DINT' to 'VARIABLE LENGTH ARRAY'` (E037).
 
