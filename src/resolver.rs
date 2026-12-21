@@ -519,8 +519,18 @@ impl TypeAnnotator<'_> {
                 }
 
                 None => {
-                    let candidate =
-                        (argument, parameter_type_name.to_string(), parameter.get_location_in_parent());
+                    // an inherited parameter is a member of the POU that declares it
+                    let (declaring_pou, depth) =
+                        TypeAnnotator::find_pou_member_and_depth(self.index, pou_name, parameter.get_name())
+                            .and_then(|(member, depth)| member.get_qualifier().zip(Some(depth)))
+                            .unwrap_or((pou_name, 0));
+                    let candidate = (
+                        argument,
+                        parameter_type_name.to_string(),
+                        parameter.get_location_in_parent(),
+                        declaring_pou.to_string(),
+                        depth,
+                    );
                     positional_candidates.push(candidate);
                 }
             }
@@ -537,12 +547,14 @@ impl TypeAnnotator<'_> {
                 }
 
                 let type_name = self.get_vararg_type_name(argument, vararg);
-                positional_candidates.push((argument, type_name, vararg.get_location_in_parent()));
+                let candidate =
+                    (argument, type_name, vararg.get_location_in_parent(), pou_name.to_string(), 0);
+                positional_candidates.push(candidate);
             }
         }
 
-        for (argument, type_name, position) in positional_candidates {
-            self.annotate_argument(pou_name, argument, &type_name, 0, position as usize);
+        for (argument, type_name, position, declaring_pou, depth) in positional_candidates {
+            self.annotate_argument(&declaring_pou, argument, &type_name, depth, position as usize);
         }
 
         generic_candidates
