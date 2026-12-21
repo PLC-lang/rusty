@@ -396,7 +396,7 @@ pub(super) mod signature_validation {
 
     use crate::{
         index::{Index, PouIndexEntry},
-        typesystem::{DataType, DataTypeInformation},
+        typesystem::{DataType, DataTypeInformation, InternalType, StructSource},
     };
 
     pub fn validate_method_signature(
@@ -626,6 +626,27 @@ pub(super) mod signature_validation {
                 (DataTypeInformation::String { .. }, DataTypeInformation::String { .. }) => {
                     self.validate_string_types(l_type_info, r_type_info)
                 }
+                (
+                    DataTypeInformation::Struct {
+                        source:
+                            StructSource::Internal(InternalType::VariableLengthArray {
+                                inner_type_name: l_inner,
+                                ndims: l_dims,
+                            }),
+                        ..
+                    },
+                    DataTypeInformation::Struct {
+                        source:
+                            StructSource::Internal(InternalType::VariableLengthArray {
+                                inner_type_name: r_inner,
+                                ndims: r_dims,
+                            }),
+                        ..
+                    },
+                ) if l_dims == r_dims => self.validate_types(
+                    context.index.get_effective_type_or_void_by_name(l_inner),
+                    context.index.get_effective_type_or_void_by_name(r_inner),
+                ),
                 (
                     DataTypeInformation::SubRange { sub_range: _l_range, .. },
                     DataTypeInformation::SubRange { sub_range: _r_range, .. },

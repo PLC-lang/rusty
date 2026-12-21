@@ -232,6 +232,8 @@ A named type such as `TYPE AnyLength: ARRAY[*] OF DINT; END_TYPE` is a VLA where
 
 At a call, the argument is a fixed array or a VLA parameter of the caller, and it must match the parameter in element type and dimension count. The two element types are declared in two places and can have two names, such as `__main_names_` and `__MyFunc_Elements_` for two inline `STRING[255]`, so the validator compares their representation: aliases and subranges count as their base type, two strings agree in encoding and length, two arrays in bounds and element type, and two pointers in their target type. Every other pair must be the same type. `sum(ints)` with an `INT` array, `sum(grid)` with a two-dimensional array, and an `ARRAY[0..1] OF STRING[10]` for an `ARRAY[*] OF STRING[255]` are invalid assignments (E037), reported with the array types in the message. Inside a body, a VLA cannot be assigned to another VLA or to a fixed array (E037).
 
+The same two-names situation exists between the declarations of one method: an interface, a base, and a child each give an inline `ARRAY[*] OF DINT` parameter a type of its own. The signature check for overrides and implementations (E112) therefore compares two VLA types by dimension count and element type.
+
 An access must use as many indices as the VLA has dimensions (E045), and a literal dimension passed to `LOWER_BOUND` or `UPPER_BOUND` must be between one and the dimension count (E046). A fixed array passed to a bound function fails the generic constraint and is reported against the placeholder type as `cannot assign 'ARRAY[0..2] OF DINT' to 'VARIABLE LENGTH ARRAY'` (E037).
 
 

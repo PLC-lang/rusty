@@ -604,6 +604,113 @@ mod invalid_locations {
     }
 }
 
+mod overrides {
+    use crate::test_utils::tests::parse_and_validate_buffered;
+    use insta::assert_snapshot;
+
+    #[test]
+    fn overridden_method_with_the_same_variable_length_array_parameter_is_valid() {
+        let diagnostics = parse_and_validate_buffered(
+            "
+            INTERFACE Summing
+                METHOD total : DINT
+                    VAR_IN_OUT
+                        values : ARRAY[*] OF DINT;
+                    END_VAR
+                END_METHOD
+            END_INTERFACE
+
+            FUNCTION_BLOCK Base IMPLEMENTS Summing
+                METHOD total : DINT
+                    VAR_IN_OUT
+                        values : ARRAY[*] OF DINT;
+                    END_VAR
+                END_METHOD
+            END_FUNCTION_BLOCK
+
+            FUNCTION_BLOCK Child EXTENDS Base
+                METHOD total : DINT
+                    VAR_IN_OUT
+                        values : ARRAY[*] OF DINT;
+                    END_VAR
+                END_METHOD
+            END_FUNCTION_BLOCK
+            ",
+        );
+
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+    }
+
+    #[test]
+    fn overridden_method_with_a_different_variable_length_array_parameter_is_invalid() {
+        let diagnostics = parse_and_validate_buffered(
+            "
+            FUNCTION_BLOCK Base
+                METHOD total : DINT
+                    VAR_IN_OUT
+                        values : ARRAY[*] OF DINT;
+                        grid : ARRAY[*] OF DINT;
+                    END_VAR
+                END_METHOD
+            END_FUNCTION_BLOCK
+
+            FUNCTION_BLOCK Child EXTENDS Base
+                METHOD total : DINT
+                    VAR_IN_OUT
+                        values : ARRAY[*] OF INT;
+                        grid : ARRAY[*, *] OF DINT;
+                    END_VAR
+                END_METHOD
+            END_FUNCTION_BLOCK
+            ",
+        );
+
+        assert_snapshot!(diagnostics, @r"
+        error[E112]: Derived methods with conflicting signatures, parameters do not match:
+           ┌─ <internal>:12:24
+           │
+        12 │                 METHOD total : DINT
+           │                        ^^^^^ Derived methods with conflicting signatures, parameters do not match:
+
+        note[E118]: Parameter `values` has conflicting type declarations:
+           ┌─ <internal>:5:25
+           │
+         5 │                         values : ARRAY[*] OF DINT;
+           │                         ------ see also
+           ·
+        12 │                 METHOD total : DINT
+           │                        ----- see also
+
+        note[E118]: Type `DINT` declared in `Base.total` but `Child.total` declared type `INT`
+           ┌─ <internal>:3:24
+           │
+         3 │                 METHOD total : DINT
+           │                        ----- see also
+           ·
+        12 │                 METHOD total : DINT
+           │                        ----- see also
+
+        note[E118]: Parameter `grid` has conflicting type declarations:
+           ┌─ <internal>:6:25
+           │
+         6 │                         grid : ARRAY[*] OF DINT;
+           │                         ---- see also
+           ·
+        12 │                 METHOD total : DINT
+           │                        ----- see also
+
+        note[E118]: Type `__Base.total_grid` declared in `Base.total` but `Child.total` declared type `__Child.total_grid`
+           ┌─ <internal>:3:24
+           │
+         3 │                 METHOD total : DINT
+           │                        ----- see also
+           ·
+        12 │                 METHOD total : DINT
+           │                        ----- see also
+        ");
+    }
+}
+
 mod naming {
     use crate::test_utils::tests::parse_and_validate_buffered;
     use insta::assert_snapshot;
