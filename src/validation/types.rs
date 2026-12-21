@@ -68,6 +68,7 @@ pub fn visit_data_type<T: AnnotationMap>(
         DataType::ArrayType { referenced_type, bounds, is_variable_length: false, .. } => {
             visit_data_type_declaration(validator, referenced_type, context);
             validate_array_bounds(validator, bounds, context);
+            validate_element_is_no_vla(validator, referenced_type, location, context);
 
             // Arrays of automatically dereferenced `REFERENCE TO` pointers are not allowed.
             let declaration = referenced_type.as_ref();
@@ -91,6 +92,7 @@ pub fn visit_data_type<T: AnnotationMap>(
         }
         DataType::ArrayType { referenced_type, .. } => {
             visit_data_type_declaration(validator, referenced_type, context);
+            validate_element_is_no_vla(validator, referenced_type, location, context);
 
             // Arrays of automatically dereferenced `REFERENCE TO` pointers are not allowed.
             let declaration = referenced_type.as_ref();
@@ -205,6 +207,24 @@ fn validate_member_is_no_vla<T: AnnotationMap>(
             Diagnostic::new("Variable Length Arrays are not allowed to be defined as members of a struct")
                 .with_error_code("E044")
                 .with_location(&variable.location),
+        );
+    }
+}
+
+/// A Variable Length Array borrows the storage of the array a caller passes, an element has no caller.
+fn validate_element_is_no_vla<T: AnnotationMap>(
+    validator: &mut Validator,
+    element_type: &DataTypeDeclaration,
+    location: &SourceLocation,
+    context: &ValidationContext<T>,
+) {
+    let Some(type_name) = element_type.get_name() else { return };
+
+    if context.index.get_type_information_or_void(type_name).is_vla() {
+        validator.push_diagnostic(
+            Diagnostic::new("Variable Length Arrays are not allowed to be defined as elements of an array")
+                .with_error_code("E044")
+                .with_location(location),
         );
     }
 }

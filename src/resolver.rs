@@ -2074,9 +2074,14 @@ impl<'i> TypeAnnotator<'i> {
                 let ctx = ctx.with_qualifier(name);
                 variables.iter().for_each(|v| self.visit_variable(&ctx, v))
             }
-            DataType::ArrayType { referenced_type, bounds, .. } => {
+            DataType::ArrayType { referenced_type, bounds, is_variable_length, name } => {
                 self.visit_statement(ctx, bounds);
-                self.visit_data_type_declaration(ctx, referenced_type)
+                self.visit_data_type_declaration(ctx, referenced_type);
+
+                // the struct of a variable length array has members that the declaration does not show
+                if let Some(name) = name.as_deref().filter(|_| *is_variable_length) {
+                    self.dependencies.extend(self.get_datatype_dependencies(name, FxIndexSet::default()));
+                }
             }
             DataType::VarArgs { referenced_type: Some(referenced_type), .. } => {
                 self.visit_data_type_declaration(ctx, referenced_type.as_ref())

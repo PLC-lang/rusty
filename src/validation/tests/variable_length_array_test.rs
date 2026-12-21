@@ -522,6 +522,88 @@ mod arguments {
     }
 }
 
+mod invalid_locations {
+    use crate::test_utils::tests::parse_and_validate_buffered;
+    use insta::assert_snapshot;
+
+    #[test]
+    fn variable_length_array_return_type() {
+        let diagnostics = parse_and_validate_buffered(
+            "
+            TYPE AnyLength : ARRAY[*] OF DINT; END_TYPE
+
+            FUNCTION inline : ARRAY[*] OF DINT
+            END_FUNCTION
+
+            FUNCTION named : AnyLength
+            END_FUNCTION
+
+            FUNCTION_BLOCK Block
+                METHOD returns : ARRAY[*] OF DINT
+                END_METHOD
+            END_FUNCTION_BLOCK
+            ",
+        );
+
+        assert_snapshot!(diagnostics, @r"
+        error[E044]: Variable Length Arrays are not allowed to be defined as a return type
+          ┌─ <internal>:4:31
+          │
+        4 │             FUNCTION inline : ARRAY[*] OF DINT
+          │                               ^^^^^^^^^^^^^^^^ Variable Length Arrays are not allowed to be defined as a return type
+
+        error[E044]: Variable Length Arrays are not allowed to be defined as a return type
+          ┌─ <internal>:7:30
+          │
+        7 │             FUNCTION named : AnyLength
+          │                              ^^^^^^^^^ Variable Length Arrays are not allowed to be defined as a return type
+
+        error[E044]: Variable Length Arrays are not allowed to be defined as a return type
+           ┌─ <internal>:11:34
+           │
+        11 │                 METHOD returns : ARRAY[*] OF DINT
+           │                                  ^^^^^^^^^^^^^^^^ Variable Length Arrays are not allowed to be defined as a return type
+        ");
+    }
+
+    #[test]
+    fn variable_length_array_as_array_element() {
+        let diagnostics = parse_and_validate_buffered(
+            "
+            TYPE AnyLength : ARRAY[*] OF DINT; END_TYPE
+            TYPE Rows : ARRAY[0..1] OF AnyLength; END_TYPE
+
+            FUNCTION elements : DINT
+                VAR_IN_OUT
+                    fixed : ARRAY[0..1] OF ARRAY[*] OF DINT;
+                    variable : ARRAY[*] OF AnyLength;
+                END_VAR
+            END_FUNCTION
+            ",
+        );
+
+        assert_snapshot!(diagnostics, @r"
+        error[E044]: Variable Length Arrays are not allowed to be defined as elements of an array
+          ┌─ <internal>:3:18
+          │
+        3 │             TYPE Rows : ARRAY[0..1] OF AnyLength; END_TYPE
+          │                  ^^^^ Variable Length Arrays are not allowed to be defined as elements of an array
+
+        error[E044]: Variable Length Arrays are not allowed to be defined as elements of an array
+          ┌─ <internal>:7:29
+          │
+        7 │                     fixed : ARRAY[0..1] OF ARRAY[*] OF DINT;
+          │                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Variable Length Arrays are not allowed to be defined as elements of an array
+
+        error[E044]: Variable Length Arrays are not allowed to be defined as elements of an array
+          ┌─ <internal>:8:32
+          │
+        8 │                     variable : ARRAY[*] OF AnyLength;
+          │                                ^^^^^^^^^^^^^^^^^^^^^ Variable Length Arrays are not allowed to be defined as elements of an array
+        ");
+    }
+}
+
 mod naming {
     use crate::test_utils::tests::parse_and_validate_buffered;
     use insta::assert_snapshot;

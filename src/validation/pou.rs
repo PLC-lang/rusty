@@ -15,6 +15,7 @@ use crate::resolver::{AnnotationMap, StatementAnnotation};
 pub fn visit_pou<T: AnnotationMap>(validator: &mut Validator, pou: &Pou, context: &ValidationContext<'_, T>) {
     if !pou.linkage.is_external_or_included() && !pou.kind.is_generated() {
         validate_pou(validator, pou);
+        validate_return_type(validator, pou, context);
         validate_interface_impl(validator, context, pou);
         validate_base_class(validator, context, pou);
         validate_methods_overrides(validator, context, pou.id, &pou.name, &pou.name_location);
@@ -321,6 +322,24 @@ fn validate_pou(validator: &mut Validator, pou: &Pou) {
                     .with_location(start_return_type.get_location()),
             )
         }
+    }
+}
+
+/// A Variable Length Array borrows the array of a caller, so a POU cannot return one.
+fn validate_return_type<T: AnnotationMap>(
+    validator: &mut Validator,
+    pou: &Pou,
+    context: &ValidationContext<'_, T>,
+) {
+    let Some(return_type) = &pou.return_type else { return };
+    let Some(type_name) = return_type.get_name() else { return };
+
+    if context.index.get_type_information_or_void(type_name).is_vla() {
+        validator.push_diagnostic(
+            Diagnostic::new("Variable Length Arrays are not allowed to be defined as a return type")
+                .with_error_code("E044")
+                .with_location(return_type.get_location()),
+        );
     }
 }
 
