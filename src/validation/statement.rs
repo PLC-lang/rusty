@@ -2176,8 +2176,7 @@ fn validate_variable_length_array_assignment<T: AnnotationMap>(
 ) {
     let left_inner_type = left_type.get_type_information().get_vla_referenced_type().unwrap();
     let right_info = right_type.get_type_information();
-    let right_inner_type =
-        right_info.get_vla_referenced_type().or_else(|| right_info.get_inner_array_type_name()).unwrap();
+    let right_inner_type = right_info.get_inner_array_type_name().unwrap();
 
     let left_dims = left_type.get_type_information().get_dimension_count().unwrap();
     let right_dims = right_info.get_dimension_count().unwrap();
