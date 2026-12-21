@@ -405,15 +405,22 @@ impl<'ctx, 'cast> Castable<'ctx, 'cast> for PointerValue<'ctx> {
                 source: StructSource::Internal(InternalType::VariableLengthArray { .. }),
                 ..
             } => {
-                // we are dealing with an auto-deref vla parameter: the address of an array becomes a fat
-                // pointer, any other value is loaded and cast
-                let struct_val = if cast_data.value_type.is_array() {
-                    generate_vla_struct(cast_data, self)?
-                } else {
-                    let pointee =
-                        cast_data.llvm_type_index.get_associated_type(cast_data.value_type.get_name())?;
-                    cast_data.llvm.builder.build_load(pointee, self, "auto_deref")?.cast(cast_data)?
-                };
+                // we are dealing with an auto-deref vla parameter: a variable length array already is a
+                // fat pointer and is passed on, the address of an array becomes a fat pointer
+                if cast_data.value_type.is_vla() {
+                    return Ok(self.into());
+                }
+                if !cast_data.value_type.is_array() {
+                    return Err(CodegenError::new(
+                        format!(
+                            "Cannot cast {} to {}",
+                            cast_data.value_type.get_name(),
+                            cast_data.target_type.get_name()
+                        ),
+                        SourceLocation::undefined(),
+                    ));
+                }
+                let struct_val = generate_vla_struct(cast_data, self)?;
 
                 // create a pointer to the generated StructValue
                 let struct_ptr =

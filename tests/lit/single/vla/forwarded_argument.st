@@ -39,6 +39,10 @@ FUNCTION_BLOCK Parent
         total : DINT;
     END_VAR
 
+    METHOD first : DINT
+        first := values[LOWER_BOUND(values, 1)];
+    END_METHOD
+
     total := sum(values);
     printf('parent %d..%d %d$N', LOWER_BOUND(values, 1), UPPER_BOUND(values, 1), total);
 END_FUNCTION_BLOCK
@@ -60,6 +64,18 @@ FUNCTION into_block : DINT
     into_block := parent.total;
 END_FUNCTION
 
+FUNCTION use_stack : DINT
+    VAR
+        noise : ARRAY[0..63] OF LINT;
+        i : DINT;
+    END_VAR
+
+    FOR i := 0 TO 63 DO
+        noise[i] := 16#1111111111111111;
+    END_FOR
+    use_stack := i;
+END_FUNCTION
+
 FUNCTION main
     VAR
         local : ARRAY[2..5] OF DINT := [1, 2, 3, 4];
@@ -75,6 +91,11 @@ FUNCTION main
     child(values := local);
     // CHECK: parent 2..5 6
     // CHECK: child 6
+
+    // the body of the child has returned, the parameter still describes the array of this caller
+    use_stack();
+    printf('%d$N', child.first());
+    // CHECK: 1
 
     printf('%d$N', into_block(local));
     // CHECK: parent 2..5 6

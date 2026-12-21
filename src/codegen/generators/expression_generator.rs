@@ -1707,7 +1707,20 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
                     }
                 } else {
                     let address = self.generate_lvalue(expression)?;
-                    self.generate_variable_length_array_argument(expression, address)?
+                    let argument = self.generate_variable_length_array_argument(expression, address)?;
+
+                    // the instance keeps the address of a struct that was built for the argument, so each
+                    // call needs a struct of its own
+                    if argument == address.as_basic_value_enum() {
+                        argument
+                    } else {
+                        let struct_type = self.llvm_index.get_associated_type(inner_type_name)?;
+                        let struct_value =
+                            builder.build_load(struct_type, argument.into_pointer_value(), "")?;
+                        let call_struct = builder.build_alloca(struct_type, "vla_call_struct")?;
+                        builder.build_store(call_struct, struct_value)?;
+                        call_struct.as_basic_value_enum()
+                    }
                 };
                 builder.build_store(pointer_to_param, generated_exp)?;
             } else {

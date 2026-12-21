@@ -149,30 +149,31 @@ The caller allocates the VLA struct on its stack when a fixed-array argument has
 The same call with `small` stores `[i32 0, i32 2]`. The callee only ever sees the struct, so `sum` compiles once and runs on both arrays.
 
 > [!NOTE]
-> **Developer note.** Each call site has two stack slots: the struct is built in the first (`%vla_struct`) and copied to the second (`%vla_struct_ptr`), whose address the callee gets. Both slots are allocated in the entry block of the caller, so a call in a loop uses the same slots in every iteration, also without optimization (`-Onone`). The body of `main` is one block, which is why the `alloca` instructions of the example stand next to the call. The wrap is done by the argument generator, for the arguments of functions and methods and for the `VAR_IN_OUT` of a function block.
+> **Developer note.** Each call site has two stack slots: the struct is built in the first (`%vla_struct`) and copied to the second (`%vla_struct_ptr`), whose address the callee gets. Both slots are allocated in the entry block of the caller, so a call of a function or a method in a loop uses the same slots in every iteration, also without optimization (`-Onone`). The body of `main` is one block, which is why the `alloca` instructions of the example stand next to the call. The wrap is done by the argument generator, for the arguments of functions and methods and for the `VAR_IN_OUT` of a function block.
 
-An argument that is a VLA parameter of the caller already has a struct. The caller copies that struct to a slot of its own and passes the address of the copy, so the callee sees the bounds and the elements of the original array. For a function `forward` with the parameter `values: ARRAY[*] OF DINT`, the call `sum(values)` is:
+An argument that is a VLA parameter of the caller already has a struct. The caller passes the address it got on to the callee, so the callee sees the bounds and the elements of the original array, and the struct stays in the frame of the POU that built it. For a function `forward` with the parameter `values: ARRAY[*] OF DINT`, the call `sum(values)` is:
 
 ```llvm
   %deref = load ptr, ptr %values, align 8
-  %auto_deref = load %__forward_values, ptr %deref, align 8
-  %vla_struct_ptr = alloca %__forward_values, align 8
-  store %__forward_values %auto_deref, ptr %vla_struct_ptr, align 8
-  %call = call i32 @sum(ptr %vla_struct_ptr)
+  %call = call i32 @sum(ptr %deref)
 ```
 
 The structs `__forward_values` and `__sum_values` are two types with the same layout, because validation accepts the call only when the element type and the dimension count agree.
 
-A call of a function block builds the struct in the same way. It has no parameter to pass, so it stores the address of the struct in the `VAR_IN_OUT` member of the instance before the call. For an instance `f` of a function block `fb` whose only parameter is `a: ARRAY[*] OF DINT`, the call `f(arr)` ends with:
+A call of a function block builds the struct in the same way. It has no parameter to pass, so it stores the address of a struct in the `VAR_IN_OUT` member of the instance before the call. The instance keeps that address after the call, so the struct cannot be in a slot that the next run of the same call statement fills again: the call copies it to a third slot that it allocates at the position of the call. For an instance `f` of a function block `fb` whose only parameter is `a: ARRAY[*] OF DINT`, the call `f(arr)` ends with:
 
 ```llvm
   %0 = getelementptr inbounds %fb, ptr %f, i32 0, i32 1
   ...
-  store ptr %vla_struct_ptr, ptr %0, align 8
+  %vla_call_struct = alloca %__fb_a, align 8
+  store %__fb_a %2, ptr %vla_call_struct, align 8
+  store ptr %vla_call_struct, ptr %0, align 8
   call void @fb(ptr %f)
 ```
 
-The struct is in the stack frame of the caller. A method or an action that reads the parameter after that caller has returned reads a pointer that is no longer valid, also when the array itself still exists.
+Two instances that one call statement binds to two arrays, such as `readers[i](values := rows[i])` in a loop, thus keep their own array. The cost is stack: without optimization each run of such a call statement takes one more struct until the caller returns.
+
+The struct is in the stack frame of the caller. A method or an action that reads the parameter after that caller has returned reads a pointer that is no longer valid, also when the array itself still exists. A forwarded VLA is the exception in the good direction: `SUPER^(values := values)` in the body of a child stores the address that the child got, so the member still points to the struct of the original caller when the child body has returned.
 
 ### Element access
 
