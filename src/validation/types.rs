@@ -1,7 +1,7 @@
 use plc_ast::{
     ast::{
         AstNode, AstStatement, AutoDerefType, DataType, DataTypeDeclaration, PouType, RangeStatement,
-        UserTypeDeclaration,
+        UserTypeDeclaration, Variable,
     },
     literals::AstLiteral,
 };
@@ -61,9 +61,10 @@ pub fn visit_data_type<T: AnnotationMap>(
 
     let context = &context.with_optional_qualifier(data_type.get_name());
     match data_type {
-        DataType::StructType { variables, .. } => {
-            variables.iter().for_each(|v| visit_variable(validator, v, context))
-        }
+        DataType::StructType { variables, .. } => variables.iter().for_each(|variable| {
+            visit_variable(validator, variable, context);
+            validate_member_is_no_vla(validator, variable, context);
+        }),
         DataType::ArrayType { referenced_type, bounds, is_variable_length: false, .. } => {
             visit_data_type_declaration(validator, referenced_type, context);
             validate_array_bounds(validator, bounds, context);
@@ -188,6 +189,23 @@ fn validate_data_type(validator: &mut Validator, data_type: &DataType, location:
                 .with_location(location),
         ),
         _ => {}
+    }
+}
+
+/// A Variable Length Array borrows the storage of the array a caller passes, a struct has no caller.
+fn validate_member_is_no_vla<T: AnnotationMap>(
+    validator: &mut Validator,
+    variable: &Variable,
+    context: &ValidationContext<T>,
+) {
+    let Some(type_name) = variable.data_type_declaration.get_referenced_type() else { return };
+
+    if context.index.get_type_information_or_void(type_name).is_vla() {
+        validator.push_diagnostic(
+            Diagnostic::new("Variable Length Arrays are not allowed to be defined as members of a struct")
+                .with_error_code("E044")
+                .with_location(&variable.location),
+        );
     }
 }
 

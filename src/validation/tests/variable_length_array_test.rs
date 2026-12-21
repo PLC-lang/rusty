@@ -83,6 +83,116 @@ mod program {
     }
 }
 
+mod structs {
+    use crate::test_utils::tests::parse_and_validate_buffered;
+    use insta::assert_snapshot;
+
+    #[test]
+    fn variable_length_array_struct_member() {
+        let diagnostics = parse_and_validate_buffered(
+            r#"
+            TYPE AnyLength : ARRAY[*] OF DINT; END_TYPE
+
+            TYPE Named : STRUCT
+                count : DINT;
+                direct : ARRAY[*] OF DINT;
+                initialized : ARRAY[*] OF DINT := [1, 2];
+                through_type : AnyLength;
+            END_STRUCT END_TYPE
+
+            FUNCTION_BLOCK Holder
+            VAR
+                inline : STRUCT values : ARRAY[*] OF DINT; END_STRUCT;
+            END_VAR
+            END_FUNCTION_BLOCK
+            "#,
+        );
+
+        assert_snapshot!(diagnostics, @r"
+        error[E044]: Variable Length Arrays are not allowed to be defined as members of a struct
+          ┌─ <internal>:6:17
+          │
+        6 │                 direct : ARRAY[*] OF DINT;
+          │                 ^^^^^^ Variable Length Arrays are not allowed to be defined as members of a struct
+
+        error[E044]: Variable Length Arrays are not allowed to be defined as members of a struct
+          ┌─ <internal>:7:17
+          │
+        7 │                 initialized : ARRAY[*] OF DINT := [1, 2];
+          │                 ^^^^^^^^^^^ Variable Length Arrays are not allowed to be defined as members of a struct
+
+        error[E044]: Variable Length Arrays are not allowed to be defined as members of a struct
+          ┌─ <internal>:8:17
+          │
+        8 │                 through_type : AnyLength;
+          │                 ^^^^^^^^^^^^ Variable Length Arrays are not allowed to be defined as members of a struct
+
+        error[E044]: Variable Length Arrays are not allowed to be defined as members of a struct
+           ┌─ <internal>:13:33
+           │
+        13 │                 inline : STRUCT values : ARRAY[*] OF DINT; END_STRUCT;
+           │                                 ^^^^^^ Variable Length Arrays are not allowed to be defined as members of a struct
+        ");
+    }
+
+    #[test]
+    fn variable_length_array_struct_member_access() {
+        let diagnostics = parse_and_validate_buffered(
+            r#"
+            TYPE Named : STRUCT
+                direct : ARRAY[*] OF DINT;
+            END_STRUCT END_TYPE
+
+            FUNCTION main : DINT
+            VAR
+                named : Named;
+            END_VAR
+                named.direct[0] := 1;
+                main := named.direct[0];
+            END_FUNCTION
+            "#,
+        );
+
+        assert_snapshot!(diagnostics, @r"
+        error[E044]: Variable Length Arrays are not allowed to be defined as members of a struct
+          ┌─ <internal>:3:17
+          │
+        3 │                 direct : ARRAY[*] OF DINT;
+          │                 ^^^^^^ Variable Length Arrays are not allowed to be defined as members of a struct
+        ");
+    }
+}
+
+mod function_blocks {
+    use crate::test_utils::tests::parse_and_validate_buffered;
+
+    #[test]
+    fn variable_length_array_inout_is_accessible_outside_of_the_body() {
+        let diagnostics = parse_and_validate_buffered(
+            r#"
+            FUNCTION_BLOCK Parent
+            VAR_IN_OUT
+                arr : ARRAY[*] OF DINT;
+            END_VAR
+                METHOD first : DINT
+                    first := arr[0];
+                END_METHOD
+            END_FUNCTION_BLOCK
+
+            ACTION Parent.reset
+                arr[0] := 0;
+            END_ACTION
+
+            FUNCTION_BLOCK Child EXTENDS Parent
+                arr[1] := 1;
+            END_FUNCTION_BLOCK
+            "#,
+        );
+
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+    }
+}
+
 mod access {
     use crate::test_utils::tests::parse_and_validate_buffered;
     use insta::assert_snapshot;

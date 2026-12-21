@@ -199,10 +199,10 @@ No bounds check is generated for an element access; an index outside the passed 
 
 ## Validation
 
-The validator keeps VLAs to the places where a struct of caller-owned storage makes sense. A VLA is accepted as `VAR_INPUT {ref}`, `VAR_OUTPUT`, or `VAR_IN_OUT` of a function or method, and as `VAR_IN_OUT` of a function block. Every other block of a function or a method is rejected with E044, `Variable Length Arrays are not allowed to be defined as Local variables inside a Function`. A by-value `VAR_INPUT` without `{ref}` in a function is only the warning E047, `Variable Length Arrays are always by-ref, even when declared in a by-value block`; the parameter is still passed as a pointer to the struct.
+The validator keeps VLAs to the places where a struct of caller-owned storage makes sense. A VLA is accepted as `VAR_INPUT {ref}`, `VAR_OUTPUT`, or `VAR_IN_OUT` of a function or method, and as `VAR_IN_OUT` of a function block. Every other block of a function, a method, or a function block is rejected with E044, `Variable Length Arrays are not allowed to be defined as Local variables inside a Function`. E044 also rejects a VLA in a program, a global VLA, and a VLA that is a member of a struct. A by-value `VAR_INPUT` without `{ref}` in a function is only the warning E047, `Variable Length Arrays are always by-ref, even when declared in a by-value block`; the parameter is still passed as a pointer to the struct.
 
 > [!WARNING]
-> Three more forms never reach validation. A global VLA, a VLA anywhere in a program, and a VLA in a function block outside `VAR_IN_OUT` abort the resolver with `internal error: entered unreachable code`, so their E044 is never printed. The accepted `VAR_IN_OUT` of a function block is unsafe today as well: the caller stores the bare array address into the parameter instead of the wrapped struct, and the body then reads that address as a struct.
+> The accepted `VAR_IN_OUT` of a function block is unsafe today: the caller stores the bare array address into the parameter instead of the wrapped struct, and the function block then reads that address as a struct.
 
 At a call, the argument must match the parameter in element type and dimension count. `sum(ints)` with an `INT` array and `sum(grid)` with a two-dimensional array are invalid assignments (E037), reported with the array types in the message. Inside a body, a VLA cannot be assigned to another VLA (E037).
 
