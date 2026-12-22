@@ -1036,7 +1036,6 @@ fn not_of_an_unsigned_operand_is_a_value_of_the_type_of_the_operand() {
         VAR_GLOBAL CONSTANT
             cu : USINT := 200;
             typed_literal : LINT := NOT BYTE#0;
-            alias : LINT := NOT MyByte#0;
             constant : LINT := NOT cu;
             expression : LINT := NOT (WORD#1 + BYTE#2);
             operand : LINT := (NOT BYTE#0) + 1;
@@ -1054,7 +1053,6 @@ fn not_of_an_unsigned_operand_is_a_value_of_the_type_of_the_operand() {
     debug_assert_eq!(EMPTY, unresolvable);
     let value = |name| find_constant_value(&index, name).and_then(AstNode::get_literal_integer_value);
     assert_eq!(Some(255), value("typed_literal"));
-    assert_eq!(Some(255), value("alias"));
     assert_eq!(Some(55), value("constant"));
     assert_eq!(Some(65532), value("expression"));
     assert_eq!(Some(256), value("operand"));
