@@ -15,7 +15,9 @@ use crate::{
         const_expressions::{ConstExpression, ConstId, InitData, UnresolvableKind},
         Index, VariableIndexEntry,
     },
-    resolver::{get_binary_operation_type, get_direct_access_type, get_int_type_name_for, get_literal_operand_type},
+    resolver::{
+        get_binary_operation_type, get_direct_access_type, get_int_type_name_for, get_literal_operand_type,
+    },
     typesystem::{
         get_negated_type, integer_bits_hold, DataType, DataTypeInformation, StringEncoding, BOOL_TYPE,
         VOID_TYPE,
@@ -532,8 +534,8 @@ fn integer_complement(value: i128, operand_type: Option<&DataTypeInformation>) -
 }
 
 /// Returns the type in which the generated code computes the integer `expression`, by the rules of the
-/// annotator, which runs after the evaluation. An expression that is not made of integer literals, constants and
-/// their operators gives `None`.
+/// annotator, which runs after the evaluation. An expression that is not made of integer literals, constants,
+/// direct accesses and their operators gives `None`.
 fn find_integer_type<'i>(
     expression: &AstNode,
     scope: Option<&str>,
@@ -550,8 +552,17 @@ fn find_integer_type<'i>(
             base: Some(type_name),
         }) => index.find_effective_type_by_name(type_name.get_flat_reference_name()?),
         AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(reference), base }) => {
-            let name = reference.get_flat_reference_name()?;
-            let variable = find_member_variable(base.as_deref(), name, scope, index)?;
+            let type_name = match reference.get_stmt() {
+                AstStatement::DirectAccess(DirectAccess { access, .. }) => get_direct_access_type(access),
+                _ => {
+                    let name = reference.get_flat_reference_name()?;
+                    find_member_variable(base.as_deref(), name, scope, index)?.get_type_name()
+                }
+            };
+            index.find_effective_type_by_name(type_name)
+        }
+        AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Global(reference), .. }) => {
+            let variable = index.find_global_variable(reference.get_flat_reference_name()?)?;
             index.find_effective_type_by_name(variable.get_type_name())
         }
 
@@ -889,13 +900,13 @@ fn evaluate_direct_access(
     }
 
     // Both operands must be known integers, an address is only known at runtime
-    let evaluate_operand = |operand: &AstNode| match evaluate(operand, scope, index, lhs) {
+    let evaluate_integer = |operand: &AstNode| match evaluate(operand, scope, index, lhs) {
         Err(UnresolvableKind::Address(_)) => {
             Err(UnresolvableKind::Misc(format!("Cannot evaluate {access:?}-Wise access on an address")))
         }
         result => result,
     };
-    let Some((value, position)) = evaluate_operand(base)?.zip(evaluate_operand(access_index)?) else {
+    let Some((value, position)) = evaluate_integer(base)?.zip(evaluate_integer(access_index)?) else {
         return Ok(None);
     };
     let Some(value) = value.get_literal_integer_value() else {
@@ -907,8 +918,7 @@ fn evaluate_direct_access(
         )));
     };
 
-    // The access must be smaller than its base and lie inside it. The evaluator runs before the annotator,
-    // so only a base that declares its type has a known size
+    // The access must be smaller than its base and lie inside it, so the base must declare its type
     let Some(base_type) = find_direct_access_base_type(base, scope, index).filter(|it| it.is_int()) else {
         return Err(UnresolvableKind::Misc(format!(
             "{access:?}-Wise access requires a constant or a typed literal as base"
@@ -946,28 +956,13 @@ fn find_direct_access_base_type<'idx>(
     scope: Option<&str>,
     index: &'idx Index,
 ) -> Option<&'idx DataTypeInformation> {
-    let type_name = match base.get_stmt() {
-        AstStatement::ParenExpression(inner) => return find_direct_access_base_type(inner, scope, index),
-        AstStatement::ReferenceExpr(ReferenceExpr {
-            access: ReferenceAccess::Cast(_),
-            base: Some(type_name),
-        }) => type_name.get_flat_reference_name()?,
-        AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Global(reference), .. }) => {
-            index.find_global_variable(reference.get_flat_reference_name()?)?.get_type_name()
+    match base.get_stmt() {
+        AstStatement::ParenExpression(inner) => find_direct_access_base_type(inner, scope, index),
+        AstStatement::ReferenceExpr(_) => {
+            find_integer_type(base, scope, index).map(DataType::get_type_information)
         }
-        AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(member), base }) => {
-            match member.get_stmt() {
-                AstStatement::DirectAccess(DirectAccess { access, .. }) => get_direct_access_type(access),
-                _ => {
-                    let name = member.get_flat_reference_name()?;
-                    find_member_variable(base.as_deref(), name, scope, index)?.get_type_name()
-                }
-            }
-        }
-        _ => return None,
-    };
-
-    index.find_effective_type_info(type_name)
+        _ => None,
+    }
 }
 
 /// Evaluates an operand of an operation. An operand keeps its mathematical value, only the last operation of an

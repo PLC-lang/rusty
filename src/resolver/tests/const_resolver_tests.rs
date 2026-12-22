@@ -836,6 +836,38 @@ fn member_of_an_instance_is_not_resolved_as_a_global_constant() {
 }
 
 #[test]
+fn direct_access_is_an_operand_of_the_accessed_type() {
+    // GIVEN direct accesses on a constant as operands of NOT and as the value of a signed constant
+    let (_, index) = index(
+        "VAR_GLOBAL CONSTANT
+            dw : DWORD := 16#DEADBE00;
+            not_byte : LINT := NOT dw.%B0;
+            not_word : LINT := NOT dw.%W1;
+            not_bit : BOOL := NOT dw.%X0;
+            not_global : LINT := NOT .dw.%B0;
+            all_bits : BOOL := (NOT dw.%B0) = BYTE#255;
+            signed_byte : SINT := dw.%B1;
+            is_negative : BOOL := signed_byte < 0;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN NOT inverts the accessed bits only
+    debug_assert_eq!(EMPTY, unresolvable);
+    debug_assert_eq!(&create_int_literal(0xFF), find_constant_value(&index, "not_byte").unwrap());
+    debug_assert_eq!(&create_int_literal(0x2152), find_constant_value(&index, "not_word").unwrap());
+    debug_assert_eq!(&create_bool_literal(true), find_constant_value(&index, "not_bit").unwrap());
+    debug_assert_eq!(&create_int_literal(0xFF), find_constant_value(&index, "not_global").unwrap());
+    debug_assert_eq!(&create_bool_literal(true), find_constant_value(&index, "all_bits").unwrap());
+    // AND the signed constant keeps the accessed bits as a value of its own type
+    debug_assert_eq!(&create_int_literal(-66), find_constant_value(&index, "signed_byte").unwrap());
+    debug_assert_eq!(&create_bool_literal(true), find_constant_value(&index, "is_negative").unwrap());
+}
+
+#[test]
 fn illegal_cast_should_not_be_resolved() {
     // GIVEN some bit-functions used as initializers
     let (_, index) = index(
