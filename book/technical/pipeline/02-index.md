@@ -181,7 +181,7 @@ Index {
 
 The keys are the lowercased names. The member entries live inside the struct type; the index has no map of members of its own, and `find_member("Counter", "step")` looks up the type and searches its members.
 
-The other declaration kinds follow the same walk with fewer stops. Global variables become entries in `global_variables`. A struct becomes a type in `type_index` with its members as variable entries, plus a `global_initializers` entry. An enum becomes a type and, in addition, one constant global per variant in `enum_global_variables`, so that `Slow` resolves without the qualifier `Speed.Slow`. Array bounds and string sizes go to `constant_expressions` like initializers.
+The other declaration kinds follow the same walk with fewer stops. Global variables become entries in `global_variables`. A struct becomes a type in `type_index` with its members as variable entries, plus a `global_initializers` entry. An enum becomes a type and, in addition, one constant global per variant in `enum_global_variables`, so that `Slow` resolves without the qualifier `Speed.Slow`. Array bounds and string sizes go to `constant_expressions` like initializers, with `DINT` as their type. A subrange bound that is not a literal goes there too, with the base type of the subrange as its type.
 
 The [Internals](../internals/README.md) chapters show how each language construct uses these records.
 

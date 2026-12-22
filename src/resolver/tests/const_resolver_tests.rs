@@ -1121,6 +1121,30 @@ fn constant_of_a_subrange_type_is_cut_to_the_base_type() {
 }
 
 #[test]
+fn bound_of_a_subrange_has_the_value_of_the_base_type() {
+    // GIVEN a subrange with bounds that are constants with values that a DINT does not hold
+    let (_, index) = index(
+        "VAR_GLOBAL CONSTANT
+            lowest : LINT := -4294967296;
+            highest : LINT := 4294967296;
+        END_VAR
+        TYPE Wide : LINT(lowest..highest + 1); END_TYPE
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the bounds have the values of the constants
+    debug_assert_eq!(EMPTY, unresolvable);
+    let DataTypeInformation::SubRange { sub_range, .. } = index.get_type_information_or_void("Wide") else {
+        panic!("expected a subrange");
+    };
+    assert_eq!(Ok(-4294967296), sub_range.start.as_int_value(&index));
+    assert_eq!(Ok(4294967297), sub_range.end.as_int_value(&index));
+}
+
+#[test]
 fn const_references_to_bool_compile_time_evaluation() {
     // GIVEN some BOOL index used as initializers
     let (_, index) = index(
