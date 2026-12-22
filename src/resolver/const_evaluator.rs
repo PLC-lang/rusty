@@ -195,7 +195,7 @@ pub fn evaluate_constants(mut index: Index) -> (Index, Vec<UnresolvableConstant>
                         );
                         match value {
                             Ok(value) => (Ok(value), Some((reason, location))),
-                            Err(_) => (Err(UnresolvableKind::Overflow(reason, location)), None),
+                            Err(kind) => (Err(kind), None),
                         }
                     }
                     result => (result, None),

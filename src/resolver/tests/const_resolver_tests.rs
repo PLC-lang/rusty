@@ -897,6 +897,28 @@ fn illegal_cast_should_not_be_resolved() {
 }
 
 #[test]
+fn overflow_in_an_array_literal_keeps_the_error_of_another_element() {
+    // GIVEN an array literal with an element that overflows and an element that is no constant
+    let (_, index) = index(
+        "VAR_GLOBAL
+            variable : SINT := 5;
+        END_VAR
+
+        VAR_GLOBAL CONSTANT
+            elements : ARRAY[0..1] OF SINT := [300, variable];
+        END_VAR
+       ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the reason is the element that is no constant, not the overflow
+    let reasons = unresolvable.iter().map(|it| (it.id, it.get_reason().unwrap())).collect::<Vec<_>>();
+    assert_eq!(vec![(global!(index, "elements"), "`variable` is no const reference")], reasons);
+}
+
+#[test]
 fn integer_operation_beyond_the_evaluator_range_is_an_overflow() {
     // GIVEN an integer expression whose intermediate value exceeds the 128 bits of the evaluator
     let (_, index) = index(
