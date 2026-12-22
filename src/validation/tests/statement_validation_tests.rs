@@ -780,6 +780,41 @@ fn switch_case_condition_that_reads_a_variable_of_an_instance_is_no_constant() {
 }
 
 #[test]
+fn switch_case_condition_does_not_read_a_global_for_a_member_of_a_variable() {
+    // GIVEN a variable with the name of a type, and a global constant with the name of its member
+    // WHEN a case condition reads the member of the variable
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        TYPE Rec : STRUCT flags : DINT; END_STRUCT END_TYPE
+        TYPE Sample : STRUCT other : DINT; END_STRUCT END_TYPE
+
+        VAR_GLOBAL CONSTANT
+            flags : DINT := 1;
+        END_VAR
+
+        FUNCTION main : DINT
+        VAR
+            sample : Rec;
+            input, res : DINT;
+        END_VAR
+            CASE input OF
+                sample.flags:   res := 1;
+            END_CASE
+        END_FUNCTION
+      "#,
+    );
+
+    // THEN the condition is no constant
+    assert_snapshot!(diagnostics, @"
+    error[E080]: Case condition has no constant value
+       ┌─ <internal>:15:17
+       │
+    15 │                 sample.flags:   res := 1;
+       │                 ^^^^^^^^^^^^ Case condition has no constant value
+    ");
+}
+
+#[test]
 fn switch_case_conditions_are_compared_in_the_selector_type() {
     // GIVEN case statements whose conditions differ as written but are equal in the type of the selector
     // WHEN they are validated

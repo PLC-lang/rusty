@@ -663,6 +663,90 @@ fn const_references_int_bit_functions_behavior_evaluation() {
 }
 
 #[test]
+fn this_reads_the_constant_of_the_function_block_in_a_method() {
+    // GIVEN a method with a constant that has the name of a constant of its function block
+    let (_, index) = index(
+        "FUNCTION_BLOCK fb
+        VAR CONSTANT
+            flags : DWORD := 16#0101;
+        END_VAR
+            METHOD work
+            VAR CONSTANT
+                flags : DWORD := 16#0202;
+                of_this : DWORD := THIS^.flags;
+                of_this_access : BYTE := THIS^.flags.%B1;
+                of_method : DWORD := flags;
+            END_VAR
+            END_METHOD
+        END_FUNCTION_BLOCK
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN `THIS^` reads the constant of the function block, a plain name reads the constant of the method
+    debug_assert_eq!(EMPTY, unresolvable);
+    let value =
+        |name| find_member_value(&index, "fb.work", name).and_then(AstNode::get_literal_integer_value);
+    assert_eq!(Some(0x0101), value("of_this"));
+    assert_eq!(Some(0x01), value("of_this_access"));
+    assert_eq!(Some(0x0202), value("of_method"));
+}
+
+#[test]
+fn member_of_a_variable_is_not_read_from_a_global_of_the_same_name() {
+    // GIVEN a variable with the name of a type, and a global constant with the name of its member
+    let (_, index) = index(
+        "TYPE Rec : STRUCT flags : DWORD := 16#AA; END_STRUCT END_TYPE
+        TYPE Sample : STRUCT other : DINT; END_STRUCT END_TYPE
+
+        VAR_GLOBAL
+            sample : Rec;
+        END_VAR
+
+        VAR_GLOBAL CONSTANT
+            flags : DWORD := 1;
+            of_variable : DWORD := sample.flags;
+            of_variable_access : BYTE := sample.flags.%B0;
+            of_type : DWORD := Sample.flags;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the member of the variable and the missing member of the type have no value
+    let ids = ["of_variable", "of_variable_access", "of_type"].map(|name| global!(index, name));
+    assert_eq!(ids.to_vec(), unresolvable.iter().map(|it| it.id).collect::<Vec<_>>());
+}
+
+#[test]
+fn enum_type_qualifies_its_variant_when_another_enum_has_a_variant_with_the_name_of_the_type() {
+    // GIVEN an enum type `Error`, and an enum that is declared first with a variant `Error`
+    let (_, index) = index(
+        "TYPE Status : (Ok := 0, Error := 1); END_TYPE
+        TYPE Error : (Timeout := 5, Error := 7); END_TYPE
+
+        VAR_GLOBAL CONSTANT
+            same_name : Error := Error.Error;
+            other_name : Error := Error.Timeout;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN `Error` is the type and not the variant of `Status`
+    debug_assert_eq!(EMPTY, unresolvable);
+    let value = |name| find_constant_value(&index, name).and_then(AstNode::get_literal_integer_value);
+    assert_eq!(Some(7), value("same_name"));
+    assert_eq!(Some(5), value("other_name"));
+}
+
+#[test]
 fn direct_access_on_constants_is_evaluated() {
     // GIVEN direct accesses on constants used as initializers
     let (_, index) = index(

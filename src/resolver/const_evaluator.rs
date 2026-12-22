@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     index::{
         const_expressions::{ConstExpression, ConstId, InitData, UnresolvableKind},
-        Index, VariableIndexEntry,
+        Index, PouIndexEntry, VariableIndexEntry,
     },
     resolver::{
         get_binary_operation_type, get_direct_access_type, get_int_type_name_for, get_literal_operand_type,
@@ -1119,31 +1119,44 @@ fn restore_element_parens(raw: &AstNode, folded: AstNode) -> AstNode {
     folded
 }
 
-/// Finds the variable `name`, accessed through the optional `base`. The base is either `THIS^`, a POU or
-/// type name (`fb.x`) or a chain of instance members (`__parent.x`, which is how `SUPER^.x` is lowered).
-/// Only constants are resolved through an instance chain.
+/// Finds the variable `name`, accessed through the optional `base`. The base is `THIS^`, a chain of instance
+/// members (`instance.x`, or `__parent.x`, which is how `SUPER^.x` is lowered) or a POU or type name (`fb.x`).
+/// An instance hides a POU or type of the same name. Only constants are resolved through an instance chain.
 fn find_member_variable<'idx>(
     base: Option<&AstNode>,
     name: &str,
     scope: Option<&str>,
     index: &'idx Index,
 ) -> Option<&'idx VariableIndexEntry> {
-    // Without a base and with `THIS^`, the scope holds the variable
-    let Some(base) = base.filter(|it| !it.is_this_deref()) else {
+    // Without a base, the scope holds the variable
+    let Some(base) = base else {
         return index.find_variable(scope, &[name]);
     };
 
-    // A POU or type name qualifies the variable, every other base is an instance
-    let qualifier = base
-        .get_flat_reference_name()
-        .filter(|it| index.find_pou(it).is_some() || index.find_type(it).is_some());
-    if qualifier.is_some() {
-        return index.find_variable(qualifier, &[name]);
+    // `THIS^` is the instance of the POU that owns the scope, also in a method or an action
+    if base.is_this_deref() {
+        let owner = index.find_pou(scope?).map_or(scope?, PouIndexEntry::get_container);
+        return index.find_member(owner, name);
     }
 
-    let mut segments = get_member_segments(base)?;
-    segments.push(name);
-    index.find_variable(scope, &segments).filter(|it| it.is_constant())
+    // An instance, an enum variant is none: `Error.Timeout` names the type `Error`, also when another enum has
+    // a variant `Error`
+    let is_enum_variant = |variable: &VariableIndexEntry| {
+        let container = variable.get_qualified_name().rsplit_once('.').map(|(container, _)| container);
+        container.and_then(|it| index.find_type(it)).is_some_and(DataType::is_enum)
+    };
+    let instance = get_member_segments(base)
+        .filter(|it| index.find_variable(scope, &it[..1]).is_some_and(|it| !is_enum_variant(it)));
+    if let Some(mut segments) = instance {
+        segments.push(name);
+        return index.find_variable(scope, &segments).filter(|it| it.is_constant());
+    }
+
+    // A POU or type name qualifies the variable
+    let qualifier = base
+        .get_flat_reference_name()
+        .filter(|it| index.find_pou(it).is_some() || index.find_type(it).is_some())?;
+    index.find_member(qualifier, name)
 }
 
 /// Returns the names of a member chain such as `__grandparent.__parent`, or `None` if the chain
