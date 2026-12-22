@@ -17,10 +17,11 @@ use crate::{
     },
     resolver::{
         get_binary_operation_type, get_direct_access_type, get_int_type_name_for, get_literal_operand_type,
+        AnnotationMap,
     },
     typesystem::{
-        get_negated_type, integer_bits_hold, DataType, DataTypeInformation, StringEncoding, BOOL_TYPE,
-        VOID_TYPE,
+        get_negated_type, integer_bits_hold, temporal_value_from_nanos, DataType, DataTypeInformation,
+        StringEncoding, BOOL_TYPE, VOID_TYPE,
     },
 };
 
@@ -972,6 +973,36 @@ fn evaluate_direct_access(
         _ => AstLiteral::new_integer(accessed),
     };
     Ok(Some(literal))
+}
+
+/// Returns the value that a `CASE` selector of the type `selector_type` is compared with for `literal`, the
+/// constant value of a label or of a bound of a range: the part of the value that the type of the selector holds.
+/// A date or time literal counts in the unit of its type. Returns `None` if the literal is no such value.
+pub fn get_case_label_value<T: AnnotationMap>(
+    literal: &AstNode,
+    selector_type: Option<&DataTypeInformation>,
+    annotations: &T,
+    index: &Index,
+) -> Option<i128> {
+    let in_selector_type = |value: i128| selector_type.map_or(value, |it| it.kept_integer_value(value));
+
+    let AstStatement::Literal(literal_value) = literal.get_stmt() else { return None };
+    let nanos = match literal_value {
+        AstLiteral::Integer(value) => return Some(in_selector_type(*value)),
+        AstLiteral::Bool(value) => return Some(i128::from(*value)),
+        AstLiteral::Date(date) => date.value(),
+        AstLiteral::DateAndTime(date_time) => date_time.value(),
+        AstLiteral::TimeOfDay(time_of_day) => time_of_day.value(),
+        AstLiteral::Time(time) => time.value(),
+        _ => return None,
+    };
+
+    // a date or time literal counts in the unit of its type
+    let literal_type =
+        annotations.get_type_hint(literal, index).or_else(|| annotations.get_type(literal, index))?;
+    let value = temporal_value_from_nanos(literal_type.get_name(), nanos.ok()?);
+
+    Some(in_selector_type(value.into()))
 }
 
 /// Evaluates an operand of an operation. An operand keeps its mathematical value, only the last operation of an

@@ -2725,40 +2725,13 @@ impl CaseLabelValues {
         selector_type: Option<&DataTypeInformation>,
         context: &ValidationContext<T>,
     ) -> Option<Self> {
-        let bound = |node: &AstNode| Self::bound(node, selector_type, context);
+        let bound = |node: &AstNode| {
+            const_evaluator::get_case_label_value(node, selector_type, context.annotations, context.index)
+        };
         match evaluated.get_stmt() {
             AstStatement::RangeStatement(range) => Some(Self(bound(&range.start)?..=bound(&range.end)?)),
             _ => bound(evaluated).map(|value| Self(value..=value)),
         }
-    }
-
-    /// Returns the value of the literal `evaluated` that the selector is compared with
-    fn bound<T: AnnotationMap>(
-        evaluated: &AstNode,
-        selector_type: Option<&DataTypeInformation>,
-        context: &ValidationContext<T>,
-    ) -> Option<i128> {
-        let in_selector_type = |value: i128| selector_type.map_or(value, |it| it.kept_integer_value(value));
-
-        let AstStatement::Literal(literal) = evaluated.get_stmt() else { return None };
-        let nanos = match literal {
-            AstLiteral::Integer(value) => return Some(in_selector_type(*value)),
-            AstLiteral::Bool(value) => return Some(i128::from(*value)),
-            AstLiteral::Date(date) => date.value(),
-            AstLiteral::DateAndTime(date_time) => date_time.value(),
-            AstLiteral::TimeOfDay(time_of_day) => time_of_day.value(),
-            AstLiteral::Time(time) => time.value(),
-            _ => return None,
-        };
-
-        // a date or time literal counts in the unit of its type
-        let literal_type = context
-            .annotations
-            .get_type_hint(evaluated, context.index)
-            .or_else(|| context.annotations.get_type(evaluated, context.index))?;
-        let value = typesystem::temporal_value_from_nanos(literal_type.get_name(), nanos.ok()?);
-
-        Some(in_selector_type(value.into()))
     }
 
     fn is_empty(&self) -> bool {
