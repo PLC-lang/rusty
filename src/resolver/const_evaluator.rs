@@ -2,8 +2,8 @@ use std::collections::VecDeque;
 
 use plc_ast::{
     ast::{
-        AstFactory, AstId, AstNode, AstStatement, BinaryExpression, MultipliedStatement, Operator,
-        ReferenceAccess, ReferenceExpr, UnaryExpression,
+        AstFactory, AstId, AstNode, AstStatement, BinaryExpression, DirectAccess, DirectAccessType,
+        MultipliedStatement, Operator, ReferenceAccess, ReferenceExpr, UnaryExpression,
     },
     literals::{Array, AstLiteral, StringValue},
 };
@@ -15,6 +15,7 @@ use crate::{
         const_expressions::{ConstExpression, ConstId, InitData, UnresolvableKind},
         Index, VariableIndexEntry,
     },
+    resolver::get_direct_access_type,
     typesystem::{integer_bits_hold, DataType, DataTypeInformation, StringEncoding, VOID_TYPE},
 };
 
@@ -482,7 +483,10 @@ fn evaluate_with_target_hint(
             }
         }
         AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(reference), base }) => {
-            if let Some(name) = reference.get_flat_reference_name() {
+            if let (AstStatement::DirectAccess(direct_access), Some(base)) = (reference.get_stmt(), base) {
+                evaluate_direct_access(direct_access, base, scope, index, lhs)?
+                    .map(|literal| AstNode::new_literal(literal, id, location))
+            } else if let Some(name) = reference.get_flat_reference_name() {
                 find_member_variable(base.as_deref(), name, scope, index)
                     .map(|variable| resolve_const_reference(variable, name, index, target_type, scope, lhs))
                     .transpose()?
@@ -687,6 +691,95 @@ fn evaluate_with_target_hint(
         _ => return Err(UnresolvableKind::Misc(format!("Cannot resolve constant: {initial:#?}"))),
     };
     Ok(literal)
+}
+
+/// Evaluates a bit access on a constant integer, e.g. `%W1` on `16#DEADBEEF` to `16#DEAD`. A single bit
+/// evaluates to a `BOOL`. Returns `Ok(None)` while the base or the access index is not resolved yet.
+fn evaluate_direct_access(
+    direct_access: &DirectAccess,
+    base: &AstNode,
+    scope: Option<&str>,
+    index: &Index,
+    lhs: Option<&str>,
+) -> Result<Option<AstLiteral>, UnresolvableKind> {
+    let DirectAccess { access, index: access_index } = direct_access;
+    if matches!(access, DirectAccessType::Template) {
+        return Err(UnresolvableKind::Misc(format!("Cannot resolve constant: {direct_access:?}")));
+    }
+
+    // Both operands must be known integers, an address is only known at runtime
+    let evaluate_operand = |operand: &AstNode| match evaluate(operand, scope, index, lhs) {
+        Err(UnresolvableKind::Address(_)) => {
+            Err(UnresolvableKind::Misc(format!("Cannot evaluate {access:?}-Wise access on an address")))
+        }
+        result => result,
+    };
+    let Some((value, position)) = evaluate_operand(base)?.zip(evaluate_operand(access_index)?) else {
+        return Ok(None);
+    };
+    let Some(value) = value.get_literal_integer_value() else {
+        return Err(UnresolvableKind::Misc(format!("Cannot evaluate {access:?}-Wise access on {value:?}")));
+    };
+    let Some(position) = position.get_literal_integer_value() else {
+        return Err(UnresolvableKind::Misc(format!(
+            "Cannot evaluate {access:?}-Wise access at {position:?}"
+        )));
+    };
+
+    // The access must be smaller than its base and lie inside it. A base without a declared type is only
+    // limited by the size of the evaluator
+    let width = access.get_bit_width() as u32;
+    let base_type = find_direct_access_base_type(base, scope, index).filter(|it| it.is_int());
+    if base_type.is_some_and(|it| it.get_semantic_size(index) <= width) {
+        return Err(UnresolvableKind::Misc(format!(
+            "{access:?}-Wise access requires a Numerical type larger than {width} bits"
+        )));
+    }
+    let size = base_type.and_then(|it| it.get_size_in_bits(index).ok()).unwrap_or(i128::BITS);
+    let shift = u32::try_from(position)
+        .ok()
+        .and_then(|position| position.checked_mul(width))
+        .filter(|shift| *shift < size)
+        .ok_or_else(|| {
+            let last = size / width - 1;
+            UnresolvableKind::Misc(format!("{access:?}-Wise access {position} must be in range 0..{last}"))
+        })?;
+
+    // Move the accessed bits to the lowest position and drop all bits above them
+    let accessed = (value >> shift) & ((1_i128 << width) - 1);
+    let literal = match access {
+        DirectAccessType::Bit => AstLiteral::new_bool(accessed != 0),
+        _ => AstLiteral::new_integer(accessed),
+    };
+    Ok(Some(literal))
+}
+
+/// Returns the type of the value that a direct access reads from, if the `base` expression declares it: a
+/// variable, a typed literal such as `WORD#16#FF`, or another direct access.
+fn find_direct_access_base_type<'idx>(
+    base: &AstNode,
+    scope: Option<&str>,
+    index: &'idx Index,
+) -> Option<&'idx DataTypeInformation> {
+    let type_name = match base.get_stmt() {
+        AstStatement::ParenExpression(inner) => return find_direct_access_base_type(inner, scope, index),
+        AstStatement::ReferenceExpr(ReferenceExpr {
+            access: ReferenceAccess::Cast(_),
+            base: Some(type_name),
+        }) => type_name.get_flat_reference_name()?,
+        AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(member), base }) => {
+            match member.get_stmt() {
+                AstStatement::DirectAccess(DirectAccess { access, .. }) => get_direct_access_type(access),
+                _ => {
+                    let name = member.get_flat_reference_name()?;
+                    find_member_variable(base.as_deref(), name, scope, index)?.get_type_name()
+                }
+            }
+        }
+        _ => return None,
+    };
+
+    index.find_effective_type_info(type_name)
 }
 
 /// Folding drops parentheses, but inside an array literal they mark an element as a struct

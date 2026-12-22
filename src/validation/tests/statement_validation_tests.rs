@@ -401,6 +401,49 @@ fn switch_case_duplicate_integer() {
 }
 
 #[test]
+fn switch_case_direct_access_conditions() {
+    // GIVEN switch case with direct accesses as conditions
+    // WHEN it is validated
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        VAR_GLOBAL CONSTANT
+            CONST : DWORD := 16#0002_0002;
+        END_VAR
+
+        PROGRAM prog
+        VAR
+            input, res : DINT;
+            x : DWORD;
+        END_VAR
+            CASE input OF
+                CONST.%W0:
+                    res := 1;
+                CONST.%W1: // the same value as CONST.%W0 => error
+                    res := 2;
+                x.%W0: // x is no constant => error
+                    res := 3;
+            END_CASE
+        END_PROGRAM
+      "#,
+    );
+
+    // THEN the duplicate value and the non constant variable are reported
+    assert_snapshot!(diagnostics, @r"
+    error[E078]: Duplicate condition value: 2. Occurred more than once!
+       ┌─ <internal>:14:17
+       │
+    14 │                 CONST.%W1: // the same value as CONST.%W0 => error
+       │                 ^^^^^^^^^ Duplicate condition value: 2. Occurred more than once!
+
+    error[E080]: `x` is no const reference. Non constant variables are not supported in case conditions
+       ┌─ <internal>:16:17
+       │
+    16 │                 x.%W0: // x is no constant => error
+       │                 ^^^^^ `x` is no const reference. Non constant variables are not supported in case conditions
+    ");
+}
+
+#[test]
 fn switch_case_invalid_case_conditions() {
     // GIVEN switch case statement
     // WHEN it is validated
