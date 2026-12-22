@@ -429,11 +429,11 @@ fn switch_case_direct_access_conditions() {
 
     // THEN the duplicate value and the non constant variable are reported
     assert_snapshot!(diagnostics, @r"
-    error[E078]: Duplicate condition value: 2. Occurred more than once!
+    error[E078]: Case condition 2 occurs more than once
        ┌─ <internal>:14:17
        │
     14 │                 CONST.%W1: // the same value as CONST.%W0 => error
-       │                 ^^^^^^^^^ Duplicate condition value: 2. Occurred more than once!
+       │                 ^^^^^^^^^ Case condition 2 occurs more than once
 
     error[E080]: `x` is no const reference. Non constant variables are not supported in case conditions
        ┌─ <internal>:16:17
@@ -598,17 +598,22 @@ fn switch_case_conditions_without_shared_values() {
 }
 
 #[test]
-fn switch_case_conditions_with_a_not_of_an_integer_are_not_compared() {
-    // GIVEN case conditions with a NOT of an integer, whose constant value does not have the size of its operand
+fn switch_case_conditions_with_a_not_have_the_value_of_the_operand_type() {
+    // GIVEN case conditions with a NOT, whose value has the size of its operand
     // WHEN they are validated
     let diagnostics = parse_and_validate_buffered(
         r#"
+        VAR_GLOBAL CONSTANT
+            zero : BOOL := 0;
+        END_VAR
+
         FUNCTION main : DINT
         VAR
             input, res : DINT;
             small : BYTE;
+            flag : BOOL;
         END_VAR
-            // NOT BYTE#0 is 255
+            // NOT BYTE#0 is 255, the conditions share no value
             CASE small OF
                 0..1:                   res := 1;
                 (NOT BYTE#0)..BYTE#255: res := 2;
@@ -624,16 +629,102 @@ fn switch_case_conditions_with_a_not_of_an_integer_are_not_compared() {
                 300:                    res := 2;
             END_CASE
 
-            // a shared value is not found
+            // a NOT of a BOOL is 0 or 1, also for a number as BOOL
+            CASE flag OF
+                (NOT BOOL#0)..TRUE:     res := 1;
+            END_CASE
+            CASE flag OF
+                (NOT zero)..TRUE:       res := 1;
+            END_CASE
+
+            // a shared value is found
             CASE input OF
                 255:        res := 1;
                 NOT BYTE#0: res := 2;
+            END_CASE
+            CASE input OF
+                NOT DINT#0: res := 1;
+                NOT DINT#0: res := 2;
             END_CASE
         END_FUNCTION
       "#,
     );
 
-    // THEN no condition is reported
+    // THEN only the conditions that share a value are reported
+    assert_snapshot!(diagnostics, @r"
+    error[E078]: Case condition 255 occurs more than once
+       ┌─ <internal>:39:17
+       │
+    39 │                 NOT BYTE#0: res := 2;
+       │                 ^^^^^^^^^^ Case condition 255 occurs more than once
+
+    error[E078]: Case condition -1 occurs more than once
+       ┌─ <internal>:43:17
+       │
+    43 │                 NOT DINT#0: res := 2;
+       │                 ^^^^^^^^^^ Case condition -1 occurs more than once
+    ");
+}
+
+#[test]
+fn switch_case_condition_has_the_value_of_its_operation() {
+    // GIVEN a range that ends with a negative result of two unsigned operands, which is 4294967295 at run time
+    // WHEN it is validated
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        FUNCTION main : DINT
+        VAR
+            wide : LINT;
+            res : DINT;
+        END_VAR
+            CASE wide OF
+                0..(UDINT#0 - UDINT#1): res := 1;
+                4294967296:             res := 2;
+                5:                      res := 3;
+            END_CASE
+        END_FUNCTION
+      "#,
+    );
+
+    // THEN the range matches values, and only the value inside it is reported
+    assert_snapshot!(diagnostics, @r"
+    error[E078]: Case condition 5 overlaps with case condition 0..4294967295
+       ┌─ <internal>:10:17
+       │
+    10 │                 5:                      res := 3;
+       │                 ^ Case condition 5 overlaps with case condition 0..4294967295
+    ");
+}
+
+#[test]
+fn switch_case_condition_reads_the_constant_of_an_instance() {
+    // GIVEN a constant of a function block and a global constant with the same name
+    // WHEN a case condition reads the constant through an instance
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        VAR_GLOBAL CONSTANT
+            LIMIT : DINT := 20;
+        END_VAR
+
+        VAR_GLOBAL
+            instance : fb;
+        END_VAR
+
+        FUNCTION_BLOCK fb
+        VAR CONSTANT
+            LIMIT : DINT := 1;
+        END_VAR
+        VAR
+            input, res : DINT;
+        END_VAR
+            CASE input OF
+                instance.LIMIT..10: res := 1;
+            END_CASE
+        END_FUNCTION_BLOCK
+      "#,
+    );
+
+    // THEN the range is 1..10 and matches values
     assert!(diagnostics.is_empty(), "{diagnostics}");
 }
 

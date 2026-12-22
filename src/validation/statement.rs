@@ -13,7 +13,6 @@ use plc_ast::{
     },
     control_statements::{AstControlStatement, ConditionalBlock},
     literals::{Array, AstLiteral, StringValue},
-    visitor::{AstVisitor, Walker},
 };
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
@@ -2719,21 +2718,13 @@ fn is_action_call_in_qualified_context<T: AnnotationMap>(
 struct CaseLabelValues(RangeInclusive<i128>);
 
 impl CaseLabelValues {
-    /// Returns the values that `label` matches, as values of the type of the selector. `evaluated` is the constant
-    /// value of `label`. Returns `None` if the values are unknown.
+    /// Returns the values that a label matches, as values of the type of the selector. `evaluated` is the constant
+    /// value of the label. Returns `None` if the values are unknown.
     fn of<T: AnnotationMap>(
-        label: &AstNode,
         evaluated: &AstNode,
         selector_type: Option<&DataTypeInformation>,
         context: &ValidationContext<T>,
     ) -> Option<Self> {
-        // The constant evaluator does not compute `NOT` in the size of its operand, the generated code does
-        let mut integer_not = IntegerNotFinder { context, found: false };
-        integer_not.visit(label);
-        if integer_not.found {
-            return None;
-        }
-
         let bound = |node: &AstNode| Self::bound(node, selector_type, context);
         match evaluated.get_stmt() {
             AstStatement::RangeStatement(range) => Some(Self(bound(&range.start)?..=bound(&range.end)?)),
@@ -2787,25 +2778,6 @@ impl Display for CaseLabelValues {
         } else {
             write!(f, "{start}..{end}")
         }
-    }
-}
-
-/// Finds a `NOT` whose operand is not a `BOOL`
-struct IntegerNotFinder<'a, T: AnnotationMap> {
-    context: &'a ValidationContext<'a, T>,
-    found: bool,
-}
-
-impl<T: AnnotationMap> AstVisitor for IntegerNotFinder<'_, T> {
-    fn visit_unary_expression(&mut self, stmt: &UnaryExpression, _node: &AstNode) {
-        let is_bool = self
-            .context
-            .annotations
-            .get_type(&stmt.value, self.context.index)
-            .is_some_and(|it| it.get_type_information().is_bool());
-        self.found |= stmt.operator == Operator::Not && !is_bool;
-
-        stmt.walk(self)
     }
 }
 
@@ -2880,7 +2852,7 @@ fn validate_case_label<T: AnnotationMap>(
         }
     };
     let Some(values) =
-        evaluated.and_then(|evaluated| CaseLabelValues::of(label, &evaluated, selector_type, context))
+        evaluated.and_then(|evaluated| CaseLabelValues::of(&evaluated, selector_type, context))
     else {
         return;
     };
