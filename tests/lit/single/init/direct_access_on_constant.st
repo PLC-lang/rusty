@@ -18,6 +18,8 @@ VAR_GLOBAL CONSTANT
     constByPosition : WORD := constDW.%Wposition;
     constInExpression : WORD := constDW.%W1 + 1;
     constOfGlobalReference : WORD := .constDW.%W0;
+    constOfExpression : WORD := (constDW OR constDW).%Wposition;
+    constOfSignedExpression : BYTE := (negative + negative).%B1;
 END_VAR
 
 VAR_GLOBAL
@@ -50,6 +52,11 @@ END_VAR
 
     // CHECK: computed DEAD DEAE BEEF
     printf('computed %X %X %X$N', constByPosition, constInExpression, constOfGlobalReference);
+
+    // CHECK: of expression DEAD FF
+    printf('of expression %X %X$N', constOfExpression, constOfSignedExpression);
+    // CHECK: body of expression DEAD FF
+    printf('body of expression %X %X$N', (constDW OR constDW).%Wposition, (negative + negative).%B1);
 
     // CHECK: variables DEAD BEEF DE BEEF
     printf('variables %X %X %X %X$N', globalWord, instance.memberWord, localByte, localConstWord);

@@ -684,6 +684,8 @@ fn direct_access_on_constants_is_evaluated() {
             by_constant : WORD := dw.%Wposition;
             of_typed_literal : BYTE := DWORD#16#1234FF.%B1;
             of_global_reference : WORD := .dw.%W1;
+            of_expression : WORD := (dw OR dw).%Wposition;
+            of_signed_expression : BYTE := (negative + negative).%B1;
             declared_later : WORD := late.%W0;
             late : DWORD := 16#0000CAFE;
         END_VAR
@@ -709,6 +711,8 @@ fn direct_access_on_constants_is_evaluated() {
         &create_int_literal(0xDEAD),
         find_constant_value(&index, "of_global_reference").unwrap()
     );
+    debug_assert_eq!(&create_int_literal(0xDEAD), find_constant_value(&index, "of_expression").unwrap());
+    debug_assert_eq!(&create_int_literal(0xFF), find_constant_value(&index, "of_signed_expression").unwrap());
     debug_assert_eq!(&create_int_literal(0xCAFE), find_constant_value(&index, "declared_later").unwrap());
 }
 
@@ -754,6 +758,7 @@ fn invalid_direct_access_on_constants_is_not_evaluated() {
             small : BYTE := 16#12;
             position : DINT := 5;
             negative : DINT := -1;
+            address : POINTER TO BYTE := 0;
         END_VAR
 
         VAR_GLOBAL
@@ -766,7 +771,8 @@ fn invalid_direct_access_on_constants_is_not_evaluated() {
             beyond_typed_literal : BYTE := WORD#16#FFFF.%B2;
             negative_position : WORD := dw.%Wnegative;
             base_too_small : BYTE := small.%B0;
-            of_expression : WORD := (dw OR dw).%W1;
+            expression_too_small : WORD := (small OR small).%W1;
+            of_pointer : BYTE := address.%B0;
             of_address : BYTE := (ADR(variable)).%B0;
         END_VAR
         ",
@@ -788,9 +794,10 @@ fn invalid_direct_access_on_constants_is_not_evaluated() {
                 "Byte-Wise access requires a Numerical type larger than 8 bits"
             ),
             (
-                global!(index, "of_expression"),
-                "Word-Wise access requires a constant or a typed literal as base"
+                global!(index, "expression_too_small"),
+                "Word-Wise access requires a Numerical type larger than 16 bits"
             ),
+            (global!(index, "of_pointer"), "Byte-Wise access requires an integer as base"),
             (global!(index, "of_address"), "Cannot evaluate Byte-Wise access on an address"),
         ],
         reasons

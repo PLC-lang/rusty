@@ -918,11 +918,10 @@ fn evaluate_direct_access(
         )));
     };
 
-    // The access must be smaller than its base and lie inside it, so the base must declare its type
-    let Some(base_type) = find_direct_access_base_type(base, scope, index).filter(|it| it.is_int()) else {
-        return Err(UnresolvableKind::Misc(format!(
-            "{access:?}-Wise access requires a constant or a typed literal as base"
-        )));
+    // The access must be smaller than its base and lie inside it
+    let base_type = find_integer_type(base, scope, index).map(DataType::get_type_information);
+    let Some(base_type) = base_type.filter(|it| it.is_int()) else {
+        return Err(UnresolvableKind::Misc(format!("{access:?}-Wise access requires an integer as base")));
     };
     let width = access.get_bit_width() as u32;
     if base_type.get_semantic_size(index) <= width {
@@ -947,22 +946,6 @@ fn evaluate_direct_access(
         _ => AstLiteral::new_integer(accessed),
     };
     Ok(Some(literal))
-}
-
-/// Returns the type of the value that a direct access reads from, if the `base` expression declares it: a
-/// variable, a typed literal such as `WORD#16#FF`, or another direct access.
-fn find_direct_access_base_type<'idx>(
-    base: &AstNode,
-    scope: Option<&str>,
-    index: &'idx Index,
-) -> Option<&'idx DataTypeInformation> {
-    match base.get_stmt() {
-        AstStatement::ParenExpression(inner) => find_direct_access_base_type(inner, scope, index),
-        AstStatement::ReferenceExpr(_) => {
-            find_integer_type(base, scope, index).map(DataType::get_type_information)
-        }
-        _ => None,
-    }
 }
 
 /// Evaluates an operand of an operation. An operand keeps its mathematical value, only the last operation of an
