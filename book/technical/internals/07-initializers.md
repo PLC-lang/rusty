@@ -113,7 +113,7 @@ main.readings       __main_readings  Unresolvable([pick(), 2], Misc)    "Call-st
 main.t              DINT             Resolved(4)
 ```
 
-The evaluator processes a queue. Literals resolve after a range check. Constant references use the referenced value when available; otherwise they return to the queue. This allows expressions to depend on constants declared later. A direct access on a constant, such as `MAX.%B0`, is folded to the accessed bits, and a bit access to a `BOOL` literal. An access that does not fit the type of its base is unresolvable.
+The evaluator processes a queue. Literals resolve after a range check. Constant references use the referenced value when available; otherwise they return to the queue. This allows expressions to depend on constants declared later. A direct access on a constant, such as `MAX.%B0`, is folded to the accessed bits, and a bit access to a `BOOL` literal. An access that does not fit the type of its base is unresolvable. So is an access on a computed value, because the evaluator runs before the annotator and does not know the type of that value.
 
 A reference to a variable that is not constant is unresolvable, "`x` is no const reference", unless the target is a pointer type; then it is an address. `ADR`, `REF`, and a bare reference that initializes a `REFERENCE TO` are addresses too. A call to a user function is a plain unresolvable, because the compiler does not execute code at compile time.
 

@@ -495,6 +495,17 @@ fn evaluate_with_target_hint(
                 None
             }
         }
+        AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Global(reference), .. }) => {
+            if let Some(name) = reference.get_flat_reference_name() {
+                index
+                    .find_global_variable(name)
+                    .map(|variable| resolve_const_reference(variable, name, index, target_type, None, lhs))
+                    .transpose()?
+                    .flatten()
+            } else {
+                None
+            }
+        }
         AstStatement::BinaryExpression(BinaryExpression { left, right, operator }) => {
             let eval_left = evaluate(left, scope, index, lhs)?;
 
@@ -726,22 +737,26 @@ fn evaluate_direct_access(
         )));
     };
 
-    // The access must be smaller than its base and lie inside it. A base without a declared type is only
-    // limited by the size of the evaluator
+    // The access must be smaller than its base and lie inside it. The evaluator runs before the annotator,
+    // so only a base that declares its type has a known size
+    let Some(base_type) = find_direct_access_base_type(base, scope, index).filter(|it| it.is_int()) else {
+        return Err(UnresolvableKind::Misc(format!(
+            "{access:?}-Wise access requires a constant or a typed literal as base"
+        )));
+    };
     let width = access.get_bit_width() as u32;
-    let base_type = find_direct_access_base_type(base, scope, index).filter(|it| it.is_int());
-    if base_type.is_some_and(|it| it.get_semantic_size(index) <= width) {
+    if base_type.get_semantic_size(index) <= width {
         return Err(UnresolvableKind::Misc(format!(
             "{access:?}-Wise access requires a Numerical type larger than {width} bits"
         )));
     }
-    let size = base_type.and_then(|it| it.get_size_in_bits(index).ok()).unwrap_or(i128::BITS);
+    let size = base_type.get_size_in_bits(index).unwrap_or_default();
     let shift = u32::try_from(position)
         .ok()
         .and_then(|position| position.checked_mul(width))
         .filter(|shift| *shift < size)
         .ok_or_else(|| {
-            let last = size / width - 1;
+            let last = (size / width).saturating_sub(1);
             UnresolvableKind::Misc(format!("{access:?}-Wise access {position} must be in range 0..{last}"))
         })?;
 
@@ -767,6 +782,9 @@ fn find_direct_access_base_type<'idx>(
             access: ReferenceAccess::Cast(_),
             base: Some(type_name),
         }) => type_name.get_flat_reference_name()?,
+        AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Global(reference), .. }) => {
+            index.find_global_variable(reference.get_flat_reference_name()?)?.get_type_name()
+        }
         AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(member), base }) => {
             match member.get_stmt() {
                 AstStatement::DirectAccess(DirectAccess { access, .. }) => get_direct_access_type(access),
@@ -793,8 +811,8 @@ fn restore_element_parens(raw: &AstNode, folded: AstNode) -> AstNode {
     folded
 }
 
-/// Finds the variable `name`, accessed through the optional `base`. The base is either a POU or type
-/// name (`fb.x`) or a chain of instance members (`__parent.x`, which is how `SUPER^.x` is lowered).
+/// Finds the variable `name`, accessed through the optional `base`. The base is either `THIS^`, a POU or
+/// type name (`fb.x`) or a chain of instance members (`__parent.x`, which is how `SUPER^.x` is lowered).
 /// Only constants are resolved through an instance chain.
 fn find_member_variable<'idx>(
     base: Option<&AstNode>,
@@ -802,12 +820,22 @@ fn find_member_variable<'idx>(
     scope: Option<&str>,
     index: &'idx Index,
 ) -> Option<&'idx VariableIndexEntry> {
-    let qualifier = base.and_then(|it| it.get_flat_reference_name()).or(scope);
-    index.find_variable(qualifier, &[name]).or_else(|| {
-        let mut segments = get_member_segments(base?)?;
-        segments.push(name);
-        index.find_variable(scope, &segments).filter(|it| it.is_constant())
-    })
+    // Without a base and with `THIS^`, the scope holds the variable
+    let Some(base) = base.filter(|it| !it.is_this_deref()) else {
+        return index.find_variable(scope, &[name]);
+    };
+
+    // A POU or type name qualifies the variable, every other base is an instance
+    let qualifier = base
+        .get_flat_reference_name()
+        .filter(|it| index.find_pou(it).is_some() || index.find_type(it).is_some());
+    if qualifier.is_some() {
+        return index.find_variable(qualifier, &[name]);
+    }
+
+    let mut segments = get_member_segments(base)?;
+    segments.push(name);
+    index.find_variable(scope, &segments).filter(|it| it.is_constant())
 }
 
 /// Returns the names of a member chain such as `__grandparent.__parent`, or `None` if the chain

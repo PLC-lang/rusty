@@ -17,6 +17,7 @@ VAR_GLOBAL CONSTANT
     constOfSigned : BYTE := negative.%B3;
     constByPosition : WORD := constDW.%Wposition;
     constInExpression : WORD := constDW.%W1 + 1;
+    constOfGlobalReference : WORD := .constDW.%W0;
 END_VAR
 
 VAR_GLOBAL
@@ -47,9 +48,15 @@ END_VAR
     // CHECK: body parts BE DEAD 1234567 DE FF
     printf('body parts %X %X %X %X %X$N', constDW.%B1, constDW.%W1, constLW.%D1, constDW.%W1.%B1, negative.%B3);
 
-    // CHECK: computed DEAD DEAE
-    printf('computed %X %X$N', constByPosition, constInExpression);
+    // CHECK: computed DEAD DEAE BEEF
+    printf('computed %X %X %X$N', constByPosition, constInExpression, constOfGlobalReference);
 
     // CHECK: variables DEAD BEEF DE BEEF
     printf('variables %X %X %X %X$N', globalWord, instance.memberWord, localByte, localConstWord);
+
+    // CHECK: label DEAD
+    CASE 16#DEAD OF
+        .constDW.%W0: printf('label BEEF$N');
+        .constDW.%W1: printf('label DEAD$N');
+    END_CASE
 END_FUNCTION

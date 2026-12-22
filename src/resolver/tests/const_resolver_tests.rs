@@ -682,6 +682,8 @@ fn direct_access_on_constants_is_evaluated() {
             chained : BYTE := dw.%W1.%B1;
             of_signed : BYTE := negative.%B3;
             by_constant : WORD := dw.%Wposition;
+            of_typed_literal : BYTE := DWORD#16#1234FF.%B1;
+            of_global_reference : WORD := .dw.%W1;
             declared_later : WORD := late.%W0;
             late : DWORD := 16#0000CAFE;
         END_VAR
@@ -702,6 +704,11 @@ fn direct_access_on_constants_is_evaluated() {
     debug_assert_eq!(&create_int_literal(0xDE), find_constant_value(&index, "chained").unwrap());
     debug_assert_eq!(&create_int_literal(0xFF), find_constant_value(&index, "of_signed").unwrap());
     debug_assert_eq!(&create_int_literal(0xDEAD), find_constant_value(&index, "by_constant").unwrap());
+    debug_assert_eq!(&create_int_literal(0x34), find_constant_value(&index, "of_typed_literal").unwrap());
+    debug_assert_eq!(
+        &create_int_literal(0xDEAD),
+        find_constant_value(&index, "of_global_reference").unwrap()
+    );
     debug_assert_eq!(&create_int_literal(0xCAFE), find_constant_value(&index, "declared_later").unwrap());
 }
 
@@ -759,6 +766,7 @@ fn invalid_direct_access_on_constants_is_not_evaluated() {
             beyond_typed_literal : BYTE := WORD#16#FFFF.%B2;
             negative_position : WORD := dw.%Wnegative;
             base_too_small : BYTE := small.%B0;
+            of_expression : WORD := (dw OR dw).%W1;
             of_address : BYTE := (ADR(variable)).%B0;
         END_VAR
         ",
@@ -779,10 +787,52 @@ fn invalid_direct_access_on_constants_is_not_evaluated() {
                 global!(index, "base_too_small"),
                 "Byte-Wise access requires a Numerical type larger than 8 bits"
             ),
+            (
+                global!(index, "of_expression"),
+                "Word-Wise access requires a constant or a typed literal as base"
+            ),
             (global!(index, "of_address"), "Cannot evaluate Byte-Wise access on an address"),
         ],
         reasons
     );
+}
+
+#[test]
+fn member_of_an_instance_is_not_resolved_as_a_global_constant() {
+    // GIVEN a global constant with the name of a member of a variable
+    let (_, index) = index(
+        "TYPE Rec : STRUCT
+            flags : DWORD := 16#AABBCCDD;
+        END_STRUCT END_TYPE
+
+        VAR_GLOBAL CONSTANT
+            flags : DWORD := 1;
+        END_VAR
+
+        VAR_GLOBAL
+            instance : Rec;
+        END_VAR
+
+        VAR_GLOBAL CONSTANT
+            member : DWORD := instance.flags;
+            member_part : BYTE := instance.flags.%B0;
+            global : DWORD := .flags;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the member of the variable is not resolved, only the global reference has the value of the constant
+    debug_assert_eq!(
+        vec![
+            UnresolvableConstant::incomplete_initialzation(&global!(index, "member")),
+            UnresolvableConstant::incomplete_initialzation(&global!(index, "member_part")),
+        ],
+        unresolvable
+    );
+    debug_assert_eq!(&create_int_literal(1), find_constant_value(&index, "global").unwrap());
 }
 
 #[test]
