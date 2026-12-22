@@ -729,6 +729,57 @@ fn switch_case_condition_reads_the_constant_of_an_instance() {
 }
 
 #[test]
+fn switch_case_condition_that_reads_a_variable_of_an_instance_is_no_constant() {
+    // GIVEN a function block with a variable
+    // WHEN case conditions read it through an instance
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        VAR_GLOBAL
+            instance : fb;
+        END_VAR
+
+        FUNCTION_BLOCK fb
+        VAR_INPUT
+            threshold : DINT;
+        END_VAR
+        END_FUNCTION_BLOCK
+
+        FUNCTION main : DINT
+        VAR
+            input, res : DINT;
+        END_VAR
+            CASE input OF
+                instance.threshold:         res := 1;
+                1..instance.threshold:      res := 2;
+                instance.threshold + 1:     res := 3;
+            END_CASE
+        END_FUNCTION
+      "#,
+    );
+
+    // THEN each condition is reported
+    assert_snapshot!(diagnostics, @"
+    error[E080]: Case condition has no constant value
+       ┌─ <internal>:17:17
+       │
+    17 │                 instance.threshold:         res := 1;
+       │                 ^^^^^^^^^^^^^^^^^^ Case condition has no constant value
+
+    error[E080]: Case condition has no constant value
+       ┌─ <internal>:18:17
+       │
+    18 │                 1..instance.threshold:      res := 2;
+       │                 ^^^^^^^^^^^^^^^^^^^^^ Case condition has no constant value
+
+    error[E080]: Case condition has no constant value
+       ┌─ <internal>:19:17
+       │
+    19 │                 instance.threshold + 1:     res := 3;
+       │                 ^^^^^^^^^^^^^^^^^^^^^^ Case condition has no constant value
+    ");
+}
+
+#[test]
 fn switch_case_conditions_are_compared_in_the_selector_type() {
     // GIVEN case statements whose conditions differ as written but are equal in the type of the selector
     // WHEN they are validated

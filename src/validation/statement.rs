@@ -2827,10 +2827,11 @@ fn validate_case_label<T: AnnotationMap>(
     context: &ValidationContext<T>,
 ) {
     // a value or a range
-    if matches!(
+    let is_value_or_range = !matches!(
         label.get_stmt(),
         AstStatement::Assignment(_) | AstStatement::CallStatement(_) | AstStatement::MultipliedStatement(_)
-    ) {
+    );
+    if !is_value_or_range {
         validator.push_diagnostic(
             Diagnostic::new("Invalid case condition").with_error_code("E079").with_location(label),
         );
@@ -2851,9 +2852,17 @@ fn validate_case_label<T: AnnotationMap>(
             return;
         }
     };
-    let Some(values) =
-        evaluated.and_then(|evaluated| CaseLabelValues::of(&evaluated, selector_type, context))
-    else {
+    let Some(evaluated) = evaluated.filter(is_constant_case_label) else {
+        if is_value_or_range {
+            validator.push_diagnostic(
+                Diagnostic::new("Case condition has no constant value")
+                    .with_error_code("E080")
+                    .with_location(label),
+            );
+        }
+        return;
+    };
+    let Some(values) = CaseLabelValues::of(&evaluated, selector_type, context) else {
         return;
     };
 
@@ -2879,6 +2888,14 @@ fn validate_case_label<T: AnnotationMap>(
         validator.push_diagnostic(Diagnostic::new(message).with_error_code("E078").with_location(label));
     }
     earlier_labels.push(values);
+}
+
+/// An evaluated label is constant if the evaluation left a literal, or a range of two literals
+fn is_constant_case_label(evaluated: &AstNode) -> bool {
+    match evaluated.get_stmt() {
+        AstStatement::RangeStatement(range) => range.start.is_literal() && range.end.is_literal(),
+        _ => evaluated.is_literal(),
+    }
 }
 
 /// Checks that the counter, start, end and step of a `FOR` loop are integers that fit in a `LINT`, the
