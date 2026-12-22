@@ -2640,3 +2640,61 @@ fn result_out_of_the_64_bit_range_is_no_constant_value() {
       │                                             ^^^^^^^^^^^^^^^^^^^^^^^^ Unresolved constant `literals_above_ulint` variable: A result out of the 64-bit range of its type is no constant value
     ");
 }
+
+#[test]
+fn negation_out_of_the_64_bit_range_is_no_constant_value() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        VAR_GLOBAL CONSTANT
+            lowest : LINT := -9223372036854775807 - 1;
+            negated_lowest : LINT := -lowest;
+            negated_operation : ULINT := -(LINT#-9223372036854775807 - 1);
+            in_range : LINT := -(lowest + 1);
+            negated_literal : ULINT := 9223372036854775807 - -(1);
+            negated_unsigned : LINT := -(UDINT#5);
+        END_VAR
+
+        VAR_GLOBAL
+            variable : LINT := -lowest;
+        END_VAR
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    warning[E039]: This will overflow for type LINT
+      ┌─ <internal>:4:38
+      │
+    4 │             negated_lowest : LINT := -lowest;
+      │                                      ^^^^^^^ This will overflow for type LINT
+
+    warning[E039]: This will overflow for type LINT
+       ┌─ <internal>:12:32
+       │
+    12 │             variable : LINT := -lowest;
+       │                                ^^^^^^^ This will overflow for type LINT
+
+    error[E033]: Unresolved constant `negated_lowest` variable: A result out of the 64-bit range of its type is no constant value
+      ┌─ <internal>:4:38
+      │
+    4 │             negated_lowest : LINT := -lowest;
+      │                                      ^^^^^^^ Unresolved constant `negated_lowest` variable: A result out of the 64-bit range of its type is no constant value
+
+    error[E033]: Unresolved constant `negated_operation` variable: A result out of the 64-bit range of its type is no constant value
+      ┌─ <internal>:5:42
+      │
+    5 │             negated_operation : ULINT := -(LINT#-9223372036854775807 - 1);
+      │                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Unresolved constant `negated_operation` variable: A result out of the 64-bit range of its type is no constant value
+
+    warning[E160]: Implicit conversion from 'LINT' to 'ULINT' may change the sign.
+      ┌─ <internal>:5:42
+      │
+    5 │             negated_operation : ULINT := -(LINT#-9223372036854775807 - 1);
+      │                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Implicit conversion from 'LINT' to 'ULINT' may change the sign.
+
+    warning[E160]: Implicit conversion from 'SINT' to 'ULINT' may change the sign.
+      ┌─ <internal>:7:62
+      │
+    7 │             negated_literal : ULINT := 9223372036854775807 - -(1);
+      │                                                              ^^^^ Implicit conversion from 'SINT' to 'ULINT' may change the sign.
+    ");
+}

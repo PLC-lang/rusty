@@ -433,7 +433,7 @@ pub(crate) fn integer_operation(operator: &Operator, left: i128, right: i128) ->
 
 /// Returns the reason and the location if the outermost operation of the initializer `expression` has no constant
 /// value: a negative result of two unsigned operands, or a result out of the 64-bit range of the type of the
-/// operation.
+/// operation. The negation of a signed operand is such an operation too.
 pub fn find_operation_without_constant_value(
     expression: &AstNode,
     scope: Option<&str>,
@@ -443,17 +443,24 @@ pub fn find_operation_without_constant_value(
     while let AstStatement::ParenExpression(inner) = operation.get_stmt() {
         operation = inner;
     }
-    let AstStatement::BinaryExpression(BinaryExpression { left, right, operator }) = operation.get_stmt()
-    else {
-        return None;
-    };
 
     let value_of = |operand: &AstNode| {
         let literal = evaluate_operand(operand, scope, index, None).ok().flatten()?;
         literal.get_literal_integer_value()
     };
-    let value = integer_operation(operator, value_of(left)?, value_of(right)?)?;
-    let reason = find_integer_operation(operation, scope, index)?.find_reason_against(value)?;
+    let reason = match operation.get_stmt() {
+        AstStatement::BinaryExpression(BinaryExpression { left, right, operator }) => {
+            let value = integer_operation(operator, value_of(left)?, value_of(right)?)?;
+            find_integer_operation(operation, scope, index)?.find_reason_against(value)?
+        }
+        AstStatement::UnaryExpression(UnaryExpression { operator: Operator::Minus, value: operand })
+            if is_signed_operand(operand, scope, index) =>
+        {
+            let value = unary_integer_operation(&Operator::Minus, value_of(operand)?)?;
+            find_integer_negation(operation, scope, index)?.find_reason_against(value)?
+        }
+        _ => return None,
+    };
 
     Some((reason, operation.get_location()))
 }
@@ -498,12 +505,31 @@ fn find_integer_operation<'i>(
     })
 }
 
+/// Returns the types of `negation`, the negation of a signed integer
+fn find_integer_negation<'i>(
+    negation: &AstNode,
+    scope: Option<&str>,
+    index: &'i Index,
+) -> Option<IntegerOperation<'i>> {
+    let negation_type = find_integer_type(negation, scope, index)?;
+    let operation_type = index.get_intrinsic_type_by_name(negation_type.get_name()).get_type_information();
+
+    is_plain_integer(operation_type).then_some(IntegerOperation {
+        operation_type,
+        has_unsigned_operands: false,
+        has_signed_operand: true,
+    })
+}
+
 /// An integer literal without a type is a value of a signed or of an unsigned type, so it is no signed operand,
 /// and neither is an operation on such literals
 fn is_signed_operand(operand: &AstNode, scope: Option<&str>, index: &Index) -> bool {
     match operand.get_stmt() {
         AstStatement::Literal(AstLiteral::Integer(_)) => false,
-        AstStatement::ParenExpression(inner) => is_signed_operand(inner, scope, index),
+        AstStatement::ParenExpression(inner)
+        | AstStatement::UnaryExpression(UnaryExpression { value: inner, .. }) => {
+            is_signed_operand(inner, scope, index)
+        }
         AstStatement::BinaryExpression(BinaryExpression { left, right, .. }) => {
             is_signed_operand(left, scope, index) || is_signed_operand(right, scope, index)
         }
