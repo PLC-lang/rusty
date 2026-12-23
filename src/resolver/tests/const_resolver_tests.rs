@@ -723,6 +723,55 @@ fn member_of_a_variable_is_not_read_from_a_global_of_the_same_name() {
 }
 
 #[test]
+fn constant_of_an_instance_is_read_through_a_global_reference_an_index_and_a_pointer() {
+    // GIVEN a function block with a constant, and an enum with the name of an instance and a variant with the
+    // name of that constant
+    let (_, index) = index(
+        "TYPE Instance : (LIMIT := 9); END_TYPE
+
+        FUNCTION_BLOCK fb
+        VAR CONSTANT
+            LIMIT : DINT := 1;
+        END_VAR
+        END_FUNCTION_BLOCK
+
+        VAR_GLOBAL
+            instance : fb;
+            instances : ARRAY[0..1] OF fb;
+            fb_pointer : REF_TO fb;
+        END_VAR
+
+        VAR_GLOBAL CONSTANT
+            of_global : DINT := .instance.LIMIT;
+            of_element : DINT := instances[0].LIMIT;
+            of_pointer : DINT := fb_pointer^.LIMIT;
+        END_VAR
+
+        FUNCTION user : DINT
+        VAR_IN_OUT
+            in_out : fb;
+        END_VAR
+        VAR CONSTANT
+            of_in_out : DINT := in_out.LIMIT;
+        END_VAR
+        END_FUNCTION
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN each instance gives the constant of the function block
+    debug_assert_eq!(EMPTY, unresolvable);
+    let value = |name| find_constant_value(&index, name).and_then(AstNode::get_literal_integer_value);
+    assert_eq!(Some(1), value("of_global"));
+    assert_eq!(Some(1), value("of_element"));
+    assert_eq!(Some(1), value("of_pointer"));
+    let of_in_out = find_member_value(&index, "user", "of_in_out");
+    assert_eq!(Some(1), of_in_out.and_then(AstNode::get_literal_integer_value));
+}
+
+#[test]
 fn enum_type_qualifies_its_variant_when_another_enum_has_a_variant_with_the_name_of_the_type() {
     // GIVEN an enum type `Error`, and an enum that is declared first with a variant `Error`
     let (_, index) = index(

@@ -1119,9 +1119,9 @@ fn restore_element_parens(raw: &AstNode, folded: AstNode) -> AstNode {
     folded
 }
 
-/// Finds the variable `name`, accessed through the optional `base`. The base is `THIS^`, a chain of instance
-/// members (`instance.x`, or `__parent.x`, which is how `SUPER^.x` is lowered) or a POU or type name (`fb.x`).
-/// An instance hides a POU or type of the same name. Only constants are resolved through an instance chain.
+/// Finds the variable `name`, accessed through the optional `base`. The base is `THIS^`, an instance (`instance.x`,
+/// or `__parent.x`, which is how `SUPER^.x` is lowered) or a POU or type name (`fb.x`). An instance hides a POU or
+/// type of the same name. Only constants are resolved through an instance.
 fn find_member_variable<'idx>(
     base: Option<&AstNode>,
     name: &str,
@@ -1139,41 +1139,68 @@ fn find_member_variable<'idx>(
         return index.find_member(owner, name);
     }
 
-    // An instance, an enum variant is none: `Error.Timeout` names the type `Error`, also when another enum has
-    // a variant `Error`
-    let is_enum_variant = |variable: &VariableIndexEntry| {
-        let container = variable.get_qualified_name().rsplit_once('.').map(|(container, _)| container);
-        container.and_then(|it| index.find_type(it)).is_some_and(DataType::is_enum)
-    };
-    let instance = get_member_segments(base)
-        .filter(|it| index.find_variable(scope, &it[..1]).is_some_and(|it| !is_enum_variant(it)));
-    if let Some(mut segments) = instance {
-        segments.push(name);
-        return index.find_variable(scope, &segments).filter(|it| it.is_constant());
+    // An instance
+    if let Some(instance_type) = find_instance_type(base, scope, index) {
+        return index.find_member(instance_type.get_name(), name).filter(|it| it.is_constant());
     }
 
     // A POU or type name qualifies the variable
-    let qualifier = base
+    let AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(qualifier), base: None }) =
+        base.get_stmt()
+    else {
+        return None;
+    };
+    let qualifier = qualifier
         .get_flat_reference_name()
         .filter(|it| index.find_pou(it).is_some() || index.find_type(it).is_some())?;
     index.find_member(qualifier, name)
 }
 
-/// Returns the names of a member chain such as `__grandparent.__parent`, or `None` if the chain
-/// contains anything other than plain member accesses.
-fn get_member_segments(node: &AstNode) -> Option<Vec<&str>> {
-    let AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(member), base }) =
-        node.get_stmt()
-    else {
+/// Returns the type of the instance that `expression` names: a variable (`x`, or `.x` for a global variable), a
+/// member, an element of an array or the target of a pointer. An enum variant is no instance: `Error.Timeout`
+/// names the type `Error`, also when another enum has a variant `Error`.
+fn find_instance_type<'idx>(
+    expression: &AstNode,
+    scope: Option<&str>,
+    index: &'idx Index,
+) -> Option<&'idx DataTypeInformation> {
+    let AstStatement::ReferenceExpr(ReferenceExpr { access, base }) = expression.get_stmt() else {
         return None;
     };
-
-    let mut segments = match base {
-        Some(base) => get_member_segments(base)?,
-        None => vec![],
+    let is_enum_variant = |variable: &VariableIndexEntry| {
+        let container = variable.get_qualified_name().rsplit_once('.').map(|(container, _)| container);
+        container.and_then(|it| index.find_type(it)).is_some_and(DataType::is_enum)
     };
-    segments.push(member.get_flat_reference_name()?);
-    Some(segments)
+
+    let type_name = match (access, base.as_deref()) {
+        (ReferenceAccess::Global(name), _) => {
+            let variable = index.find_global_variable(name.get_flat_reference_name()?)?;
+            (!is_enum_variant(variable)).then_some(variable.get_type_name())?
+        }
+        (ReferenceAccess::Member(name), None) => {
+            let variable = index.find_variable(scope, &[name.get_flat_reference_name()?])?;
+            (!is_enum_variant(variable)).then_some(variable.get_type_name())?
+        }
+        (ReferenceAccess::Member(name), Some(base)) => {
+            let container = find_instance_type(base, scope, index)?;
+            index.find_member(container.get_name(), name.get_flat_reference_name()?)?.get_type_name()
+        }
+        (ReferenceAccess::Index(_), Some(base)) => {
+            find_instance_type(base, scope, index)?.get_inner_array_type_name()?
+        }
+        (ReferenceAccess::Deref, Some(base)) => {
+            find_instance_type(base, scope, index)?.get_inner_pointer_type_name()?
+        }
+        _ => return None,
+    };
+
+    // a variable that is dereferenced automatically, such as a `VAR_IN_OUT`, is the instance that it points to
+    match index.find_effective_type_info(type_name)? {
+        DataTypeInformation::Pointer { inner_type_name, auto_deref: Some(_), .. } => {
+            index.find_effective_type_info(inner_type_name)
+        }
+        information => Some(information),
+    }
 }
 
 /// attempts to resolve the inital value of this reference's target

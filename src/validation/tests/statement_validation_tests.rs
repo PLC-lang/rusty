@@ -729,6 +729,40 @@ fn switch_case_condition_reads_the_constant_of_an_instance() {
 }
 
 #[test]
+fn switch_case_condition_reads_the_constant_of_a_global_or_indexed_instance() {
+    // GIVEN a constant of a function block, and an enum with the name of an instance and a variant with the name
+    // of that constant
+    // WHEN case conditions read the constant through a global reference and through an element of an array
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        TYPE Instance : (LIMIT := 9); END_TYPE
+
+        VAR_GLOBAL
+            instance : fb;
+            instances : ARRAY[0..1] OF fb;
+        END_VAR
+
+        FUNCTION_BLOCK fb
+        VAR CONSTANT
+            LIMIT : DINT := 1;
+        END_VAR
+        VAR
+            input, res : DINT;
+        END_VAR
+            CASE input OF
+                .instance.LIMIT:            res := 1;
+                instances[0].LIMIT + 1:     res := 2;
+                9:                          res := 3;
+            END_CASE
+        END_FUNCTION_BLOCK
+      "#,
+    );
+
+    // THEN the conditions are 1, 2 and 9
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+}
+
+#[test]
 fn switch_case_condition_that_reads_a_variable_of_an_instance_is_no_constant() {
     // GIVEN a function block with a variable
     // WHEN case conditions read it through an instance
