@@ -16,7 +16,8 @@ use inkwell::{
     basic_block::BasicBlock,
     builder::Builder,
     context::Context,
-    values::{FunctionValue, PointerValue},
+    values::{BasicValueEnum, FunctionValue, PointerValue},
+    AddressSpace,
 };
 use plc_ast::{
     ast::{
@@ -354,13 +355,13 @@ impl<'a, 'b> StatementCodeGenerator<'a, 'b> {
             let expr = exp.generate_reference_expression(&data.access, data.base.as_deref(), left)?;
             expr.get_basic_value_enum().into_pointer_value()
         };
-        let right_expr_val = if right.is_zero() {
-            exp.generate_literal(right)?
+        let right_value: BasicValueEnum = if right.is_zero() {
+            self.llvm.context.ptr_type(AddressSpace::default()).const_null().into()
         } else {
-            ref_builtin.codegen(&exp, &[right], right.get_location())?
+            ref_builtin.codegen(&exp, &[right], right.get_location())?.get_basic_value_enum()
         };
 
-        self.llvm.builder.build_store(left_ptr_val, right_expr_val.get_basic_value_enum())?;
+        self.llvm.builder.build_store(left_ptr_val, right_value)?;
         Ok(())
     }
 
