@@ -47,7 +47,7 @@ bitTarget  := variable.%Xaccess_var;
 
 A variable position needs the `%X`, because the short form without it is not allowed there. The variable must be a plain name, not a qualified one.
 
-A direct access on a constant or on a typed literal can be used in an initial value. The position must then be a literal or a constant too. A computed value such as `(A OR B).%W1` is not supported there:
+A direct access on a constant, on a typed literal, or on an expression of them such as `(A OR B).%W1` can be used in an initial value. The position must then be a literal or a constant too. The expression is computed like every [initial value](variables.md#initial-values) of a constant, with the full value of each operation, so an access on `(A + B) / 2` can differ from the same access in the body when `A + B` does not fit its type:
 
 ```iecst
 VAR_GLOBAL CONSTANT

@@ -2292,3 +2292,409 @@ fn bool_temp_initializer_reports_a_constant_value_once() {
       │                         ^^^^^ Invalid assignment: cannot assign the value 2 to 'BOOL'
     ");
 }
+
+#[test]
+fn constant_of_a_subrange_type_overflows_its_base_type() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE Percent : SINT(-100..100); END_TYPE
+        VAR_GLOBAL CONSTANT
+            fits : Percent := 100;
+            overflows : Percent := 300;
+        END_VAR
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:5:36
+      │
+    5 │             overflows : Percent := 300;
+      │                                    ^^^ This will overflow for type SINT
+
+    warning[E067]: Implicit downcast from 'UINT' to 'Percent'.
+      ┌─ <internal>:5:36
+      │
+    5 │             overflows : Percent := 300;
+      │                                    ^^^ Implicit downcast from 'UINT' to 'Percent'.
+    ");
+}
+
+#[test]
+fn resolved_value_that_the_declared_type_does_not_hold_overflows() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        VAR_GLOBAL CONSTANT
+            wide : INT := 300;
+            reference : SINT := wide;
+            parenthesized : SINT := (wide);
+            negation : SINT := -wide;
+            complement : WORD := NOT 0;
+            fits : DINT := wide;
+        END_VAR
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:4:33
+      │
+    4 │             reference : SINT := wide;
+      │                                 ^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:5:37
+      │
+    5 │             parenthesized : SINT := (wide);
+      │                                     ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:6:32
+      │
+    6 │             negation : SINT := -wide;
+      │                                ^^^^^ This will overflow for type SINT
+
+    warning[E067]: Implicit downcast from 'INT' to 'SINT'.
+      ┌─ <internal>:4:33
+      │
+    4 │             reference : SINT := wide;
+      │                                 ^^^^ Implicit downcast from 'INT' to 'SINT'.
+
+    warning[E067]: Implicit downcast from 'INT' to 'SINT'.
+      ┌─ <internal>:5:37
+      │
+    5 │             parenthesized : SINT := (wide);
+      │                                     ^^^^^^ Implicit downcast from 'INT' to 'SINT'.
+
+    warning[E067]: Implicit downcast from 'INT' to 'SINT'.
+      ┌─ <internal>:6:33
+      │
+    6 │             negation : SINT := -wide;
+      │                                 ^^^^ Implicit downcast from 'INT' to 'SINT'.
+
+    warning[E160]: Implicit conversion from 'SINT' to 'WORD' may change the sign.
+      ┌─ <internal>:7:34
+      │
+    7 │             complement : WORD := NOT 0;
+      │                                  ^^^^^ Implicit conversion from 'SINT' to 'WORD' may change the sign.
+    ");
+}
+
+#[test]
+fn negative_result_of_unsigned_operands_is_no_constant_value() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        VAR_GLOBAL CONSTANT
+            cu : USINT := 200;
+            difference : LINT := UDINT#0 - UDINT#1;
+            bit_string : LINT := BYTE#0 - BYTE#1;
+            literal_operand : LINT := 0 - UDINT#1;
+            constant_operand : LINT := USINT#100 - cu;
+            parenthesized : LINT := (UDINT#0 - UDINT#1);
+            last_operation : LINT := USINT#250 - cu - cu;
+            operand_of_an_operation : LINT := (UDINT#1 - UDINT#2) + 5;
+            elements : ARRAY[0..1] OF LINT := [1, UDINT#0 - UDINT#1];
+            signed_operand : LINT := UDINT#2 * DINT#-1;
+            negation : LINT := -UDINT#1;
+            untyped : LINT := 5 - 10;
+        END_VAR
+
+        VAR_GLOBAL
+            variable : LINT := UDINT#0 - UDINT#1;
+        END_VAR
+
+        FUNCTION main : DINT
+        VAR CONSTANT
+            local : LINT := UDINT#0 - UDINT#1;
+        END_VAR
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    error[E033]: Unresolved constant `local` variable: A negative result of unsigned operands is no constant value
+       ┌─ <internal>:23:29
+       │
+    23 │             local : LINT := UDINT#0 - UDINT#1;
+       │                             ^^^^^^^^^^^^^^^^^ Unresolved constant `local` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `difference` variable: A negative result of unsigned operands is no constant value
+      ┌─ <internal>:4:34
+      │
+    4 │             difference : LINT := UDINT#0 - UDINT#1;
+      │                                  ^^^^^^^^^^^^^^^^^ Unresolved constant `difference` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `bit_string` variable: A negative result of unsigned operands is no constant value
+      ┌─ <internal>:5:34
+      │
+    5 │             bit_string : LINT := BYTE#0 - BYTE#1;
+      │                                  ^^^^^^^^^^^^^^^ Unresolved constant `bit_string` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `literal_operand` variable: A negative result of unsigned operands is no constant value
+      ┌─ <internal>:6:39
+      │
+    6 │             literal_operand : LINT := 0 - UDINT#1;
+      │                                       ^^^^^^^^^^^ Unresolved constant `literal_operand` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `constant_operand` variable: A negative result of unsigned operands is no constant value
+      ┌─ <internal>:7:40
+      │
+    7 │             constant_operand : LINT := USINT#100 - cu;
+      │                                        ^^^^^^^^^^^^^^ Unresolved constant `constant_operand` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `parenthesized` variable: A negative result of unsigned operands is no constant value
+      ┌─ <internal>:8:38
+      │
+    8 │             parenthesized : LINT := (UDINT#0 - UDINT#1);
+      │                                      ^^^^^^^^^^^^^^^^^ Unresolved constant `parenthesized` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `last_operation` variable: A negative result of unsigned operands is no constant value
+      ┌─ <internal>:9:38
+      │
+    9 │             last_operation : LINT := USINT#250 - cu - cu;
+      │                                      ^^^^^^^^^^^^^^^^^^^ Unresolved constant `last_operation` variable: A negative result of unsigned operands is no constant value
+
+    warning[E161]: Operand of type 'UDINT' is converted to 'DINT', which may change its sign.
+       ┌─ <internal>:12:38
+       │
+    12 │             signed_operand : LINT := UDINT#2 * DINT#-1;
+       │                                      ^^^^^^^ Operand of type 'UDINT' is converted to 'DINT', which may change its sign.
+    ");
+}
+
+#[test]
+fn operands_of_derived_types_are_judged_by_their_base_type() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE Alias : UDINT; END_TYPE
+        TYPE Percent : UDINT(0..100); END_TYPE
+        TYPE Color : (red := 1, green := 2) UDINT; END_TYPE
+        TYPE SignedColor : (blue := 1, yellow := 2) DINT; END_TYPE
+
+        VAR_GLOBAL CONSTANT
+            ten : UDINT := 10;
+            alias : Alias := 5;
+            percent : Percent := 5;
+            highest : LINT := 9223372036854775807;
+            alias_operand : LINT := alias - ten;
+            subrange_operand : LINT := percent - ten;
+            enum_operand : LINT := Color.red - ten;
+            signed_enum_operand : LINT := SignedColor.blue - ten;
+            signed_constant_operand : ULINT := highest + 1;
+        END_VAR
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    error[E033]: Unresolved constant `alias_operand` variable: A negative result of unsigned operands is no constant value
+       ┌─ <internal>:12:37
+       │
+    12 │             alias_operand : LINT := alias - ten;
+       │                                     ^^^^^^^^^^^ Unresolved constant `alias_operand` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `subrange_operand` variable: A negative result of unsigned operands is no constant value
+       ┌─ <internal>:13:40
+       │
+    13 │             subrange_operand : LINT := percent - ten;
+       │                                        ^^^^^^^^^^^^^ Unresolved constant `subrange_operand` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `enum_operand` variable: A negative result of unsigned operands is no constant value
+       ┌─ <internal>:14:36
+       │
+    14 │             enum_operand : LINT := Color.red - ten;
+       │                                    ^^^^^^^^^^^^^^^ Unresolved constant `enum_operand` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `signed_constant_operand` variable: A result out of the 64-bit range of its type is no constant value
+       ┌─ <internal>:16:48
+       │
+    16 │             signed_constant_operand : ULINT := highest + 1;
+       │                                                ^^^^^^^^^^^ Unresolved constant `signed_constant_operand` variable: A result out of the 64-bit range of its type is no constant value
+    ");
+}
+
+#[test]
+fn constants_of_a_pou_are_checked_for_a_constant_value() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION_BLOCK Block
+        VAR CONSTANT
+            five : UDINT := 5;
+            in_block : LINT := five - UDINT#10;
+        END_VAR
+
+        METHOD run
+        VAR CONSTANT
+            in_method : LINT := five - UDINT#10;
+        END_VAR
+        END_METHOD
+        END_FUNCTION_BLOCK
+
+        PROGRAM mainProg
+        VAR CONSTANT
+            in_program : LINT := UDINT#5 - UDINT#10;
+        END_VAR
+        VAR
+            variable : LINT := UDINT#5 - UDINT#10;
+        END_VAR
+        END_PROGRAM
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @r"
+    error[E033]: Unresolved constant `in_block` variable: A negative result of unsigned operands is no constant value
+      ┌─ <internal>:5:32
+      │
+    5 │             in_block : LINT := five - UDINT#10;
+      │                                ^^^^^^^^^^^^^^^ Unresolved constant `in_block` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `in_method` variable: A negative result of unsigned operands is no constant value
+       ┌─ <internal>:10:33
+       │
+    10 │             in_method : LINT := five - UDINT#10;
+       │                                 ^^^^^^^^^^^^^^^ Unresolved constant `in_method` variable: A negative result of unsigned operands is no constant value
+
+    error[E033]: Unresolved constant `in_program` variable: A negative result of unsigned operands is no constant value
+       ┌─ <internal>:17:34
+       │
+    17 │             in_program : LINT := UDINT#5 - UDINT#10;
+       │                                  ^^^^^^^^^^^^^^^^^^ Unresolved constant `in_program` variable: A negative result of unsigned operands is no constant value
+    ");
+}
+
+#[test]
+fn result_out_of_the_64_bit_range_is_no_constant_value() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        VAR_GLOBAL CONSTANT
+            above_lint : LINT := LINT#9223372036854775807 + 1;
+            below_lint : LINT := LINT#-9223372036854775807 - 2;
+            above_ulint : ULINT := ULINT#18446744073709551615 + ULINT#1;
+            literals_above_ulint : ULINT := 18446744073709551615 + 1;
+            in_range : LINT := DINT#2147483647 + DINT#1;
+            literals_above_lint : ULINT := 9223372036854775807 + 1;
+            literal_product : ULINT := 2 * 9223372036854775807;
+            literal_bit_string : LWORD := 16#FFFFFFFF00000000 + 16#FF;
+            literal_and_unsigned : ULINT := 9223372036854775807 + c5;
+            c5 : UDINT := 5;
+        END_VAR
+
+        VAR_GLOBAL
+            variable : LINT := LINT#9223372036854775807 + 1;
+        END_VAR
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    warning[E039]: This will overflow for type LINT
+      ┌─ <internal>:3:34
+      │
+    3 │             above_lint : LINT := LINT#9223372036854775807 + 1;
+      │                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type LINT
+
+    warning[E039]: This will overflow for type LINT
+      ┌─ <internal>:4:34
+      │
+    4 │             below_lint : LINT := LINT#-9223372036854775807 - 2;
+      │                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type LINT
+
+    warning[E039]: This will overflow for type ULINT
+      ┌─ <internal>:5:36
+      │
+    5 │             above_ulint : ULINT := ULINT#18446744073709551615 + ULINT#1;
+      │                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type ULINT
+
+    warning[E039]: This will overflow for type ULINT
+      ┌─ <internal>:6:45
+      │
+    6 │             literals_above_ulint : ULINT := 18446744073709551615 + 1;
+      │                                             ^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type ULINT
+
+    warning[E039]: This will overflow for type LINT
+       ┌─ <internal>:16:32
+       │
+    16 │             variable : LINT := LINT#9223372036854775807 + 1;
+       │                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type LINT
+
+    error[E033]: Unresolved constant `above_lint` variable: A result out of the 64-bit range of its type is no constant value
+      ┌─ <internal>:3:34
+      │
+    3 │             above_lint : LINT := LINT#9223372036854775807 + 1;
+      │                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Unresolved constant `above_lint` variable: A result out of the 64-bit range of its type is no constant value
+
+    error[E033]: Unresolved constant `below_lint` variable: A result out of the 64-bit range of its type is no constant value
+      ┌─ <internal>:4:34
+      │
+    4 │             below_lint : LINT := LINT#-9223372036854775807 - 2;
+      │                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Unresolved constant `below_lint` variable: A result out of the 64-bit range of its type is no constant value
+
+    error[E033]: Unresolved constant `above_ulint` variable: A result out of the 64-bit range of its type is no constant value
+      ┌─ <internal>:5:36
+      │
+    5 │             above_ulint : ULINT := ULINT#18446744073709551615 + ULINT#1;
+      │                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Unresolved constant `above_ulint` variable: A result out of the 64-bit range of its type is no constant value
+
+    error[E033]: Unresolved constant `literals_above_ulint` variable: A result out of the 64-bit range of its type is no constant value
+      ┌─ <internal>:6:45
+      │
+    6 │             literals_above_ulint : ULINT := 18446744073709551615 + 1;
+      │                                             ^^^^^^^^^^^^^^^^^^^^^^^^ Unresolved constant `literals_above_ulint` variable: A result out of the 64-bit range of its type is no constant value
+    ");
+}
+
+#[test]
+fn negation_out_of_the_64_bit_range_is_no_constant_value() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        VAR_GLOBAL CONSTANT
+            lowest : LINT := -9223372036854775807 - 1;
+            negated_lowest : LINT := -lowest;
+            negated_operation : ULINT := -(LINT#-9223372036854775807 - 1);
+            in_range : LINT := -(lowest + 1);
+            negated_literal : ULINT := 9223372036854775807 - -(1);
+            negated_unsigned : LINT := -(UDINT#5);
+        END_VAR
+
+        VAR_GLOBAL
+            variable : LINT := -lowest;
+        END_VAR
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    warning[E039]: This will overflow for type LINT
+      ┌─ <internal>:4:38
+      │
+    4 │             negated_lowest : LINT := -lowest;
+      │                                      ^^^^^^^ This will overflow for type LINT
+
+    warning[E039]: This will overflow for type LINT
+       ┌─ <internal>:12:32
+       │
+    12 │             variable : LINT := -lowest;
+       │                                ^^^^^^^ This will overflow for type LINT
+
+    error[E033]: Unresolved constant `negated_lowest` variable: A result out of the 64-bit range of its type is no constant value
+      ┌─ <internal>:4:38
+      │
+    4 │             negated_lowest : LINT := -lowest;
+      │                                      ^^^^^^^ Unresolved constant `negated_lowest` variable: A result out of the 64-bit range of its type is no constant value
+
+    error[E033]: Unresolved constant `negated_operation` variable: A result out of the 64-bit range of its type is no constant value
+      ┌─ <internal>:5:42
+      │
+    5 │             negated_operation : ULINT := -(LINT#-9223372036854775807 - 1);
+      │                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Unresolved constant `negated_operation` variable: A result out of the 64-bit range of its type is no constant value
+
+    warning[E160]: Implicit conversion from 'LINT' to 'ULINT' may change the sign.
+      ┌─ <internal>:5:42
+      │
+    5 │             negated_operation : ULINT := -(LINT#-9223372036854775807 - 1);
+      │                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Implicit conversion from 'LINT' to 'ULINT' may change the sign.
+
+    warning[E160]: Implicit conversion from 'SINT' to 'ULINT' may change the sign.
+      ┌─ <internal>:7:62
+      │
+    7 │             negated_literal : ULINT := 9223372036854775807 - -(1);
+      │                                                              ^^^^ Implicit conversion from 'SINT' to 'ULINT' may change the sign.
+    ");
+}

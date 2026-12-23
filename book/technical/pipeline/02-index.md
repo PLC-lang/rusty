@@ -181,7 +181,7 @@ Index {
 
 The keys are the lowercased names. The member entries live inside the struct type; the index has no map of members of its own, and `find_member("Counter", "step")` looks up the type and searches its members.
 
-The other declaration kinds follow the same walk with fewer stops. Global variables become entries in `global_variables`. A struct becomes a type in `type_index` with its members as variable entries, plus a `global_initializers` entry. An enum becomes a type and, in addition, one constant global per variant in `enum_global_variables`, so that `Slow` resolves without the qualifier `Speed.Slow`. Array bounds and string sizes go to `constant_expressions` like initializers.
+The other declaration kinds follow the same walk with fewer stops. Global variables become entries in `global_variables`. A struct becomes a type in `type_index` with its members as variable entries, plus a `global_initializers` entry. An enum becomes a type and, in addition, one constant global per variant in `enum_global_variables`, so that `Slow` resolves without the qualifier `Speed.Slow`. Array bounds and string sizes go to `constant_expressions` like initializers, with `DINT` as their type. A subrange bound that is not a literal goes there too, with the base type of the subrange as its type.
 
 The [Internals](../internals/README.md) chapters show how each language construct uses these records.
 
@@ -228,7 +228,7 @@ the constant store holds one expression per initializer, plus the address `__PI_
 
 1. `MAX_ITEMS + 1`: `MAX_ITEMS` is not resolved yet, back of the queue.
 2. `3`: already a literal, resolved.
-3. `300`: a literal, but it initializes a `SINT` and does not fit; unresolvable, "This will overflow for type SINT".
+3. `300`: a literal, but it initializes a `SINT` and does not fit; resolved to `44`, the value that a `SINT` keeps of it, with the note "This will overflow for type SINT".
 4. `__PI_0_0`: an address, and addresses exist only after codegen has allocated the globals; unresolvable, "Try to re-resolve during codegen", which codegen understands as an instruction.
 5. `5`: resolved.
 6. `NOT_CONST + 1`: references a variable that is not declared constant; unresolvable, "NOT_CONST is no const reference".
@@ -244,7 +244,7 @@ VAR_GLOBAL CONSTANT
     MAX_ITEMS: DINT := 3;
                        ^                  { target_type_name: "DINT", Resolved(3) }
     TOO_BIG: SINT := 300;
-                     ^^^                  { target_type_name: "SINT", Unresolvable("This will overflow for type SINT") }
+                     ^^^                  { target_type_name: "SINT", Resolved(44), noted: "This will overflow for type SINT" }
 END_VAR
 
 VAR_GLOBAL
@@ -260,7 +260,15 @@ VAR_GLOBAL CONSTANT
 END_VAR
 ```
 
-Validation turns the stored reasons into diagnostics: `TOO_BIG` becomes a warning, and `C` an error that aborts the compilation, because codegen has no value to write for it. The evaluator computes integers in 128 bits. An operation whose value 128 bits cannot hold, such as `9223372036854775807 * 9223372036854775807 * 4`, is also unresolvable, "This will overflow in a constant expression". Validation reports it like `TOO_BIG`, as a warning (E039). As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.
+Validation turns the stored notes and reasons into diagnostics: `TOO_BIG` becomes a warning (E039), and `C` an error that aborts the compilation, because codegen has no value to write for it.
+
+A resolved value is a value of its target type: an integer is cut to the size of an integer type and becomes a real for a float type. A subrange and an enum cut it to the size of their base type. The evaluator computes integers in 128 bits and cuts only this last value, so `UDINT#4294967295 + UDINT#1` is `4294967296` for an `LINT` and `0` for a `DINT`. The store notes each value that the cut changes, also when the value comes from another constant, as in `s: SINT := limit` with an `INT` constant of `300`. In an array literal, only the first literal or operation that its type does not hold has a note, and an element that is a constant has none. Two cases have no note: the result of a plain `NOT`, which is a pattern of bits, and the value of another constant for a `BOOL`, which validation judges. The operand of a `NOT` is checked against the target type on its own, so `y: UINT := NOT -1234` has a note for `-1234`. An operation whose value 128 bits cannot hold, such as `9223372036854775807 * 9223372036854775807 * 4`, is unresolvable, "This will overflow in a constant expression". Validation reports it as a warning (E039) too.
+
+The evaluator runs before the [resolver](03-resolver.md), so its expressions have no type annotations. The value of `NOT` depends on the type of its operand, so the evaluator derives that type from the literals, the constants, the direct accesses and the operators of the operand, by the rules that the resolver uses later. An unsigned operand inverts the bits of its own type only: `NOT BYTE#0` is `255`. A signed operand and an untyped literal invert all bits: `NOT 0` is `-1`. The check of a direct access such as `(A OR B).%W1` uses the same derived type for its base.
+
+The derived type also decides two results of the last operation of an initializer that are no constant values: a negative result of two unsigned operands, such as `UDINT#0 - UDINT#1`, and a result that the 64-bit range of the type of the operation does not hold, such as `LINT#9223372036854775807 + 1`. An integer literal without a type has no sign, so an operation without a signed operand is judged by the unsigned range: `9223372036854775807 + 1` is a constant value. Validation judges the last operation in the initializer of a constant and rejects such a result (E033). A variable that is not a constant accepts it, so the evaluator goes on: it cuts the negative result of the last operation to the type of the operation, which is the value that the same operation has in a body. An operation that is an operand of another operation is not judged and not cut, it keeps its full value: `UDINT#5 - UDINT#10 + 20` is `15`. The elements of an array literal are evaluated in the same way and are never rejected. This includes the array of a variable that is not a constant: its elements are static data and keep the folded values, while a scalar variable gets the value that its constructor computes.
+
+As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.
 
 
 ## Where it lives

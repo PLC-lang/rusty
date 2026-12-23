@@ -86,7 +86,7 @@ pub enum UnresolvableKind {
     /// Not a constant, and never will be; reported by validation
     Misc(String),
 
-    /// A literal that does not fit the target type; reported as a warning
+    /// A typed literal that does not fit its type, or a value that the evaluator cannot hold; reported as a warning
     Overflow(String, SourceLocation),
 
     /// An address, which exists only after codegen has laid out the memory
@@ -94,7 +94,7 @@ pub enum UnresolvableKind {
 }
 ```
 
-Each entry also records the target type name, so that the evaluator knows in which type to fold and whether the result fits. For the example, the store holds eighteen entries: one per initializer and four for the array bounds `0`, `2`, `0`, `1`. After evaluation, the initializers read:
+Each entry also records the target type name, so that the evaluator can convert the result to that type and note a value that does not fit. For the example, the store holds eighteen entries: one per initializer and four for the array bounds `0`, `2`, `0`, `1`. After evaluation, the initializers read:
 
 ```
 MAX                 DINT             Resolved(3)
@@ -113,7 +113,7 @@ main.readings       __main_readings  Unresolvable([pick(), 2], Misc)    "Call-st
 main.t              DINT             Resolved(4)
 ```
 
-The evaluator processes a queue. Literals resolve after a range check. Constant references use the referenced value when available; otherwise they return to the queue. This allows expressions to depend on constants declared later. A direct access on a constant, such as `MAX.%B0`, is folded to the accessed bits, and a bit access to a `BOOL` literal. An access that does not fit the type of its base is unresolvable. So is an access on a computed value, because the evaluator runs before the annotator and does not know the type of that value.
+The evaluator processes a queue. A value resolves as a value of its target type: `s: SINT := 300` resolves to `44`, the value that a `SINT` keeps, and the store notes the overflow. Constant references use the referenced value when available; otherwise they return to the queue. This allows expressions to depend on constants declared later. A direct access on a constant, such as `MAX.%B0`, is folded to the accessed bits, and a bit access to a `BOOL` literal. An access that does not fit the type of its base is unresolvable. The base can be a computed value such as `(A OR B)`: the evaluator derives its type as it does for the operand of `NOT` (see [Index](../pipeline/02-index.md)).
 
 A reference to a variable that is not constant is unresolvable, "`x` is no const reference", unless the target is a pointer type; then it is an address. `ADR`, `REF`, and a bare reference that initializes a `REFERENCE TO` are addresses too. A call to a user function is a plain unresolvable, because the compiler does not execute code at compile time.
 
@@ -217,7 +217,7 @@ The example writes resolved initializers twice: in static data and a constructor
 
 The validator turns the states of the store into diagnostics. An `Unresolvable` entry with a `Misc` reason is an error at the initializer, "Unresolved constant `chosen` variable: Call-statement 'pick' in initializer is not constant." (E033). The same code is reported for an entry that is still `Unresolved` after evaluation, which happens when constants reference each other in a cycle, and for a `CONSTANT` variable whose type has no default that can be resolved. A `CONSTANT` without an initializer is otherwise fine: the parser gives it a default-value node that folds to the default of the type.
 
-An `Overflow` reason is a warning. An `Address` reason is not an error; the validator checks instead that the pointed-to type matches the declared pointer type. A separate rule rejects the address of a temporary kept in a member variable (E109). It fires when the initializer names the temporary directly, as an `AT` alias or a `REF=` binding, but not for `ADR` or `REF`: it reads the argument of the call directly, and by then lowering has put that argument in an expression list.
+An `Overflow` reason is a warning (E039), and so is the note of a resolved value that did not fit its type. The last integer operation in the initializer of a `CONSTANT` is also checked for a result that is no constant value, a negative result of two unsigned operands or a result out of the 64-bit range of its type, and such a result is an error (E033). The negation of a signed operand is such an operation too. An `Address` reason is not an error; the validator checks instead that the pointed-to type matches the declared pointer type. A separate rule rejects the address of a temporary kept in a member variable (E109). It fires when the initializer names the temporary directly, as an `AT` alias or a `REF=` binding, but not for `ADR` or `REF`: it reads the argument of the call directly, and by then lowering has put that argument in an expression list.
 
 A scalar initializer containing a call is rejected. The same call inside an array literal can pass because init lowering removes that initializer before validation. Array lowering then turns it into element assignments. One case is reported by init lowering itself, with the same E033 text as for a scalar: an array literal of a program or function block variable that reads the instance (a variable of that POU, `THIS` or `SUPER`), which its constructor cannot resolve.
 

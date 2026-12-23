@@ -2277,33 +2277,11 @@ impl<'i> TypeAnnotator<'i> {
                         self.update_expected_types(result, &data.right);
                         Some(result_type.to_string())
                     } else if l_intrinsic_type.is_numerical() && r_intrinsic_type.is_numerical() {
-                        let bigger_type = if l_intrinsic_type.is_bool() && r_intrinsic_type.is_bool() {
-                            left_type
-                        } else {
-                            let left_operand =
-                                get_literal_operand_type(self.index, &data.left, left_type, right_type);
-                            let right_operand =
-                                get_literal_operand_type(self.index, &data.right, right_type, left_type);
-                            let is_unsigned = |operand: &typesystem::DataType| {
-                                self.index
-                                    .get_intrinsic_type_by_name(operand.get_name())
-                                    .get_type_information()
-                                    .is_unsigned_int()
-                            };
-
-                            let ty = if left_operand.is_bit() && right_operand.is_bit() {
-                                right_operand
-                            } else if is_unsigned(left_operand) && is_unsigned(right_operand) {
-                                self.index.get_type_or_panic(UDINT_TYPE)
-                            } else {
-                                self.index.get_type_or_panic(DINT_TYPE)
-                            };
-                            get_bigger_type(
-                                get_bigger_type(left_operand, right_operand, self.index),
-                                ty,
-                                self.index,
-                            )
-                        };
+                        let bigger_type = get_binary_operation_type(
+                            self.index,
+                            (&data.left, left_type),
+                            (&data.right, right_type),
+                        );
 
                         let target_name = if data.operator.is_comparison_operator() {
                             BOOL_TYPE.to_string()
@@ -3242,7 +3220,38 @@ pub(crate) fn get_literal_operand_type<'i>(
     }
 }
 
-fn get_int_type_name_for(value: i128) -> &'static str {
+/// Returns the type in which a binary operation computes its two numerical operands, each given as its node
+/// and its type: the bigger type of the two, but `DINT` at the minimum, or `UDINT` for two unsigned operands.
+/// Two bit types keep the bigger of them and two `BOOL` operands stay `BOOL`.
+pub(crate) fn get_binary_operation_type<'i>(
+    index: &'i Index,
+    (left, left_type): (&AstNode, &'i typesystem::DataType),
+    (right, right_type): (&AstNode, &'i typesystem::DataType),
+) -> &'i typesystem::DataType {
+    let is_bool = |operand: &typesystem::DataType| {
+        index.get_intrinsic_type_by_name(operand.get_name()).get_type_information().is_bool()
+    };
+    if is_bool(left_type) && is_bool(right_type) {
+        return left_type;
+    }
+
+    let left_operand = get_literal_operand_type(index, left, left_type, right_type);
+    let right_operand = get_literal_operand_type(index, right, right_type, left_type);
+    let is_unsigned = |operand: &typesystem::DataType| {
+        index.get_intrinsic_type_by_name(operand.get_name()).get_type_information().is_unsigned_int()
+    };
+
+    let minimum_type = if left_operand.is_bit() && right_operand.is_bit() {
+        right_operand
+    } else if is_unsigned(left_operand) && is_unsigned(right_operand) {
+        index.get_type_or_panic(UDINT_TYPE)
+    } else {
+        index.get_type_or_panic(DINT_TYPE)
+    };
+    get_bigger_type(get_bigger_type(left_operand, right_operand, index), minimum_type, index)
+}
+
+pub(crate) fn get_int_type_name_for(value: i128) -> &'static str {
     if i32::MIN as i128 <= value && i32::MAX as i128 >= value {
         DINT_TYPE
     } else {
