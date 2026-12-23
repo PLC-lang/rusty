@@ -336,14 +336,14 @@ pub fn are_equal_types(index: &Index, left: &typesystem::DataType, right: &types
         (
             DataTypeInformation::Pointer {
                 inner_type_name: left_inner_type_name,
-                auto_deref: Some(AutoDerefType::Reference),
+                auto_deref: left_auto_deref,
                 type_safe: left_type_safe,
                 is_function: left_is_function,
                 ..
             },
             DataTypeInformation::Pointer {
                 inner_type_name: right_inner_type_name,
-                auto_deref: Some(AutoDerefType::Reference),
+                auto_deref: right_auto_deref,
                 type_safe: right_type_safe,
                 is_function: right_is_function,
                 ..
@@ -358,7 +358,10 @@ pub fn are_equal_types(index: &Index, left: &typesystem::DataType, right: &types
                 left.is_none() && right.is_none()
             };
 
-            types_are_equal && *left_type_safe == *right_type_safe && *left_is_function == *right_is_function
+            types_are_equal
+                && left_auto_deref == right_auto_deref
+                && *left_type_safe == *right_type_safe
+                && *left_is_function == *right_is_function
         }
         _ => false,
     }
