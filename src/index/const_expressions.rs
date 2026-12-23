@@ -160,7 +160,7 @@ impl UnresolvableKind {
 pub struct ConstExpressions {
     expressions: Arena<ConstWrapper>,
     /// the reason and the location of each resolved expression whose value was cut to the type it is assigned to
-    overflows: Vec<(String, SourceLocation)>,
+    overflows: Vec<(ConstId, String, SourceLocation)>,
 }
 
 impl ConstExpressions {
@@ -230,14 +230,19 @@ impl ConstExpressions {
         Ok(())
     }
 
-    /// records that the value of a resolved const-expression was cut to the type it is assigned to
-    pub fn add_overflow(&mut self, reason: String, location: SourceLocation) {
-        self.overflows.push((reason, location));
+    /// records that the value of the resolved const-expression `id` was cut to the type it is assigned to
+    pub fn add_overflow(&mut self, id: ConstId, reason: String, location: SourceLocation) {
+        self.overflows.push((id, reason, location));
     }
 
     /// the reason and the location of each resolved const-expression whose value was cut
-    pub fn get_overflows(&self) -> &[(String, SourceLocation)] {
-        &self.overflows
+    pub fn get_overflows(&self) -> impl Iterator<Item = (&str, &SourceLocation)> {
+        self.overflows.iter().map(|(_, reason, location)| (reason.as_str(), location))
+    }
+
+    /// returns true if the value of the resolved const-expression `id` was cut to the type it is assigned to
+    pub fn has_overflow(&self, id: &ConstId) -> bool {
+        self.overflows.iter().any(|(cut, ..)| cut == id)
     }
 
     /// marks the const-expression represented by the given `id` as unresolvable with a given

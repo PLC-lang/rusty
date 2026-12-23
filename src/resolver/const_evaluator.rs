@@ -210,7 +210,7 @@ pub fn evaluate_constants(mut index: Index) -> (Index, Vec<UnresolvableConstant>
                         let literal = convert_to_type(literal, target_type, &index);
                         do_resolve_candidate(&mut index, candidate, literal);
                         if let Some((reason, location)) = overflow {
-                            index.get_mut_const_expressions().add_overflow(reason, location);
+                            index.get_mut_const_expressions().add_overflow(candidate, reason, location);
                         }
                         failed_tries = 0;
                     }
