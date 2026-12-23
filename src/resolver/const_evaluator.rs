@@ -314,6 +314,7 @@ fn get_default_initializer(
                 location.clone(),
                 id,
             )),
+            DataTypeInformation::SubRange { .. } if index.is_recursive_subrange(dt) => None,
             DataTypeInformation::SubRange { referenced_type, .. }
             | DataTypeInformation::Alias { referenced_type, .. } => {
                 return get_default_initializer(id, referenced_type, index, location)
