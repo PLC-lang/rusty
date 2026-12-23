@@ -728,3 +728,364 @@ fn operator_builtins_report_missing_and_unresolved_arguments() {
        │                 ^^^^^^^ Could not resolve reference to missing
     ");
 }
+
+#[test]
+fn arithmetic_builtins_reject_string_literals() {
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        FUNCTION main : DINT
+        VAR
+            s : STRING;
+            ws : WSTRING;
+            i : DINT;
+            c : CHAR;
+            t : TIME;
+        END_VAR
+            s := ADD('foo', 'baz');
+            s := ADD('a', 'b', 'c');
+            ws := ADD("foo", "baz");
+            s := SUB('foo', 'baz');
+            s := SUB(IN1 := 'a', IN2 := 'b');
+            s := MUL('foo', 2);
+            s := DIV('foo', 2);
+            s := ADD(s, 'baz');
+            s := ADD('baz', s);
+            i := ADD(1, 'baz');
+            i := ADD('baz', i);
+            c := ADD(c, 'a');
+            t := ADD(t, 'foo');
+        END_FUNCTION
+       "#,
+    );
+
+    assert_snapshot!(diagnostics, @r#"
+    error[E156]: Operator `+` is not defined for `STRING` and `STRING`
+       ┌─ <internal>:10:22
+       │
+    10 │             s := ADD('foo', 'baz');
+       │                      ^^^^^^^^^^^^ Operator `+` is not defined for `STRING` and `STRING`
+
+    error[E156]: Operator `+` is not defined for `STRING` and `STRING`
+       ┌─ <internal>:11:22
+       │
+    11 │             s := ADD('a', 'b', 'c');
+       │                      ^^^^^^^^ Operator `+` is not defined for `STRING` and `STRING`
+
+    error[E156]: Operator `+` is not defined for `WSTRING` and `WSTRING`
+       ┌─ <internal>:12:23
+       │
+    12 │             ws := ADD("foo", "baz");
+       │                       ^^^^^^^^^^^^ Operator `+` is not defined for `WSTRING` and `WSTRING`
+
+    error[E156]: Operator `-` is not defined for `STRING` and `STRING`
+       ┌─ <internal>:13:22
+       │
+    13 │             s := SUB('foo', 'baz');
+       │                      ^^^^^^^^^^^^ Operator `-` is not defined for `STRING` and `STRING`
+
+    error[E156]: Operator `-` is not defined for `STRING` and `STRING`
+       ┌─ <internal>:14:29
+       │
+    14 │             s := SUB(IN1 := 'a', IN2 := 'b');
+       │                             ^^^^^^^^^^^^^^^ Operator `-` is not defined for `STRING` and `STRING`
+
+    error[E156]: Operator `*` is not defined for `STRING` and `DINT`
+       ┌─ <internal>:15:22
+       │
+    15 │             s := MUL('foo', 2);
+       │                      ^^^^^^^^ Operator `*` is not defined for `STRING` and `DINT`
+
+    error[E156]: Operator `/` is not defined for `STRING` and `DINT`
+       ┌─ <internal>:16:22
+       │
+    16 │             s := DIV('foo', 2);
+       │                      ^^^^^^^^ Operator `/` is not defined for `STRING` and `DINT`
+
+    error[E156]: Operator `+` is not defined for `STRING` and `STRING`
+       ┌─ <internal>:17:22
+       │
+    17 │             s := ADD(s, 'baz');
+       │                      ^^^^^^^^ Operator `+` is not defined for `STRING` and `STRING`
+
+    error[E156]: Operator `+` is not defined for `STRING` and `STRING`
+       ┌─ <internal>:18:22
+       │
+    18 │             s := ADD('baz', s);
+       │                      ^^^^^^^^ Operator `+` is not defined for `STRING` and `STRING`
+
+    error[E156]: Operator `+` is not defined for `DINT` and `STRING`
+       ┌─ <internal>:19:22
+       │
+    19 │             i := ADD(1, 'baz');
+       │                      ^^^^^^^^ Operator `+` is not defined for `DINT` and `STRING`
+
+    error[E156]: Operator `+` is not defined for `STRING` and `DINT`
+       ┌─ <internal>:20:22
+       │
+    20 │             i := ADD('baz', i);
+       │                      ^^^^^^^^ Operator `+` is not defined for `STRING` and `DINT`
+
+    error[E037]: Invalid assignment: cannot assign 'STRING' to 'DINT'
+       ┌─ <internal>:20:13
+       │
+    20 │             i := ADD('baz', i);
+       │             ^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign 'STRING' to 'DINT'
+
+    error[E156]: Operator `+` is not defined for `CHAR` and `STRING`
+       ┌─ <internal>:21:22
+       │
+    21 │             c := ADD(c, 'a');
+       │                      ^^^^^^ Operator `+` is not defined for `CHAR` and `STRING`
+
+    error[E156]: Operator `+` is not defined for `TIME` and `STRING`
+       ┌─ <internal>:22:22
+       │
+    22 │             t := ADD(t, 'foo');
+       │                      ^^^^^^^^ Operator `+` is not defined for `TIME` and `STRING`
+    "#);
+}
+
+#[test]
+fn modulo_and_bitwise_builtins_reject_string_literals() {
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        FUNCTION main : DINT
+        VAR
+            s : STRING;
+            ws : WSTRING;
+            i : DINT;
+        END_VAR
+            s := MOD('foo', 'baz');
+            s := MOD(IN1 := 'foo', IN2 := 2);
+            s := AND('foo', 'baz');
+            ws := OR("foo", "baz");
+            s := XOR('foo', 1);
+            i := AND(i, 'foo');
+            i := NOT(IN := 'foo');
+        END_FUNCTION
+       "#,
+    );
+
+    assert_snapshot!(diagnostics, @r#"
+    error[E062]: Invalid type nature for generic argument. __STRING_3 is no ANY_NUMBER or ANY_DURATION
+      ┌─ <internal>:8:22
+      │
+    8 │             s := MOD('foo', 'baz');
+      │                      ^^^^^ Invalid type nature for generic argument. __STRING_3 is no ANY_NUMBER or ANY_DURATION
+
+    error[E062]: Invalid type nature for generic argument. __STRING_3 is no ANY_NUMBER or ANY_DURATION
+      ┌─ <internal>:8:29
+      │
+    8 │             s := MOD('foo', 'baz');
+      │                             ^^^^^ Invalid type nature for generic argument. __STRING_3 is no ANY_NUMBER or ANY_DURATION
+
+    error[E062]: Invalid type nature for generic argument. __STRING_3 is no ANY_NUMBER or ANY_DURATION
+      ┌─ <internal>:9:29
+      │
+    9 │             s := MOD(IN1 := 'foo', IN2 := 2);
+      │                             ^^^^^ Invalid type nature for generic argument. __STRING_3 is no ANY_NUMBER or ANY_DURATION
+
+    error[E031]: Invalid expression, types STRING and DINT are incompatible in the given context
+      ┌─ <internal>:9:29
+      │
+    9 │             s := MOD(IN1 := 'foo', IN2 := 2);
+      │                             ^^^^^^^^^^^^^^^ Invalid expression, types STRING and DINT are incompatible in the given context
+
+    error[E062]: Invalid type nature for generic argument. __STRING_3 is no ANY_BIT or ANY_INT
+       ┌─ <internal>:10:22
+       │
+    10 │             s := AND('foo', 'baz');
+       │                      ^^^^^ Invalid type nature for generic argument. __STRING_3 is no ANY_BIT or ANY_INT
+
+    error[E062]: Invalid type nature for generic argument. __STRING_3 is no ANY_BIT or ANY_INT
+       ┌─ <internal>:10:29
+       │
+    10 │             s := AND('foo', 'baz');
+       │                             ^^^^^ Invalid type nature for generic argument. __STRING_3 is no ANY_BIT or ANY_INT
+
+    error[E062]: Invalid type nature for generic argument. __WSTRING_3 is no ANY_BIT or ANY_INT
+       ┌─ <internal>:11:22
+       │
+    11 │             ws := OR("foo", "baz");
+       │                      ^^^^^ Invalid type nature for generic argument. __WSTRING_3 is no ANY_BIT or ANY_INT
+
+    error[E062]: Invalid type nature for generic argument. __WSTRING_3 is no ANY_BIT or ANY_INT
+       ┌─ <internal>:11:29
+       │
+    11 │             ws := OR("foo", "baz");
+       │                             ^^^^^ Invalid type nature for generic argument. __WSTRING_3 is no ANY_BIT or ANY_INT
+
+    error[E062]: Invalid type nature for generic argument. __STRING_3 is no ANY_BIT or ANY_INT
+       ┌─ <internal>:12:22
+       │
+    12 │             s := XOR('foo', 1);
+       │                      ^^^^^ Invalid type nature for generic argument. __STRING_3 is no ANY_BIT or ANY_INT
+
+    error[E031]: Invalid expression, types STRING and DINT are incompatible in the given context
+       ┌─ <internal>:12:22
+       │
+    12 │             s := XOR('foo', 1);
+       │                      ^^^^^^^^ Invalid expression, types STRING and DINT are incompatible in the given context
+
+    error[E062]: Invalid type nature for generic argument. __STRING_3 is no ANY_BIT or ANY_INT
+       ┌─ <internal>:13:25
+       │
+    13 │             i := AND(i, 'foo');
+       │                         ^^^^^ Invalid type nature for generic argument. __STRING_3 is no ANY_BIT or ANY_INT
+
+    error[E031]: Invalid expression, types DINT and STRING are incompatible in the given context
+       ┌─ <internal>:13:22
+       │
+    13 │             i := AND(i, 'foo');
+       │                      ^^^^^^^^ Invalid expression, types DINT and STRING are incompatible in the given context
+
+    error[E062]: Invalid type nature for generic argument. __STRING_3 is no ANY_BIT or ANY_INT
+       ┌─ <internal>:14:28
+       │
+    14 │             i := NOT(IN := 'foo');
+       │                            ^^^^^ Invalid type nature for generic argument. __STRING_3 is no ANY_BIT or ANY_INT
+
+    error[E037]: Invalid assignment: cannot assign 'STRING' to 'DINT'
+       ┌─ <internal>:14:13
+       │
+    14 │             i := NOT(IN := 'foo');
+       │             ^^^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign 'STRING' to 'DINT'
+    "#);
+}
+
+#[test]
+fn operator_builtins_called_with_a_reference() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION main : DINT
+        VAR
+            i : DINT;
+            p : REF_TO DINT;
+        END_VAR
+            p := ADD(REF(i), 1);
+            p := SUB(REF(i), 1);
+            i := MUL(REF(i), REF(i));
+            i := MOD(REF(i), 2);
+            i := AND(REF(i), 1);
+            i := NOT(IN := REF(i));
+            i := ADD(REF(i), 'foo');
+        END_FUNCTION
+       ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    error[E065]: The type DINT 32 is too small to hold a Pointer
+      ┌─ <internal>:9:13
+      │
+    9 │             i := MUL(REF(i), REF(i));
+      │             ^^^^^^^^^^^^^^^^^^^^^^^^ The type DINT 32 is too small to hold a Pointer
+
+    error[E156]: Operator `MOD` is not defined for `__POINTER_TO_DINT` and `DINT`
+       ┌─ <internal>:10:22
+       │
+    10 │             i := MOD(REF(i), 2);
+       │                      ^^^^^^^^^ Operator `MOD` is not defined for `__POINTER_TO_DINT` and `DINT`
+
+    error[E065]: The type DINT 32 is too small to hold a Pointer
+       ┌─ <internal>:10:13
+       │
+    10 │             i := MOD(REF(i), 2);
+       │             ^^^^^^^^^^^^^^^^^^^ The type DINT 32 is too small to hold a Pointer
+
+    error[E065]: The type DINT 32 is too small to hold a Pointer
+       ┌─ <internal>:11:13
+       │
+    11 │             i := AND(REF(i), 1);
+       │             ^^^^^^^^^^^^^^^^^^^ The type DINT 32 is too small to hold a Pointer
+
+    error[E065]: The type DINT 32 is too small to hold a Pointer
+       ┌─ <internal>:12:13
+       │
+    12 │             i := NOT(IN := REF(i));
+       │             ^^^^^^^^^^^^^^^^^^^^^^ The type DINT 32 is too small to hold a Pointer
+
+    error[E156]: Operator `+` is not defined for `DINT` and `STRING`
+       ┌─ <internal>:13:22
+       │
+    13 │             i := ADD(REF(i), 'foo');
+       │                      ^^^^^^^^^^^^^ Operator `+` is not defined for `DINT` and `STRING`
+
+    error[E065]: The type DINT 32 is too small to hold a Pointer
+       ┌─ <internal>:13:13
+       │
+    13 │             i := ADD(REF(i), 'foo');
+       │             ^^^^^^^^^^^^^^^^^^^^^^^ The type DINT 32 is too small to hold a Pointer
+    ");
+}
+
+#[test]
+fn operator_builtins_called_with_an_instance_or_a_date_and_a_string_literal() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION_BLOCK fb
+        VAR
+            i : DINT;
+        END_VAR
+            i := ADD(THIS, 1);
+        END_FUNCTION_BLOCK
+
+        FUNCTION main : DINT
+        VAR
+            left, right : fb;
+            d : DATE;
+            i : DINT;
+        END_VAR
+            i := ADD(left, right);
+            i := MUL(left, 2);
+            i := AND(left, right);
+            i := MOD(left, 2);
+            d := ADD(d, 'a');
+            d := SUB(d, 'a');
+        END_FUNCTION
+       ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    error[E065]: The type DINT 32 is too small to hold a Pointer
+      ┌─ <internal>:6:13
+      │
+    6 │             i := ADD(THIS, 1);
+      │             ^^^^^^^^^^^^^^^^^ The type DINT 32 is too small to hold a Pointer
+
+    error[E037]: Invalid assignment: cannot assign 'fb' to 'DINT'
+      ┌─ <internal>:6:13
+      │
+    6 │             i := ADD(THIS, 1);
+      │             ^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign 'fb' to 'DINT'
+
+    error[E037]: Invalid assignment: cannot assign 'fb' to 'DINT'
+       ┌─ <internal>:15:13
+       │
+    15 │             i := ADD(left, right);
+       │             ^^^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign 'fb' to 'DINT'
+
+    error[E037]: Invalid assignment: cannot assign 'fb' to 'DINT'
+       ┌─ <internal>:17:13
+       │
+    17 │             i := AND(left, right);
+       │             ^^^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign 'fb' to 'DINT'
+
+    error[E156]: Operator `MOD` is not defined for `fb` and `DINT`
+       ┌─ <internal>:18:22
+       │
+    18 │             i := MOD(left, 2);
+       │                      ^^^^^^^ Operator `MOD` is not defined for `fb` and `DINT`
+
+    error[E156]: Operator `+` is not defined for `DATE` and `STRING`
+       ┌─ <internal>:19:22
+       │
+    19 │             d := ADD(d, 'a');
+       │                      ^^^^^^ Operator `+` is not defined for `DATE` and `STRING`
+
+    error[E156]: Operator `-` is not defined for `DATE` and `STRING`
+       ┌─ <internal>:20:22
+       │
+    20 │             d := SUB(d, 'a');
+       │                      ^^^^^^ Operator `-` is not defined for `DATE` and `STRING`
+    ");
+}
