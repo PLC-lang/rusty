@@ -58,7 +58,7 @@ impl UnresolvableConstant {
     }
 }
 
-/// The types of an arithmetic operation on two integers
+/// The types of an arithmetic or bitwise operation on two integers
 struct IntegerOperation<'i> {
     operation_type: &'i DataTypeInformation,
     has_unsigned_operands: bool,
@@ -467,7 +467,7 @@ pub fn find_operation_without_constant_value(
     Some((reason, operation.get_location()))
 }
 
-/// Returns the types of `operation` if it is an arithmetic operation on two integers
+/// Returns the types of `operation` if it is an arithmetic or bitwise operation on two integers
 fn find_integer_operation<'i>(
     operation: &AstNode,
     scope: Option<&str>,
@@ -477,11 +477,18 @@ fn find_integer_operation<'i>(
     else {
         return None;
     };
-    let is_arithmetic = matches!(
+    let has_integer_result = matches!(
         operator,
-        Operator::Plus | Operator::Minus | Operator::Multiplication | Operator::Division | Operator::Modulo
+        Operator::Plus
+            | Operator::Minus
+            | Operator::Multiplication
+            | Operator::Division
+            | Operator::Modulo
+            | Operator::And
+            | Operator::Or
+            | Operator::Xor
     );
-    if !is_arithmetic {
+    if !has_integer_result {
         return None;
     }
 
@@ -524,12 +531,15 @@ fn find_integer_negation<'i>(
 }
 
 /// An integer literal without a type is a value of a signed or of an unsigned type, so it is no signed operand,
-/// and neither is an operation on such literals
+/// and neither is an operation on such literals. The negation of a typed operand has a signed type, also for an
+/// unsigned operand.
 fn is_signed_operand(operand: &AstNode, scope: Option<&str>, index: &Index) -> bool {
     match operand.get_stmt() {
         AstStatement::Literal(AstLiteral::Integer(_)) => false,
-        AstStatement::ParenExpression(inner)
-        | AstStatement::UnaryExpression(UnaryExpression { value: inner, .. }) => {
+        AstStatement::ParenExpression(inner) => is_signed_operand(inner, scope, index),
+        AstStatement::UnaryExpression(UnaryExpression { operator, value: inner })
+            if *operator != Operator::Minus || is_untyped_literal(inner) =>
+        {
             is_signed_operand(inner, scope, index)
         }
         AstStatement::BinaryExpression(BinaryExpression { left, right, .. }) => {
@@ -538,6 +548,19 @@ fn is_signed_operand(operand: &AstNode, scope: Option<&str>, index: &Index) -> b
         _ => find_integer_type(operand, scope, index).is_some_and(|it| {
             index.get_intrinsic_type_by_name(it.get_name()).get_type_information().is_signed_int()
         }),
+    }
+}
+
+/// An integer literal without a type, or an operation on such literals
+fn is_untyped_literal(operand: &AstNode) -> bool {
+    match operand.get_stmt() {
+        AstStatement::Literal(AstLiteral::Integer(_)) => true,
+        AstStatement::ParenExpression(inner)
+        | AstStatement::UnaryExpression(UnaryExpression { value: inner, .. }) => is_untyped_literal(inner),
+        AstStatement::BinaryExpression(BinaryExpression { left, right, .. }) => {
+            is_untyped_literal(left) && is_untyped_literal(right)
+        }
+        _ => false,
     }
 }
 
