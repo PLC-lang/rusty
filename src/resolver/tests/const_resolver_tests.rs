@@ -661,6 +661,180 @@ fn const_references_int_bit_functions_behavior_evaluation() {
     debug_assert_eq!(&create_int_literal(0xFF54), find_constant_value(&index, "d").unwrap());
     debug_assert_eq!(&create_int_literal(0x0054), find_constant_value(&index, "e").unwrap());
 }
+
+#[test]
+fn direct_access_on_constants_is_evaluated() {
+    // GIVEN direct accesses on constants used as initializers
+    let (_, index) = index(
+        "VAR_GLOBAL CONSTANT
+            dw : DWORD := 16#DEADBEEF;
+            lw : LWORD := 16#0123456789ABCDEF;
+            negative : DINT := -2;
+            position : DINT := 1;
+        END_VAR
+
+        VAR_GLOBAL CONSTANT
+            bit_set : BOOL := dw.%X0;
+            bit_clear : BOOL := dw.4;
+            byte_1 : BYTE := dw.%B1;
+            word_1 : WORD := dw.%W1;
+            dword_1 : DWORD := lw.%D1;
+            chained : BYTE := dw.%W1.%B1;
+            of_signed : BYTE := negative.%B3;
+            by_constant : WORD := dw.%Wposition;
+            of_typed_literal : BYTE := DWORD#16#1234FF.%B1;
+            of_global_reference : WORD := .dw.%W1;
+            declared_later : WORD := late.%W0;
+            late : DWORD := 16#0000CAFE;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN everything got resolved
+    debug_assert_eq!(EMPTY, unresolvable);
+    // AND a bit is a BOOL, every other access holds the accessed bits
+    debug_assert_eq!(&create_bool_literal(true), find_constant_value(&index, "bit_set").unwrap());
+    debug_assert_eq!(&create_bool_literal(false), find_constant_value(&index, "bit_clear").unwrap());
+    debug_assert_eq!(&create_int_literal(0xBE), find_constant_value(&index, "byte_1").unwrap());
+    debug_assert_eq!(&create_int_literal(0xDEAD), find_constant_value(&index, "word_1").unwrap());
+    debug_assert_eq!(&create_int_literal(0x0123_4567), find_constant_value(&index, "dword_1").unwrap());
+    debug_assert_eq!(&create_int_literal(0xDE), find_constant_value(&index, "chained").unwrap());
+    debug_assert_eq!(&create_int_literal(0xFF), find_constant_value(&index, "of_signed").unwrap());
+    debug_assert_eq!(&create_int_literal(0xDEAD), find_constant_value(&index, "by_constant").unwrap());
+    debug_assert_eq!(&create_int_literal(0x34), find_constant_value(&index, "of_typed_literal").unwrap());
+    debug_assert_eq!(
+        &create_int_literal(0xDEAD),
+        find_constant_value(&index, "of_global_reference").unwrap()
+    );
+    debug_assert_eq!(&create_int_literal(0xCAFE), find_constant_value(&index, "declared_later").unwrap());
+}
+
+#[test]
+fn direct_access_on_non_constants_is_not_evaluated() {
+    // GIVEN direct accesses that need a variable as base or as position
+    let (_, index) = index(
+        "VAR_GLOBAL
+            variable : DWORD := 16#DEADBEEF;
+            position : DINT := 1;
+        END_VAR
+
+        VAR_GLOBAL CONSTANT
+            dw : DWORD := 16#DEADBEEF;
+            variable_base : WORD := variable.%W1;
+            variable_position : WORD := dw.%Wposition;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN both are unresolvable
+    debug_assert_eq!(
+        vec![
+            UnresolvableConstant::new(global!(index, "variable_base"), "`variable` is no const reference"),
+            UnresolvableConstant::new(
+                global!(index, "variable_position"),
+                "`position` is no const reference"
+            ),
+        ],
+        unresolvable
+    );
+}
+
+#[test]
+fn invalid_direct_access_on_constants_is_not_evaluated() {
+    // GIVEN direct accesses that do not fit their base, and one on an address
+    let (_, index) = index(
+        "VAR_GLOBAL CONSTANT
+            dw : DWORD := 16#DEADBEEF;
+            small : BYTE := 16#12;
+            position : DINT := 5;
+            negative : DINT := -1;
+        END_VAR
+
+        VAR_GLOBAL
+            variable : DINT;
+        END_VAR
+
+        VAR_GLOBAL CONSTANT
+            beyond_base : WORD := dw.%Wposition;
+            beyond_chained_base : BYTE := dw.%W1.%B2;
+            beyond_typed_literal : BYTE := WORD#16#FFFF.%B2;
+            negative_position : WORD := dw.%Wnegative;
+            base_too_small : BYTE := small.%B0;
+            of_expression : WORD := (dw OR dw).%W1;
+            of_address : BYTE := (ADR(variable)).%B0;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN every access is unresolvable with its reason
+    let reasons = unresolvable.iter().map(|it| (it.id, it.get_reason().unwrap())).collect::<Vec<_>>();
+    assert_eq!(
+        vec![
+            (global!(index, "beyond_base"), "Word-Wise access 5 must be in range 0..1"),
+            (global!(index, "beyond_chained_base"), "Byte-Wise access 2 must be in range 0..1"),
+            (global!(index, "beyond_typed_literal"), "Byte-Wise access 2 must be in range 0..1"),
+            (global!(index, "negative_position"), "Word-Wise access -1 must be in range 0..1"),
+            (
+                global!(index, "base_too_small"),
+                "Byte-Wise access requires a Numerical type larger than 8 bits"
+            ),
+            (
+                global!(index, "of_expression"),
+                "Word-Wise access requires a constant or a typed literal as base"
+            ),
+            (global!(index, "of_address"), "Cannot evaluate Byte-Wise access on an address"),
+        ],
+        reasons
+    );
+}
+
+#[test]
+fn member_of_an_instance_is_not_resolved_as_a_global_constant() {
+    // GIVEN a global constant with the name of a member of a variable
+    let (_, index) = index(
+        "TYPE Rec : STRUCT
+            flags : DWORD := 16#AABBCCDD;
+        END_STRUCT END_TYPE
+
+        VAR_GLOBAL CONSTANT
+            flags : DWORD := 1;
+        END_VAR
+
+        VAR_GLOBAL
+            instance : Rec;
+        END_VAR
+
+        VAR_GLOBAL CONSTANT
+            member : DWORD := instance.flags;
+            member_part : BYTE := instance.flags.%B0;
+            global : DWORD := .flags;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the member of the variable is not resolved, only the global reference has the value of the constant
+    debug_assert_eq!(
+        vec![
+            UnresolvableConstant::incomplete_initialzation(&global!(index, "member")),
+            UnresolvableConstant::incomplete_initialzation(&global!(index, "member_part")),
+        ],
+        unresolvable
+    );
+    debug_assert_eq!(&create_int_literal(1), find_constant_value(&index, "global").unwrap());
+}
+
 #[test]
 fn illegal_cast_should_not_be_resolved() {
     // GIVEN some bit-functions used as initializers

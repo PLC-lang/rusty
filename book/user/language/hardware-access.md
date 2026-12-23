@@ -47,6 +47,15 @@ bitTarget  := variable.%Xaccess_var;
 
 A variable position needs the `%X`, because the short form without it is not allowed there. The variable must be a plain name, not a qualified one.
 
+A direct access on a constant or on a typed literal can be used in an initial value. The position must then be a literal or a constant too. A computed value such as `(A OR B).%W1` is not supported there:
+
+```iecst
+VAR_GLOBAL CONSTANT
+    SERIAL: DWORD := 16#DEADBEEF;
+    HIGH_WORD: WORD := SERIAL.%W1;   (* 16#DEAD *)
+END_VAR
+```
+
 
 ## Hardware addresses
 
