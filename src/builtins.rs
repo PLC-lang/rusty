@@ -86,6 +86,28 @@ lazy_static! {
             },
         ),
         (
+            "__ISVALIDREF",
+            BuiltIn {
+                decl: include_str!("builtins/__ISVALIDREF.pli"),
+                annotation: None,
+                validation: Some(|validator, operator, parameters, annotations, _| {
+                    validate_argument_count(validator, operator, &parameters, 1);
+                    validate_reference_parameter(validator, &parameters, annotations);
+                }),
+                generic_name_resolver: no_generic_name_resolver,
+                code: |generator, params, location| {
+                    if let [reference] = params {
+                        let reference = extract_actual_parameter(reference);
+                        let address = generator.generate_lvalue(reference)?;
+                        let is_valid = generator.llvm.builder.build_is_not_null(address, "is_valid_ref")?;
+                        Ok(ExpressionValue::RValue(is_valid.as_basic_value_enum()))
+                    } else {
+                        Err(Diagnostic::codegen_error("Expected exactly one parameter for __ISVALIDREF", location).into())
+                    }
+                }
+            },
+        ),
+        (
             "REF",
             BuiltIn {
                 decl: include_str!("builtins/REF.pli"),
@@ -1336,6 +1358,34 @@ fn validate_argument_count(
 
     if params.len() != expected {
         validator.push_diagnostic(Diagnostic::invalid_argument_count(expected, params.len(), operator));
+    }
+}
+
+fn validate_reference_parameter(
+    validator: &mut Validator,
+    parameters: &Option<&AstNode>,
+    annotations: &dyn AnnotationMap,
+) {
+    let Some(params) = parameters else {
+        return;
+    };
+
+    let [param] = flatten_expression_list(params)[..] else {
+        return;
+    };
+
+    let param = extract_actual_parameter(param);
+    let is_reference = matches!(
+        annotations.get(param),
+        Some(StatementAnnotation::Variable { auto_deref: Some(resolver::AutoDerefType::Reference(_)), .. })
+    );
+
+    if !is_reference {
+        validator.push_diagnostic(
+            Diagnostic::new("__ISVALIDREF expects a variable declared as REFERENCE TO")
+                .with_location(param.location.clone())
+                .with_error_code("E167"),
+        );
     }
 }
 
