@@ -565,7 +565,7 @@ impl<'a> Llvm<'a> {
             (global_variable.as_basic_value_enum(), global_variable.get_alignment())
         // 2nd try: see if there is an initializer-statement
         } else if let Some(initializer) = initializer_statement {
-            (exp_gen.generate_expression(initializer)?, DEFAULT_ALIGNMENT)
+            (exp_gen.generate_initial_value(initializer, type_name)?, DEFAULT_ALIGNMENT)
         // 3rd try: see if ther is a global variable with the variable's type name - naming convention :-(
         } else if let Some(global_variable) = llvm_index.find_global_value(&crate::index::get_initializer_name(variable_data_type.get_name())) {
             (global_variable.as_basic_value_enum(), global_variable.get_alignment())

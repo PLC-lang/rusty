@@ -391,7 +391,7 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
     ) -> Result<Option<BasicValueEnum<'ink>>, CodegenError> {
         let data_type = self.index.get_intrinsic_type_by_name(type_name);
         let information = data_type.get_type_information();
-        if information.is_bool() || information.is_character() {
+        if information.is_character() {
             return Ok(None);
         }
 
