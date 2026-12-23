@@ -23,7 +23,7 @@ The participant runs at `post_index` and at `post_annotate`, each time after all
 
 At `post_index` it resolves the `(N)(value)` repetition form in one place: the array initializer of an instance variable of a program, function block or class that reads a constant of that POU. If it changed a declaration, it rebuilds the index, so that the constant evaluator sees the repetition and can fold the initializer.
 
-At `post_annotate` it resolves the `(N)(value)` form in all other declarations and in bodies for each unit. It then lowers array literal assignments at the top level of each body. Finally, it adds a `VAR_TEMP` block for generated loop counters. It rebuilds the index and annotations. Validation and codegen use these final results.
+At `post_annotate` it resolves the `(N)(value)` form in all other declarations and in bodies for each unit. It then lowers array literal assignments at the top level of each body. Finally, it adds a `VAR_TEMP` block for generated loop counters. It rebuilds the index and annotations. An element assigned on its own binds by the type of the array, so it can now resolve to a variable of a base function block or class (see [Resolver](../pipeline/03-resolver.md), Walking a unit). If the participant lowered an assignment, it therefore runs the [inheritance lowerer](10-inheritance.md) again, which adds the `__<Base>` steps and annotates once more. Validation and codegen use these final results.
 
 
 ## Transformation

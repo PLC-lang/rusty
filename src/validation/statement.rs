@@ -2139,11 +2139,25 @@ pub(crate) fn validate_enum_variant_assignment<T: AnnotationMap>(
     match variants.iter().find(|(_, value_lhs)| *value_lhs == value_rhs) {
         Some((variant, _)) => {
             if left_dt.get_name() != right_dt.get_name() {
+                // A variable of the same name can win over the variant, so the plain name may not give
+                // it. An inline enum has no name to write in front of the variant, so there is nothing
+                // to suggest.
+                let name = variant.get_name();
+                let is_hidden = context
+                    .qualifier
+                    .and_then(|pou| context.index.find_member_without_enum_variants(pou, name))
+                    .or_else(|| context.index.get_globals().get(&name.to_lowercase()))
+                    .is_some();
+                let is_named_type = !left_dt.get_name().starts_with("__");
+                let replacement = match (is_hidden, is_named_type) {
+                    (false, _) => name.to_string(),
+                    (true, true) => format!("{}#{name}", validator.get_type_name_or_slice(left_dt)),
+                    (true, false) => return,
+                };
                 validator.push_diagnostic(
                     Diagnostic::new(format!(
-                        "Replace `{}` with `{}`",
+                        "Replace `{}` with `{replacement}`",
                         validator.context.slice(&right.location),
-                        variant.get_name()
                     ))
                     .with_error_code("E092")
                     .with_location(right)
@@ -2533,6 +2547,21 @@ fn validate_call<T: AnnotationMap>(
                     // bring their own validation.
                     if builtins::get_builtin(pou.get_name()).is_none() {
                         validate_by_ref_argument_type(validator, context, left, right);
+
+                        // A named input is checked as an assignment to the parameter, a positional one here.
+                        // A repeated argument such as `2(1)` fills parameters of other types, which one
+                        // variant name cannot fit.
+                        let is_repeated =
+                            || arguments.iter().filter(|it| it.get_id() == argument.get_id()).count() > 1;
+                        if is_implicit && left.is_input() && !is_repeated() {
+                            validate_enum_variant_assignment(
+                                context,
+                                validator,
+                                left.get_qualified_name(),
+                                context.index.get_effective_type_or_void_by_name(left.get_type_name()),
+                                right,
+                            );
+                        }
                     }
                     // 'parameter location in parent' and 'variable location in parent' are not the same (e.g VAR blocks are not counted as param).
                     // save actual location in parent for InOut validation
@@ -3139,18 +3168,19 @@ pub(crate) mod helper {
             return Some(value);
         }
 
-        // Prefer the resolved constant, a bare name may also match a same-named enum variant. A
-        // member of a constant struct is annotated constant, but its entry holds the field default.
-        let resolved_constant = match context.annotations.get(right) {
+        // Read the resolved constant, a bare name may also match a same-named enum variant. A variable
+        // holds its initial value only until the first assignment, and a member of a constant struct
+        // is annotated constant, but its entry holds the field default.
+        let element = match context.annotations.get(right) {
             Some(StatementAnnotation::Variable { qualified_name, constant: true, .. }) => {
-                context.index.find_fully_qualified_variable(qualified_name).filter(|it| it.is_constant())
+                context.index.find_fully_qualified_variable(qualified_name).filter(|it| it.is_constant())?
             }
-            _ => None,
+            Some(StatementAnnotation::Variable { .. }) => return None,
+            _ => {
+                let path = right.get_flat_reference_name().unwrap_or_default();
+                context.index.find_variable(context.qualifier, &[path])?
+            }
         };
-        let element = resolved_constant.or_else(|| {
-            let path = right.get_flat_reference_name().unwrap_or_default();
-            context.index.find_variable(context.qualifier, &[path])
-        })?;
 
         context
             .index

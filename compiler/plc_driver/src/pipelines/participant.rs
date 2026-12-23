@@ -287,13 +287,22 @@ impl PipelineParticipantMut for ArrayLowerer {
 
     fn post_annotate(&mut self, annotated_project: AnnotatedProject) -> AnnotatedProject {
         let AnnotatedProject { mut units, index, .. } = annotated_project;
+        let mut lowered = false;
         for unit in &mut units {
-            array_lowering::lower_literal_arrays(&mut unit.unit, &index, &mut self.id_provider);
+            lowered |= array_lowering::lower_literal_arrays(&mut unit.unit, &index, &mut self.id_provider);
         }
         // Re-index since we modified the AST (new statements, possible new alloca variables)
         let project =
             ParsedProject { units: units.into_iter().map(|AnnotatedUnit { unit, .. }| unit).collect() };
-        project.index(self.id_provider.clone()).annotate(self.id_provider.clone())
+        let project = project.index(self.id_provider.clone()).annotate(self.id_provider.clone());
+
+        // An element assigned on its own binds by the type of the array, which can be a variable of a
+        // base POU that needs the base qualifier
+        if lowered {
+            InheritanceLowerer::new(self.id_provider.clone()).post_annotate(project)
+        } else {
+            project
+        }
     }
 }
 
