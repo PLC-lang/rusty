@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-95a61c38.js";
+            window.path_to_searchindex_js = "../../searchindex-5f280dbe.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -277,7 +277,7 @@ main.r              __main_r         Unresolvable(i, Address)           "Try to 
 main.readings       __main_readings  Unresolvable([pick(), 2], Misc)    "Call-statement 'pick' in initializer is not constant."
 main.t              DINT             Resolved(4)
 </code></pre>
-<p>The evaluator processes a queue. Literals resolve after a range check. Constant references use the referenced value when available; otherwise they return to the queue. This allows expressions to depend on constants declared later.</p>
+<p>The evaluator processes a queue. Literals resolve after a range check. Constant references use the referenced value when available; otherwise they return to the queue. This allows expressions to depend on constants declared later. A direct access on a constant, such as <code>MAX.%B0</code>, is folded to the accessed bits, and a bit access to a <code>BOOL</code> literal. An access that does not fit the type of its base is unresolvable. So is an access on a computed value, because the evaluator runs before the annotator and does not know the type of that value.</p>
 <p>A reference to a variable that is not constant is unresolvable, “<code>x</code> is no const reference”, unless the target is a pointer type; then it is an address. <code>ADR</code>, <code>REF</code>, and a bare reference that initializes a <code>REFERENCE TO</code> are addresses too. A call to a user function is a plain unresolvable, because the compiler does not execute code at compile time.</p>
 <p>Struct and array literals keep their shape: every element is folded on its own, but the literal as a whole stays a list instead of one value. An element that is not constant makes the whole literal unresolvable, as <code>readings</code> shows. Outside a <code>CONSTANT</code> block, a variable without an initializer has no entry at all, and its value comes from its type: the type’s own default (<code>n: MyInt</code> starts at <code>7</code>), or zero.</p>
 <blockquote class="blockquote-tag blockquote-tag-note">

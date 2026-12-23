@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-95a61c38.js";
+            window.path_to_searchindex_js = "../../searchindex-5f280dbe.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -223,6 +223,12 @@ END_FUNCTION
 bitTarget  := variable.%Xaccess_var;
 </code></pre>
 <p>A variable position needs the <code>%X</code>, because the short form without it is not allowed there. The variable must be a plain name, not a qualified one.</p>
+<p>A direct access on a constant or on a typed literal can be used in an initial value. The position must then be a literal or a constant too. A computed value such as <code>(A OR B).%W1</code> is not supported there:</p>
+<pre><code class="language-iecst">VAR_GLOBAL CONSTANT
+    SERIAL: DWORD := 16#DEADBEEF;
+    HIGH_WORD: WORD := SERIAL.%W1;   (* 16#DEAD *)
+END_VAR
+</code></pre>
 <h2 id="hardware-addresses"><a class="header" href="#hardware-addresses">Hardware addresses</a></h2>
 <p>The second use of <code>%</code> is an address. <code>AT %&lt;area&gt;&lt;size&gt;&lt;position&gt;</code> binds a variable to a fixed address.</p>
 <div class="table-wrapper">
