@@ -2140,7 +2140,8 @@ pub(crate) fn validate_enum_variant_assignment<T: AnnotationMap>(
         Some((variant, _)) => {
             if left_dt.get_name() != right_dt.get_name() {
                 // A variable of the same name can win over the variant, so the plain name may not give
-                // it; an inline enum has no name to write in front of the variant
+                // it. An inline enum has no name to write in front of the variant, so there is nothing
+                // to suggest.
                 let name = variant.get_name();
                 let is_hidden = context
                     .qualifier
@@ -2148,10 +2149,10 @@ pub(crate) fn validate_enum_variant_assignment<T: AnnotationMap>(
                     .or_else(|| context.index.get_globals().get(&name.to_lowercase()))
                     .is_some();
                 let is_named_type = !left_dt.get_name().starts_with("__");
-                let replacement = if is_hidden && is_named_type {
-                    format!("{}#{}", validator.get_type_name_or_slice(left_dt), variant.get_name())
-                } else {
-                    variant.get_name().to_string()
+                let replacement = match (is_hidden, is_named_type) {
+                    (false, _) => name.to_string(),
+                    (true, true) => format!("{}#{name}", validator.get_type_name_or_slice(left_dt)),
+                    (true, false) => return,
                 };
                 validator.push_diagnostic(
                     Diagnostic::new(format!(

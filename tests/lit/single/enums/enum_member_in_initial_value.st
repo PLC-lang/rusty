@@ -2,7 +2,8 @@
 
 // A bare name in a structure literal of an initial or default value keeps the default binding. The
 // initial value of a function's local is split into assignments to its members, which bind by the
-// member's type, like an assignment in the body.
+// member's type, like an assignment in the body. The initial value of a variable of an enum type
+// in a function block, program or class is the member of that enum.
 TYPE FanMode : (Off, Idle, Full);
 END_TYPE
 
@@ -34,8 +35,24 @@ END_FUNCTION
 FUNCTION_BLOCK Holder
 VAR
     s2 : S2 := (m := Idle);
+    y : FanMode := Idle;
 END_VAR
 END_FUNCTION_BLOCK
+
+PROGRAM Prg
+VAR
+    y : FanMode := Idle;
+END_VAR
+END_PROGRAM
+
+CLASS Cls
+VAR
+    y : FanMode := Idle;
+END_VAR
+METHOD get : DINT
+    get := y;
+END_METHOD
+END_CLASS
 
 FUNCTION localInitialValue : DINT
 VAR
@@ -46,11 +63,24 @@ END_VAR
     printf('local initial value %d$N', s.a);
 END_FUNCTION
 
+FUNCTION qualifiedInitialValue : DINT
+VAR
+    lm : FanMode;
+    x : DINT := FanMode.Idle;
+END_VAR
+    // CHECK: qualified initial value 1
+    printf('qualified initial value %d$N', x);
+END_FUNCTION
+
 FUNCTION main : DINT
 VAR
     h : Holder;
+    c : Cls;
 END_VAR
     localInitialValue();
+    qualifiedInitialValue();
     // CHECK: initial values 300, 300, 300
     printf('initial values %d, %d, %d$N', gs.m, h.s2.m, defaultValue());
+    // CHECK: enum initial values 1, 1, 1
+    printf('enum initial values %d, %d, %d$N', h.y, Prg.y, c.get());
 END_FUNCTION

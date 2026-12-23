@@ -7538,6 +7538,7 @@ fn bare_name_in_argument_or_assignment_binds_by_target_type() {
         FUNCTION setDM : DINT VAR_INPUT d : DINT; m : FanMode; END_VAR END_FUNCTION
         FUNCTION setIO : DINT VAR_IN_OUT m : FanMode; END_VAR END_FUNCTION
         FUNCTION setRef : DINT VAR_INPUT r : REFERENCE TO FanMode; END_VAR END_FUNCTION
+        FUNCTION setVar : DINT VAR_INPUT d : DINT; rest : DINT...; END_VAR END_FUNCTION
         FUNCTION_BLOCK fb VAR_INPUT m : FanMode; END_VAR END_FUNCTION_BLOCK
         FUNCTION_BLOCK fb_out VAR_OUTPUT q : DINT; END_VAR END_FUNCTION_BLOCK
 
@@ -7599,6 +7600,12 @@ fn bare_name_in_argument_or_assignment_binds_by_target_type() {
             setDM(2(Idle));
         END_PROGRAM
 
+        PROGRAM variadic
+        VAR lm : FanMode; END_VAR
+            setVar(Idle, Idle);
+            setVar(Idle, Idle, d := Idle);
+        END_PROGRAM
+
         PROGRAM reference_input
         VAR lm : FanMode; END_VAR
             setRef(Idle);
@@ -7643,6 +7650,11 @@ fn bare_name_in_argument_or_assignment_binds_by_target_type() {
     in_out: Idle
     multiplied: Idle
     multiplied: Idle
+    variadic: Idle
+    variadic: Idle
+    variadic: Idle
+    variadic: Idle
+    variadic: Idle
     reference_input: FanMode.Idle
     reference_input: FanMode.Idle
     fb_output: FanMode.Idle

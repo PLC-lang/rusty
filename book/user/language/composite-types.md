@@ -95,7 +95,7 @@ A variable without an initial value starts with the name whose value is zero, or
 The names are visible without the type in front of them. When you assign a name to a variable or give it to an input, the compiler finds what the name refers to in this order:
 
 1. A variable of that name in the POU, in the POU that a method or action belongs to, or in a base function block or base class.
-2. For a variable or input of an enumeration, the member of that enumeration. This is also true if another enumeration or a global variable of another type has the same name. A global variable of that name that has the type of the enumeration wins if no variable of the POU has the type of the enumeration. Write the type in front of the name in that case.
+2. For a variable or input of an enumeration, the member of that enumeration. This is also true if another enumeration or a global variable of another type has the same name. A global variable of that name that has the type of the enumeration wins if no variable of the POU has an enumeration that declares that name. Write the type in front of the name in that case.
 3. For a variable or input of another type, such as `DINT`, the global variable of that name, if there is one.
 
 The compiler does not use this order for:

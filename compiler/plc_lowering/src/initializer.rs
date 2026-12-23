@@ -282,8 +282,11 @@ impl AstVisitor for Initializer {
         };
 
         if let Some(initializer) = initializer_to_use {
-            // Qualify the initializer with the POU name if needed
-            let initializer = if let Some(initializer_name) = initializer.get_flat_reference_name() {
+            // Qualify the initializer with the instance of a stateful POU if needed. The initial value of
+            // a stateless POU's variable is assigned in its body, where it resolves as written.
+            let initializer = if let Some(initializer_name) =
+                initializer.get_flat_reference_name().filter(|_| base.is_some())
+            {
                 if let Some(pou_name) = self.context.current_pou.as_ref() {
                     if self.index.as_ref().unwrap().find_member(pou_name, initializer_name).is_some() {
                         let base_ref =

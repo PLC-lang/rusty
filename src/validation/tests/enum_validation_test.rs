@@ -895,7 +895,7 @@ fn enum_variant_suggestion_is_qualified_when_a_variable_has_its_name() {
             setMode(1);     // a local has the name
             setMode(2);     // a global has the name
             setMode(0);
-            setInline(0);   // the inline enum has no name to write
+            setInline(0);   // no note, the inline enum has no name to write
         END_FUNCTION
         ",
     );
@@ -927,14 +927,5 @@ fn enum_variant_suggestion_is_qualified_when_a_variable_has_its_name() {
        ·
     15 │             setMode(0);
        │                     ^ Replace `0` with `Off`
-
-    note[E092]: Replace `0` with `red`
-       ┌─ <internal>:16:23
-       │
-     9 │         FUNCTION setInline : DINT VAR_INPUT c : (red, green); END_VAR END_FUNCTION
-       │                                                 ------------ see also
-       ·
-    16 │             setInline(0);   // the inline enum has no name to write
-       │                       ^ Replace `0` with `red`
     ");
 }

@@ -456,6 +456,9 @@ impl TypeAnnotator<'_> {
                 if let Some((key, candidate)) = self.get_generic_candidate(vararg.get_type_name(), argument) {
                     generics_candidates.entry(key.to_string()).or_default().push(candidate.to_string());
                 } else {
+                    if !repeated.contains(&argument.get_id()) {
+                        self.bind_argument_by_parameter_type(caller, vararg, argument);
+                    }
                     let type_name = self.get_vararg_type_name(&argument, vararg);
                     self.annotate_argument(
                         pou_name,
@@ -565,6 +568,9 @@ impl TypeAnnotator<'_> {
                     continue;
                 }
 
+                if !repeated.contains(&argument.get_id()) {
+                    self.bind_argument_by_parameter_type(caller, vararg, argument);
+                }
                 let type_name = self.get_vararg_type_name(argument, vararg);
                 positional_candidates.push((argument, type_name, vararg.get_location_in_parent()));
             }
@@ -3038,7 +3044,7 @@ impl<'i> TypeAnnotator<'i> {
 
         let index = self.index;
         let Some(target) = index.find_effective_type_by_name(parameter.get_type_name()) else { return };
-        if !target.get_type_information().is_auto_deref() {
+        if !target.get_type_information().is_auto_deref() && !target.get_type_information().is_void() {
             self.bind_bare_name_by_target_type(caller, target, argument);
         }
     }
