@@ -10,6 +10,7 @@ use super::{
     types::{data_type_is_fb_or_class_instance, visit_data_type_declaration},
     ValidationContext, Validator, Validators,
 };
+use crate::resolver::const_evaluator::find_operation_without_constant_value;
 use crate::{index::const_expressions::ConstExpression, resolver::AnnotationMap};
 use crate::{index::const_expressions::UnresolvableKind, typesystem::DataTypeInformation};
 use crate::{index::PouIndexEntry, validation::statement::validate_enum_variant_assignment};
@@ -387,6 +388,28 @@ fn unresolved_constant_diagnostic_message(variable: &Variable, type_name: &str) 
     }
 }
 
+/// the last integer operation in the initializer of a constant has a constant value
+fn validate_constant_operations<T: AnnotationMap>(
+    validator: &mut Validator,
+    variable: &Variable,
+    v_entry: &VariableIndexEntry,
+    context: &ValidationContext<T>,
+) {
+    let Some(initializer) = variable.initializer.as_ref().filter(|_| v_entry.is_constant()) else {
+        return;
+    };
+
+    if let Some((reason, location)) =
+        find_operation_without_constant_value(initializer, context.qualifier, context.index)
+    {
+        validator.push_diagnostic(
+            Diagnostic::new(format!("Unresolved constant `{}` variable: {reason}", variable.name.as_str()))
+                .with_error_code("E033")
+                .with_location(location),
+        );
+    }
+}
+
 fn validate_variable<T: AnnotationMap>(
     validator: &mut Validator,
     variable: &Variable,
@@ -400,6 +423,7 @@ fn validate_variable<T: AnnotationMap>(
 
     if let Some(v_entry) = context.index.find_variable(context.qualifier, &[&variable.name]) {
         validate_reference_to_declaration(validator, context, variable, v_entry);
+        validate_constant_operations(validator, variable, v_entry, context);
 
         let is_struct_type = context
             .index

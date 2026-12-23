@@ -661,6 +661,219 @@ fn const_references_int_bit_functions_behavior_evaluation() {
     debug_assert_eq!(&create_int_literal(0xFF54), find_constant_value(&index, "d").unwrap());
     debug_assert_eq!(&create_int_literal(0x0054), find_constant_value(&index, "e").unwrap());
 }
+
+#[test]
+fn direct_access_on_constants_is_evaluated() {
+    // GIVEN direct accesses on constants used as initializers
+    let (_, index) = index(
+        "VAR_GLOBAL CONSTANT
+            dw : DWORD := 16#DEADBEEF;
+            lw : LWORD := 16#0123456789ABCDEF;
+            negative : DINT := -2;
+            position : DINT := 1;
+        END_VAR
+
+        VAR_GLOBAL CONSTANT
+            bit_set : BOOL := dw.%X0;
+            bit_clear : BOOL := dw.4;
+            byte_1 : BYTE := dw.%B1;
+            word_1 : WORD := dw.%W1;
+            dword_1 : DWORD := lw.%D1;
+            chained : BYTE := dw.%W1.%B1;
+            of_signed : BYTE := negative.%B3;
+            by_constant : WORD := dw.%Wposition;
+            of_typed_literal : BYTE := DWORD#16#1234FF.%B1;
+            of_global_reference : WORD := .dw.%W1;
+            of_expression : WORD := (dw OR dw).%Wposition;
+            of_signed_expression : BYTE := (negative + negative).%B1;
+            declared_later : WORD := late.%W0;
+            late : DWORD := 16#0000CAFE;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN everything got resolved
+    debug_assert_eq!(EMPTY, unresolvable);
+    // AND a bit is a BOOL, every other access holds the accessed bits
+    debug_assert_eq!(&create_bool_literal(true), find_constant_value(&index, "bit_set").unwrap());
+    debug_assert_eq!(&create_bool_literal(false), find_constant_value(&index, "bit_clear").unwrap());
+    debug_assert_eq!(&create_int_literal(0xBE), find_constant_value(&index, "byte_1").unwrap());
+    debug_assert_eq!(&create_int_literal(0xDEAD), find_constant_value(&index, "word_1").unwrap());
+    debug_assert_eq!(&create_int_literal(0x0123_4567), find_constant_value(&index, "dword_1").unwrap());
+    debug_assert_eq!(&create_int_literal(0xDE), find_constant_value(&index, "chained").unwrap());
+    debug_assert_eq!(&create_int_literal(0xFF), find_constant_value(&index, "of_signed").unwrap());
+    debug_assert_eq!(&create_int_literal(0xDEAD), find_constant_value(&index, "by_constant").unwrap());
+    debug_assert_eq!(&create_int_literal(0x34), find_constant_value(&index, "of_typed_literal").unwrap());
+    debug_assert_eq!(
+        &create_int_literal(0xDEAD),
+        find_constant_value(&index, "of_global_reference").unwrap()
+    );
+    debug_assert_eq!(&create_int_literal(0xDEAD), find_constant_value(&index, "of_expression").unwrap());
+    debug_assert_eq!(&create_int_literal(0xFF), find_constant_value(&index, "of_signed_expression").unwrap());
+    debug_assert_eq!(&create_int_literal(0xCAFE), find_constant_value(&index, "declared_later").unwrap());
+}
+
+#[test]
+fn direct_access_on_non_constants_is_not_evaluated() {
+    // GIVEN direct accesses that need a variable as base or as position
+    let (_, index) = index(
+        "VAR_GLOBAL
+            variable : DWORD := 16#DEADBEEF;
+            position : DINT := 1;
+        END_VAR
+
+        VAR_GLOBAL CONSTANT
+            dw : DWORD := 16#DEADBEEF;
+            variable_base : WORD := variable.%W1;
+            variable_position : WORD := dw.%Wposition;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN both are unresolvable
+    debug_assert_eq!(
+        vec![
+            UnresolvableConstant::new(global!(index, "variable_base"), "`variable` is no const reference"),
+            UnresolvableConstant::new(
+                global!(index, "variable_position"),
+                "`position` is no const reference"
+            ),
+        ],
+        unresolvable
+    );
+}
+
+#[test]
+fn invalid_direct_access_on_constants_is_not_evaluated() {
+    // GIVEN direct accesses that do not fit their base, and one on an address
+    let (_, index) = index(
+        "VAR_GLOBAL CONSTANT
+            dw : DWORD := 16#DEADBEEF;
+            small : BYTE := 16#12;
+            position : DINT := 5;
+            negative : DINT := -1;
+            address : POINTER TO BYTE := 0;
+        END_VAR
+
+        VAR_GLOBAL
+            variable : DINT;
+        END_VAR
+
+        VAR_GLOBAL CONSTANT
+            beyond_base : WORD := dw.%Wposition;
+            beyond_chained_base : BYTE := dw.%W1.%B2;
+            beyond_typed_literal : BYTE := WORD#16#FFFF.%B2;
+            negative_position : WORD := dw.%Wnegative;
+            base_too_small : BYTE := small.%B0;
+            expression_too_small : WORD := (small OR small).%W1;
+            of_pointer : BYTE := address.%B0;
+            of_address : BYTE := (ADR(variable)).%B0;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN every access is unresolvable with its reason
+    let reasons = unresolvable.iter().map(|it| (it.id, it.get_reason().unwrap())).collect::<Vec<_>>();
+    assert_eq!(
+        vec![
+            (global!(index, "beyond_base"), "Word-Wise access 5 must be in range 0..1"),
+            (global!(index, "beyond_chained_base"), "Byte-Wise access 2 must be in range 0..1"),
+            (global!(index, "beyond_typed_literal"), "Byte-Wise access 2 must be in range 0..1"),
+            (global!(index, "negative_position"), "Word-Wise access -1 must be in range 0..1"),
+            (
+                global!(index, "base_too_small"),
+                "Byte-Wise access requires a Numerical type larger than 8 bits"
+            ),
+            (
+                global!(index, "expression_too_small"),
+                "Word-Wise access requires a Numerical type larger than 16 bits"
+            ),
+            (global!(index, "of_pointer"), "Byte-Wise access requires an integer as base"),
+            (global!(index, "of_address"), "Cannot evaluate Byte-Wise access on an address"),
+        ],
+        reasons
+    );
+}
+
+#[test]
+fn member_of_an_instance_is_not_resolved_as_a_global_constant() {
+    // GIVEN a global constant with the name of a member of a variable
+    let (_, index) = index(
+        "TYPE Rec : STRUCT
+            flags : DWORD := 16#AABBCCDD;
+        END_STRUCT END_TYPE
+
+        VAR_GLOBAL CONSTANT
+            flags : DWORD := 1;
+        END_VAR
+
+        VAR_GLOBAL
+            instance : Rec;
+        END_VAR
+
+        VAR_GLOBAL CONSTANT
+            member : DWORD := instance.flags;
+            member_part : BYTE := instance.flags.%B0;
+            global : DWORD := .flags;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the member of the variable is not resolved, only the global reference has the value of the constant
+    debug_assert_eq!(
+        vec![
+            UnresolvableConstant::incomplete_initialzation(&global!(index, "member")),
+            UnresolvableConstant::incomplete_initialzation(&global!(index, "member_part")),
+        ],
+        unresolvable
+    );
+    debug_assert_eq!(&create_int_literal(1), find_constant_value(&index, "global").unwrap());
+}
+
+#[test]
+fn direct_access_is_an_operand_of_the_accessed_type() {
+    // GIVEN direct accesses on a constant as operands of NOT and as the value of a signed constant
+    let (_, index) = index(
+        "VAR_GLOBAL CONSTANT
+            dw : DWORD := 16#DEADBE00;
+            not_byte : LINT := NOT dw.%B0;
+            not_word : LINT := NOT dw.%W1;
+            not_bit : BOOL := NOT dw.%X0;
+            not_global : LINT := NOT .dw.%B0;
+            all_bits : BOOL := (NOT dw.%B0) = BYTE#255;
+            signed_byte : SINT := dw.%B1;
+            is_negative : BOOL := signed_byte < 0;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN NOT inverts the accessed bits only
+    debug_assert_eq!(EMPTY, unresolvable);
+    debug_assert_eq!(&create_int_literal(0xFF), find_constant_value(&index, "not_byte").unwrap());
+    debug_assert_eq!(&create_int_literal(0x2152), find_constant_value(&index, "not_word").unwrap());
+    debug_assert_eq!(&create_bool_literal(true), find_constant_value(&index, "not_bit").unwrap());
+    debug_assert_eq!(&create_int_literal(0xFF), find_constant_value(&index, "not_global").unwrap());
+    debug_assert_eq!(&create_bool_literal(true), find_constant_value(&index, "all_bits").unwrap());
+    // AND the signed constant keeps the accessed bits as a value of its own type
+    debug_assert_eq!(&create_int_literal(-66), find_constant_value(&index, "signed_byte").unwrap());
+    debug_assert_eq!(&create_bool_literal(true), find_constant_value(&index, "is_negative").unwrap());
+}
+
 #[test]
 fn illegal_cast_should_not_be_resolved() {
     // GIVEN some bit-functions used as initializers
@@ -681,6 +894,28 @@ fn illegal_cast_should_not_be_resolved() {
     ));
     debug_assert_eq!(expected.id, unresolvable[0].id);
     debug_assert_eq!(expected.get_reason(), unresolvable[0].get_reason());
+}
+
+#[test]
+fn overflow_in_an_array_literal_keeps_the_error_of_another_element() {
+    // GIVEN an array literal with an element that overflows and an element that is no constant
+    let (_, index) = index(
+        "VAR_GLOBAL
+            variable : SINT := 5;
+        END_VAR
+
+        VAR_GLOBAL CONSTANT
+            elements : ARRAY[0..1] OF SINT := [300, variable];
+        END_VAR
+       ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the reason is the element that is no constant, not the overflow
+    let reasons = unresolvable.iter().map(|it| (it.id, it.get_reason().unwrap())).collect::<Vec<_>>();
+    assert_eq!(vec![(global!(index, "elements"), "`variable` is no const reference")], reasons);
 }
 
 #[test]
@@ -770,7 +1005,7 @@ fn const_references_not_function_with_signed_ints() {
 
         VAR_GLOBAL CONSTANT
             a : INT := INT#16#55;       // 85;
-            aa : INT := WORD#16#FFAB;   // 65xxx;
+            aa : INT := WORD#16#FFAB;   // -85, the value that an INT keeps of 65451
             b : INT := a AND _0x00ff;   // 85
             c : INT := a OR _0x00ff;    // 255
             d : INT := a XOR _0x00ff;   // 170
@@ -786,11 +1021,127 @@ fn const_references_not_function_with_signed_ints() {
     debug_assert_eq!(EMPTY, unresolvable);
     // AND the index should have literal values
     debug_assert_eq!(&create_int_literal(85), find_constant_value(&index, "a").unwrap());
-    debug_assert_eq!(&create_int_literal(0x0000_ffab), find_constant_value(&index, "aa").unwrap());
+    debug_assert_eq!(&create_int_literal(-85), find_constant_value(&index, "aa").unwrap());
     debug_assert_eq!(&create_int_literal(85), find_constant_value(&index, "b").unwrap());
     debug_assert_eq!(&create_int_literal(255), find_constant_value(&index, "c").unwrap());
     debug_assert_eq!(&create_int_literal(170), find_constant_value(&index, "d").unwrap());
     debug_assert_eq!(&create_int_literal(-86), find_constant_value(&index, "e").unwrap());
+}
+
+#[test]
+fn not_of_an_unsigned_operand_is_a_value_of_the_type_of_the_operand() {
+    // GIVEN NOT on operands of unsigned types, of signed types and on untyped literals
+    let (_, index) = index(
+        "TYPE MyByte : BYTE; END_TYPE
+        VAR_GLOBAL CONSTANT
+            cu : USINT := 200;
+            typed_literal : LINT := NOT BYTE#0;
+            constant : LINT := NOT cu;
+            expression : LINT := NOT (WORD#1 + BYTE#2);
+            operand : LINT := (NOT BYTE#0) + 1;
+            twice : LINT := NOT NOT BYTE#1;
+            untyped_literal : LINT := NOT 0;
+            signed_literal : LINT := NOT INT#0;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the unsigned operands invert the bits of their type only, the other operands invert all bits
+    debug_assert_eq!(EMPTY, unresolvable);
+    let value = |name| find_constant_value(&index, name).and_then(AstNode::get_literal_integer_value);
+    assert_eq!(Some(255), value("typed_literal"));
+    assert_eq!(Some(55), value("constant"));
+    assert_eq!(Some(65532), value("expression"));
+    assert_eq!(Some(256), value("operand"));
+    assert_eq!(Some(1), value("twice"));
+    assert_eq!(Some(-1), value("untyped_literal"));
+    assert_eq!(Some(-1), value("signed_literal"));
+}
+
+#[test]
+fn only_the_last_operation_cuts_a_negative_result_of_unsigned_operands() {
+    // GIVEN variables with negative results of unsigned operands, as the last operation and as an operand of
+    // another operation
+    let (_, index) = index(
+        "VAR_GLOBAL CONSTANT
+            five : UDINT := 5;
+            ten : UDINT := 10;
+        END_VAR
+
+        VAR_GLOBAL
+            last : LINT := five - ten;
+            parenthesized : LINT := (five - ten);
+            operand : LINT := five - ten + 20;
+            parenthesized_operand : LINT := (five - ten + ten) / 5;
+            negated : LINT := -(five - ten);
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the last operation has the value of its type, an operand keeps its mathematical value
+    debug_assert_eq!(EMPTY, unresolvable);
+    let value = |name| find_constant_value(&index, name).and_then(AstNode::get_literal_integer_value);
+    assert_eq!(Some(4294967291), value("last"));
+    assert_eq!(Some(4294967291), value("parenthesized"));
+    assert_eq!(Some(15), value("operand"));
+    assert_eq!(Some(1), value("parenthesized_operand"));
+    assert_eq!(Some(5), value("negated"));
+}
+
+#[test]
+fn constant_of_a_subrange_type_is_cut_to_the_base_type() {
+    // GIVEN constants of subrange types with values that the base type does not hold
+    let (_, index) = index(
+        "TYPE Percent : SINT(-100..100); END_TYPE
+        VAR_GLOBAL CONSTANT
+            named : Percent := 300;
+            anonymous : USINT(0..200) := 16#1FF;
+            reads_named : DINT := named;
+            reads_anonymous : DINT := anonymous;
+        END_VAR
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the constants and their readers have the value that the base type keeps
+    debug_assert_eq!(EMPTY, unresolvable);
+    let value = |name| find_constant_value(&index, name).and_then(AstNode::get_literal_integer_value);
+    assert_eq!(Some(44), value("named"));
+    assert_eq!(Some(255), value("anonymous"));
+    assert_eq!(Some(44), value("reads_named"));
+    assert_eq!(Some(255), value("reads_anonymous"));
+}
+
+#[test]
+fn bound_of_a_subrange_has_the_value_of_the_base_type() {
+    // GIVEN a subrange with bounds that are constants with values that a DINT does not hold
+    let (_, index) = index(
+        "VAR_GLOBAL CONSTANT
+            lowest : LINT := -4294967296;
+            highest : LINT := 4294967296;
+        END_VAR
+        TYPE Wide : LINT(lowest..highest + 1); END_TYPE
+        ",
+    );
+
+    // WHEN compile-time evaluation is applied
+    let (index, unresolvable) = evaluate_constants(index);
+
+    // THEN the bounds have the values of the constants
+    debug_assert_eq!(EMPTY, unresolvable);
+    let DataTypeInformation::SubRange { sub_range, .. } = index.get_type_information_or_void("Wide") else {
+        panic!("expected a subrange");
+    };
+    assert_eq!(Ok(-4294967296), sub_range.start.as_int_value(&index));
+    assert_eq!(Ok(4294967297), sub_range.end.as_int_value(&index));
 }
 
 #[test]

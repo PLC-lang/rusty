@@ -2,8 +2,8 @@ use std::collections::VecDeque;
 
 use plc_ast::{
     ast::{
-        AstFactory, AstId, AstNode, AstStatement, BinaryExpression, MultipliedStatement, Operator,
-        ReferenceAccess, ReferenceExpr, UnaryExpression,
+        AstFactory, AstId, AstNode, AstStatement, BinaryExpression, DirectAccess, DirectAccessType,
+        MultipliedStatement, Operator, ReferenceAccess, ReferenceExpr, UnaryExpression,
     },
     literals::{Array, AstLiteral, StringValue},
 };
@@ -15,7 +15,13 @@ use crate::{
         const_expressions::{ConstExpression, ConstId, InitData, UnresolvableKind},
         Index, VariableIndexEntry,
     },
-    typesystem::{integer_bits_hold, DataType, DataTypeInformation, StringEncoding, VOID_TYPE},
+    resolver::{
+        get_binary_operation_type, get_direct_access_type, get_int_type_name_for, get_literal_operand_type,
+    },
+    typesystem::{
+        get_negated_type, integer_bits_hold, DataType, DataTypeInformation, StringEncoding, BOOL_TYPE,
+        VOID_TYPE,
+    },
 };
 
 /// a wrapper for an unresolvable const-expression with the reason
@@ -48,6 +54,34 @@ impl UnresolvableConstant {
 
     pub fn get_reason(&self) -> Option<&str> {
         self.kind.as_ref().map(|it| it.get_reason())
+    }
+}
+
+/// The types of an arithmetic operation on two integers
+struct IntegerOperation<'i> {
+    operation_type: &'i DataTypeInformation,
+    has_unsigned_operands: bool,
+    has_signed_operand: bool,
+}
+
+impl IntegerOperation<'_> {
+    /// Two unsigned operands have no negative result, the generated code computes such a value in the type of the
+    /// operation
+    fn cuts(&self, value: i128) -> bool {
+        self.has_unsigned_operands && value < 0
+    }
+
+    /// Returns why `value` is no constant value of this operation, or `None` for a constant value
+    fn find_reason_against(&self, value: i128) -> Option<&'static str> {
+        let is_signed = self.operation_type.is_signed_int() && self.has_signed_operand;
+        let maximum = if is_signed { i64::MAX as i128 } else { u64::MAX as i128 };
+        if self.cuts(value) {
+            Some("A negative result of unsigned operands is no constant value")
+        } else if !(i64::MIN as i128..=maximum).contains(&value) {
+            Some("A result out of the 64-bit range of its type is no constant value")
+        } else {
+            None
+        }
     }
 }
 
@@ -149,52 +183,45 @@ pub fn evaluate_constants(mut index: Index) -> (Index, Vec<UnresolvableConstant>
                     const_expr.get_lhs(),
                 );
 
-                match (initial_value_literal, &candidates_type) {
-                    //we found an Int-Value and we found the const's datatype to be an unsigned Integer type (e.g. WORD)
-                    (
-                        Ok(Some(AstNode {
-                            stmt: AstStatement::Literal(AstLiteral::Integer(i)),
-                            id,
-                            location,
-                            ..
-                        })),
-                        Some(DataTypeInformation::Integer { size, signed: false, .. }),
-                    ) => {
-                        // since we store literal-ints as i128 we need to truncate all of them down to their
-                        // original size to avoid negative numbers
-                        let mask = 2_i128.pow(*size) - 1; // bitmask for this type's size
-                        let masked_value = i & mask; //delete all bits > size of data_type
-
-                        index
-                            .get_mut_const_expressions()
-                            .mark_resolved(
-                                &candidate,
-                                AstNode::new_literal(AstLiteral::new_integer(masked_value), id, location),
-                            )
-                            .expect("unknown id for const-expression"); //panic if we dont know the id
-                        failed_tries = 0;
-                    }
-
-                    // we were able to evaluate a valid statement
-                    (Ok(Some(literal)), _) => {
-                        let literal = cast_if_necessary(
-                            literal,
-                            &index.get_const_expressions().find_expression_target_type(&candidate),
+                // a value outside the range of its type is evaluated again without the type, it is cut below
+                let (initial_value_literal, overflow) = match initial_value_literal {
+                    Err(UnresolvableKind::Overflow(reason, location)) => {
+                        let value = evaluate_with_target_hint(
+                            const_expr.get_statement(),
+                            const_expr.get_qualifier(),
                             &index,
+                            None,
+                            const_expr.get_lhs(),
                         );
+                        match value {
+                            Ok(value) => (Ok(value), Some((reason, location))),
+                            Err(kind) => (Err(kind), None),
+                        }
+                    }
+                    result => (result, None),
+                };
 
+                match initial_value_literal {
+                    // we were able to evaluate a valid statement
+                    Ok(Some(literal)) => {
+                        let overflow = overflow
+                            .or_else(|| find_cut(&literal, const_expr.get_statement(), target_type, &index));
+                        let literal = convert_to_type(literal, target_type, &index);
                         do_resolve_candidate(&mut index, candidate, literal);
+                        if let Some((reason, location)) = overflow {
+                            index.get_mut_const_expressions().add_overflow(reason, location);
+                        }
                         failed_tries = 0;
                     }
 
                     // we could not evaluate a valid statement - maybe later?
-                    (Ok(None), _) => {
+                    Ok(None) => {
                         failed_tries += 1;
                         remaining_constants.push_back(candidate) //try again later
                     }
 
                     // there was an error during evaluation
-                    (Err(kind), _) => {
+                    Err(kind) => {
                         unresolvable.push(
                             UnresolvableConstant::new(candidate, kind.get_reason()).with_kind(kind.clone()),
                         );
@@ -296,10 +323,16 @@ fn get_default_initializer(
     }
 }
 
-/// transforms the given literal to better fit the datatype of the candidate
-/// effectively this casts an IntLiteral to a RealLiteral if necessary
-fn cast_if_necessary(statement: AstNode, target_type_name: &Option<&str>, index: &Index) -> AstNode {
-    let Some(dti) = target_type_name.and_then(|it| index.find_effective_type_info(it)) else {
+/// Returns the type that stores the values of the given type: the base type of a subrange or of an enum
+fn find_value_type<'i>(type_name: &str, index: &'i Index) -> Option<&'i DataTypeInformation> {
+    let effective_type = index.find_effective_type_info(type_name)?;
+    Some(index.get_intrinsic_type_by_name(effective_type.get_name()).get_type_information())
+}
+
+/// Converts the given literal to a value of the type that it is assigned to: an integer is cut to the size of an
+/// integer type and becomes a real for a float type, a string takes the encoding of a string type
+fn convert_to_type(statement: AstNode, target_type_name: Option<&str>, index: &Index) -> AstNode {
+    let Some(dti) = target_type_name.and_then(|it| find_value_type(it, index)) else {
         return statement;
     };
 
@@ -308,6 +341,14 @@ fn cast_if_necessary(statement: AstNode, target_type_name: &Option<&str>, index:
         match literal {
             AstLiteral::Integer(value) if dti.is_float() => {
                 return AstNode::new_real(value.to_string(), id, location)
+            }
+
+            AstLiteral::Integer(value) if dti.is_int() => {
+                return AstNode::new_literal(
+                    AstLiteral::new_integer(dti.kept_integer_value(*value)),
+                    id,
+                    location,
+                )
             }
 
             AstLiteral::String(StringValue { value, is_wide: true }) if dti.is_string_utf8() => {
@@ -323,6 +364,39 @@ fn cast_if_necessary(statement: AstNode, target_type_name: &Option<&str>, index:
     };
 
     statement
+}
+
+/// Returns the reason if the type `target_type_name` does not hold the value of the given literal
+fn find_overflow(literal: &AstNode, target_type_name: Option<&str>, index: &Index) -> Option<String> {
+    let dti = target_type_name.and_then(|it| find_value_type(it, index))?;
+    does_overflow(literal, Some(dti)).then(|| format!("This will overflow for type {}", dti.get_name()))
+}
+
+/// Returns the note for the resolved value `literal` of `initializer` if the cut to the type `target_type_name`
+/// changes it. A complement is a pattern of bits and no such value, and a number for a `BOOL` has its own check
+/// in the validation.
+fn find_cut(
+    literal: &AstNode,
+    initializer: &AstNode,
+    target_type_name: Option<&str>,
+    index: &Index,
+) -> Option<(String, SourceLocation)> {
+    let is_bool =
+        target_type_name.and_then(|it| find_value_type(it, index)).is_some_and(DataTypeInformation::is_bool);
+    if is_bool || is_complement(initializer) {
+        return None;
+    }
+
+    let reason = find_overflow(literal, target_type_name, index)?;
+    Some((reason, initializer.get_location()))
+}
+
+fn is_complement(statement: &AstNode) -> bool {
+    match statement.get_stmt() {
+        AstStatement::ParenExpression(inner) => is_complement(inner),
+        AstStatement::UnaryExpression(UnaryExpression { operator: Operator::Not, .. }) => true,
+        _ => false,
+    }
 }
 
 /// Checks if a literal integer or float overflows based on its value, and if so returns true.
@@ -353,6 +427,191 @@ pub(crate) fn integer_operation(operator: &Operator, left: i128, right: i128) ->
         Operator::And => Some(left & right),
         Operator::Or => Some(left | right),
         Operator::Xor => Some(left ^ right),
+        _ => None,
+    }
+}
+
+/// Returns the reason and the location if the outermost operation of the initializer `expression` has no constant
+/// value: a negative result of two unsigned operands, or a result out of the 64-bit range of the type of the
+/// operation. The negation of a signed operand is such an operation too.
+pub fn find_operation_without_constant_value(
+    expression: &AstNode,
+    scope: Option<&str>,
+    index: &Index,
+) -> Option<(&'static str, SourceLocation)> {
+    let mut operation = expression;
+    while let AstStatement::ParenExpression(inner) = operation.get_stmt() {
+        operation = inner;
+    }
+
+    let value_of = |operand: &AstNode| {
+        let literal = evaluate_operand(operand, scope, index, None).ok().flatten()?;
+        literal.get_literal_integer_value()
+    };
+    let reason = match operation.get_stmt() {
+        AstStatement::BinaryExpression(BinaryExpression { left, right, operator }) => {
+            let value = integer_operation(operator, value_of(left)?, value_of(right)?)?;
+            find_integer_operation(operation, scope, index)?.find_reason_against(value)?
+        }
+        AstStatement::UnaryExpression(UnaryExpression { operator: Operator::Minus, value: operand })
+            if is_signed_operand(operand, scope, index) =>
+        {
+            let value = unary_integer_operation(&Operator::Minus, value_of(operand)?)?;
+            find_integer_negation(operation, scope, index)?.find_reason_against(value)?
+        }
+        _ => return None,
+    };
+
+    Some((reason, operation.get_location()))
+}
+
+/// Returns the types of `operation` if it is an arithmetic operation on two integers
+fn find_integer_operation<'i>(
+    operation: &AstNode,
+    scope: Option<&str>,
+    index: &'i Index,
+) -> Option<IntegerOperation<'i>> {
+    let AstStatement::BinaryExpression(BinaryExpression { left, right, operator }) = operation.get_stmt()
+    else {
+        return None;
+    };
+    let is_arithmetic = matches!(
+        operator,
+        Operator::Plus | Operator::Minus | Operator::Multiplication | Operator::Division | Operator::Modulo
+    );
+    if !is_arithmetic {
+        return None;
+    }
+
+    // the operands, an untyped literal can take the type of the other operand
+    let left_type = find_integer_type(left, scope, index)?;
+    let right_type = find_integer_type(right, scope, index)?;
+    let information_of =
+        |data_type: &DataType| index.get_intrinsic_type_by_name(data_type.get_name()).get_type_information();
+    let left_operand = information_of(get_literal_operand_type(index, left, left_type, right_type));
+    let right_operand = information_of(get_literal_operand_type(index, right, right_type, left_type));
+    if !(is_plain_integer(left_operand) && is_plain_integer(right_operand)) {
+        return None;
+    }
+
+    Some(IntegerOperation {
+        operation_type: information_of(get_binary_operation_type(
+            index,
+            (left, left_type),
+            (right, right_type),
+        )),
+        has_unsigned_operands: left_operand.is_unsigned_int() && right_operand.is_unsigned_int(),
+        has_signed_operand: is_signed_operand(left, scope, index) || is_signed_operand(right, scope, index),
+    })
+}
+
+/// Returns the types of `negation`, the negation of a signed integer
+fn find_integer_negation<'i>(
+    negation: &AstNode,
+    scope: Option<&str>,
+    index: &'i Index,
+) -> Option<IntegerOperation<'i>> {
+    let negation_type = find_integer_type(negation, scope, index)?;
+    let operation_type = index.get_intrinsic_type_by_name(negation_type.get_name()).get_type_information();
+
+    is_plain_integer(operation_type).then_some(IntegerOperation {
+        operation_type,
+        has_unsigned_operands: false,
+        has_signed_operand: true,
+    })
+}
+
+/// An integer literal without a type is a value of a signed or of an unsigned type, so it is no signed operand,
+/// and neither is an operation on such literals
+fn is_signed_operand(operand: &AstNode, scope: Option<&str>, index: &Index) -> bool {
+    match operand.get_stmt() {
+        AstStatement::Literal(AstLiteral::Integer(_)) => false,
+        AstStatement::ParenExpression(inner)
+        | AstStatement::UnaryExpression(UnaryExpression { value: inner, .. }) => {
+            is_signed_operand(inner, scope, index)
+        }
+        AstStatement::BinaryExpression(BinaryExpression { left, right, .. }) => {
+            is_signed_operand(left, scope, index) || is_signed_operand(right, scope, index)
+        }
+        _ => find_integer_type(operand, scope, index).is_some_and(|it| {
+            index.get_intrinsic_type_by_name(it.get_name()).get_type_information().is_signed_int()
+        }),
+    }
+}
+
+/// integers without BOOL, the time and date types and the characters
+fn is_plain_integer(information: &DataTypeInformation) -> bool {
+    information.is_int()
+        && !information.is_bool()
+        && !information.is_date_or_time_type()
+        && !information.is_character()
+}
+
+/// The value of `NOT value` for an operand of the given type. An unsigned type inverts its own bits only, so the
+/// result is a value of that type: 255 for `NOT BYTE#0`. A signed or unknown type inverts all bits: -1 for `NOT 0`.
+fn integer_complement(value: i128, operand_type: Option<&DataTypeInformation>) -> i128 {
+    match operand_type {
+        Some(DataTypeInformation::Integer { signed: false, size, semantic_size, .. }) => {
+            let bits = semantic_size.unwrap_or(*size);
+            !value & ((1_i128 << bits) - 1)
+        }
+        _ => !value,
+    }
+}
+
+/// Returns the type in which the generated code computes the integer `expression`, by the rules of the
+/// annotator, which runs after the evaluation. An expression that is not made of integer literals, constants,
+/// direct accesses and their operators gives `None`.
+fn find_integer_type<'i>(
+    expression: &AstNode,
+    scope: Option<&str>,
+    index: &'i Index,
+) -> Option<&'i DataType> {
+    match expression.get_stmt() {
+        // operands
+        AstStatement::Literal(AstLiteral::Integer(value)) => {
+            index.find_effective_type_by_name(get_int_type_name_for(*value))
+        }
+        AstStatement::Literal(AstLiteral::Bool(_)) => index.find_effective_type_by_name(BOOL_TYPE),
+        AstStatement::ReferenceExpr(ReferenceExpr {
+            access: ReferenceAccess::Cast(_),
+            base: Some(type_name),
+        }) => index.find_effective_type_by_name(type_name.get_flat_reference_name()?),
+        AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(reference), base }) => {
+            let type_name = match reference.get_stmt() {
+                AstStatement::DirectAccess(DirectAccess { access, .. }) => get_direct_access_type(access),
+                _ => {
+                    let name = reference.get_flat_reference_name()?;
+                    find_member_variable(base.as_deref(), name, scope, index)?.get_type_name()
+                }
+            };
+            index.find_effective_type_by_name(type_name)
+        }
+        AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Global(reference), .. }) => {
+            let variable = index.find_global_variable(reference.get_flat_reference_name()?)?;
+            index.find_effective_type_by_name(variable.get_type_name())
+        }
+
+        // operators
+        AstStatement::ParenExpression(inner) => find_integer_type(inner, scope, index),
+        AstStatement::UnaryExpression(UnaryExpression { operator: Operator::Minus, value }) => {
+            find_integer_type(value, scope, index).map(|operand| get_negated_type(operand, index))
+        }
+        AstStatement::UnaryExpression(UnaryExpression {
+            operator: Operator::Not | Operator::Plus,
+            value,
+        }) => find_integer_type(value, scope, index),
+        AstStatement::BinaryExpression(BinaryExpression { operator, .. })
+            if operator.is_comparison_operator() =>
+        {
+            index.find_effective_type_by_name(BOOL_TYPE)
+        }
+        AstStatement::BinaryExpression(BinaryExpression { left, right, .. }) => {
+            let left_type = find_integer_type(left, scope, index)?;
+            let right_type = find_integer_type(right, scope, index)?;
+            Some(get_binary_operation_type(index, (left, left_type), (right, right_type)))
+        }
+
         _ => None,
     }
 }
@@ -428,12 +687,8 @@ fn evaluate_with_target_hint(
             }
 
             AstLiteral::Integer(_) | AstLiteral::Real(_) => {
-                let dti = target_type.and_then(|it| index.find_effective_type_info(it));
-                if does_overflow(initial, dti) {
-                    return Err(UnresolvableKind::Overflow(
-                        format!("This will overflow for type {}", dti.unwrap().get_name()),
-                        initial.get_location(),
-                    ));
+                if let Some(reason) = find_overflow(initial, target_type, index) {
+                    return Err(UnresolvableKind::Overflow(reason, initial.get_location()));
                 }
 
                 return Ok(Some(initial.clone()));
@@ -482,7 +737,10 @@ fn evaluate_with_target_hint(
             }
         }
         AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(reference), base }) => {
-            if let Some(name) = reference.get_flat_reference_name() {
+            if let (AstStatement::DirectAccess(direct_access), Some(base)) = (reference.get_stmt(), base) {
+                evaluate_direct_access(direct_access, base, scope, index, lhs)?
+                    .map(|literal| AstNode::new_literal(literal, id, location))
+            } else if let Some(name) = reference.get_flat_reference_name() {
                 find_member_variable(base.as_deref(), name, scope, index)
                     .map(|variable| resolve_const_reference(variable, name, index, target_type, scope, lhs))
                     .transpose()?
@@ -491,69 +749,31 @@ fn evaluate_with_target_hint(
                 None
             }
         }
-        AstStatement::BinaryExpression(BinaryExpression { left, right, operator }) => {
-            let eval_left = evaluate(left, scope, index, lhs)?;
-
-            // Short-circuit on a known boolean LHS — applies equally to AND/AND_THEN
-            // and OR/OR_ELSE. Side-stepping the RHS in const-eval prevents spurious
-            // errors like a div-by-zero on the unreachable side of `FALSE AND_THEN ...`.
-            if let Some(left_node) = eval_left.as_ref() {
-                if let AstStatement::Literal(AstLiteral::Bool(b)) = left_node.get_stmt() {
-                    match (operator, *b) {
-                        (Operator::And | Operator::AndThen, false)
-                        | (Operator::Or | Operator::OrElse, true) => {
-                            return Ok(Some(left_node.clone()));
-                        }
-                        _ => {}
-                    }
-                }
-            }
-
-            let eval_right = evaluate(right, scope, index, lhs)?;
-
-            if let Some((left, right)) = eval_left.zip(eval_right).as_ref() {
-                let evalualted = match operator {
-                    Operator::Plus => arithmetic_expression!(operator, left, +, right, "+", id)?,
-                    Operator::Minus => arithmetic_expression!(operator, left, -, right, "-", id)?,
-                    Operator::Multiplication => arithmetic_expression!(operator, left, *, right, "*", id)?,
-                    Operator::Division if !(right.is_real() || left.is_real()) && right.is_zero() => {
-                        return Err(UnresolvableKind::Misc("Attempt to divide by zero".to_string()))
-                    }
-                    Operator::Division => arithmetic_expression!(operator, left, /, right, "/", id)?,
-                    Operator::Modulo if right.is_zero() => {
-                        return Err(UnresolvableKind::Misc(
-                            "Attempt to calculate the remainder with a divisor of zero".to_string(),
-                        ))
-                    }
-                    Operator::Modulo => arithmetic_expression!(operator, left, %, right, "MOD", id)?,
-                    Operator::Equal => compare_expression!(left, ==, right, "=", id)?,
-                    Operator::NotEqual => compare_expression!(left, !=, right, "<>", id)?,
-                    Operator::Greater => compare_expression!(left, >, right, ">", id)?,
-                    Operator::GreaterOrEqual => compare_expression!(left, >=, right, ">=", id)?,
-                    Operator::Less => compare_expression!(left, <, right, "<", id)?,
-                    Operator::LessOrEqual => compare_expression!(left, <=, right, "<=", id)?,
-                    Operator::And => bitwise_expression!(left, & , right, "AND", id)?,
-                    Operator::AndThen => bitwise_expression!(left, & , right, "AND_THEN", id)?,
-                    Operator::Or => bitwise_expression!(left, | , right, "OR", id)?,
-                    Operator::OrElse => bitwise_expression!(left, | , right, "OR_ELSE", id)?,
-                    Operator::Xor => bitwise_expression!(left, ^, right, "XOR", id)?,
-                    _ => {
-                        return Err(UnresolvableKind::Misc(format!(
-                            "Cannot resolve operator {operator:?} in constant evaluation"
-                        )))
-                    }
-                };
-
-                // We have to re-evaluate to detect overflows
-                evaluate_with_target_hint(&evalualted, scope, index, target_type, lhs)?
+        AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Global(reference), .. }) => {
+            if let Some(name) = reference.get_flat_reference_name() {
+                index
+                    .find_global_variable(name)
+                    .map(|variable| resolve_const_reference(variable, name, index, target_type, None, lhs))
+                    .transpose()?
+                    .flatten()
             } else {
-                None //not all operators can be resolved
+                None
+            }
+        }
+        AstStatement::BinaryExpression(operation) => {
+            match evaluate_binary_expression(initial, operation, scope, index, lhs)? {
+                Some(result) => {
+                    let result = cut_negative_unsigned_result(initial, result, scope, index);
+                    // We have to re-evaluate to detect overflows
+                    evaluate_with_target_hint(&result, scope, index, target_type, lhs)?
+                }
+                None => None, //not all operators can be resolved
             }
         }
 
         // NOT x
         AstStatement::UnaryExpression(UnaryExpression { operator: Operator::Not, value }) => {
-            let eval = evaluate(value, scope, index, lhs)?;
+            let eval = evaluate_operand(value, scope, index, lhs)?;
 
             match eval.as_ref() {
                 Some(AstNode { stmt: AstStatement::Literal(AstLiteral::Bool(v)), id, location, .. }) => {
@@ -563,8 +783,10 @@ fn evaluate_with_target_hint(
                     stmt: AstStatement::Literal(AstLiteral::Integer(v)), id, location, ..
                 }) => {
                     evaluate_with_target_hint(eval.as_ref().unwrap(), scope, index, target_type, lhs)?;
-                    let value = unary_integer_operation(&Operator::Not, *v);
-                    value.map(|it| AstFactory::create_literal(AstLiteral::Integer(it), location.clone(), *id))
+                    let operand_type = find_integer_type(value, scope, index)
+                        .map(|it| index.get_intrinsic_type_by_name(it.get_name()).get_type_information());
+                    let value = integer_complement(*v, operand_type);
+                    Some(AstFactory::create_literal(AstLiteral::Integer(value), location.clone(), *id))
                 }
                 None => {
                     None //not yet resolvable
@@ -574,7 +796,7 @@ fn evaluate_with_target_hint(
         }
         // - x
         AstStatement::UnaryExpression(UnaryExpression { operator: Operator::Minus, value }) => {
-            match evaluate(value, scope, index, lhs)? {
+            match evaluate_operand(value, scope, index, lhs)? {
                 Some(AstNode {
                     stmt: AstStatement::Literal(AstLiteral::Integer(v)), id, location, ..
                 }) => {
@@ -605,7 +827,7 @@ fn evaluate_with_target_hint(
             }
         }
         AstStatement::UnaryExpression(UnaryExpression { operator: Operator::Plus, value }) => {
-            evaluate(value, scope, index, lhs)?
+            evaluate_operand(value, scope, index, lhs)?
         }
         AstStatement::ExpressionList(expressions) => {
             let inner_elements = expressions
@@ -689,6 +911,172 @@ fn evaluate_with_target_hint(
     Ok(literal)
 }
 
+/// Evaluates a bit access on a constant integer, e.g. `%W1` on `16#DEADBEEF` to `16#DEAD`. A single bit
+/// evaluates to a `BOOL`. Returns `Ok(None)` while the base or the access index is not resolved yet.
+fn evaluate_direct_access(
+    direct_access: &DirectAccess,
+    base: &AstNode,
+    scope: Option<&str>,
+    index: &Index,
+    lhs: Option<&str>,
+) -> Result<Option<AstLiteral>, UnresolvableKind> {
+    let DirectAccess { access, index: access_index } = direct_access;
+    if matches!(access, DirectAccessType::Template) {
+        return Err(UnresolvableKind::Misc(format!("Cannot resolve constant: {direct_access:?}")));
+    }
+
+    // Both operands must be known integers, an address is only known at runtime
+    let evaluate_integer = |operand: &AstNode| match evaluate(operand, scope, index, lhs) {
+        Err(UnresolvableKind::Address(_)) => {
+            Err(UnresolvableKind::Misc(format!("Cannot evaluate {access:?}-Wise access on an address")))
+        }
+        result => result,
+    };
+    let Some((value, position)) = evaluate_integer(base)?.zip(evaluate_integer(access_index)?) else {
+        return Ok(None);
+    };
+    let Some(value) = value.get_literal_integer_value() else {
+        return Err(UnresolvableKind::Misc(format!("Cannot evaluate {access:?}-Wise access on {value:?}")));
+    };
+    let Some(position) = position.get_literal_integer_value() else {
+        return Err(UnresolvableKind::Misc(format!(
+            "Cannot evaluate {access:?}-Wise access at {position:?}"
+        )));
+    };
+
+    // The access must be smaller than its base and lie inside it
+    let base_type = find_integer_type(base, scope, index).map(DataType::get_type_information);
+    let Some(base_type) = base_type.filter(|it| it.is_int()) else {
+        return Err(UnresolvableKind::Misc(format!("{access:?}-Wise access requires an integer as base")));
+    };
+    let width = access.get_bit_width() as u32;
+    if base_type.get_semantic_size(index) <= width {
+        return Err(UnresolvableKind::Misc(format!(
+            "{access:?}-Wise access requires a Numerical type larger than {width} bits"
+        )));
+    }
+    let size = base_type.get_size_in_bits(index).unwrap_or_default();
+    let shift = u32::try_from(position)
+        .ok()
+        .and_then(|position| position.checked_mul(width))
+        .filter(|shift| *shift < size)
+        .ok_or_else(|| {
+            let last = (size / width).saturating_sub(1);
+            UnresolvableKind::Misc(format!("{access:?}-Wise access {position} must be in range 0..{last}"))
+        })?;
+
+    // Move the accessed bits to the lowest position and drop all bits above them
+    let accessed = (value >> shift) & ((1_i128 << width) - 1);
+    let literal = match access {
+        DirectAccessType::Bit => AstLiteral::new_bool(accessed != 0),
+        _ => AstLiteral::new_integer(accessed),
+    };
+    Ok(Some(literal))
+}
+
+/// Evaluates an operand of an operation. An operand keeps its mathematical value, only the last operation of an
+/// expression is cut.
+fn evaluate_operand(
+    operand: &AstNode,
+    scope: Option<&str>,
+    index: &Index,
+    lhs: Option<&str>,
+) -> Result<Option<AstNode>, UnresolvableKind> {
+    match operand.get_stmt() {
+        AstStatement::ParenExpression(inner) => evaluate_operand(inner, scope, index, lhs),
+        AstStatement::BinaryExpression(operation) => {
+            evaluate_binary_expression(operand, operation, scope, index, lhs)
+        }
+        _ => evaluate(operand, scope, index, lhs),
+    }
+}
+
+/// Evaluates an operation to its mathematical value
+fn evaluate_binary_expression(
+    initial: &AstNode,
+    BinaryExpression { left, right, operator }: &BinaryExpression,
+    scope: Option<&str>,
+    index: &Index,
+    lhs: Option<&str>,
+) -> Result<Option<AstNode>, UnresolvableKind> {
+    let eval_left = evaluate_operand(left, scope, index, lhs)?;
+
+    // Short-circuit on a known boolean LHS, this applies equally to AND/AND_THEN
+    // and OR/OR_ELSE. Side-stepping the RHS in const-eval prevents spurious
+    // errors like a div-by-zero on the unreachable side of `FALSE AND_THEN ...`.
+    if let Some(left_node) = eval_left.as_ref() {
+        if let AstStatement::Literal(AstLiteral::Bool(b)) = left_node.get_stmt() {
+            match (operator, *b) {
+                (Operator::And | Operator::AndThen, false) | (Operator::Or | Operator::OrElse, true) => {
+                    return Ok(Some(left_node.clone()));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let eval_right = evaluate_operand(right, scope, index, lhs)?;
+
+    if let Some((left, right)) = eval_left.zip(eval_right).as_ref() {
+        let evaluated = match operator {
+            Operator::Plus => arithmetic_expression!(operator, left, +, right, "+", initial)?,
+            Operator::Minus => arithmetic_expression!(operator, left, -, right, "-", initial)?,
+            Operator::Multiplication => arithmetic_expression!(operator, left, *, right, "*", initial)?,
+            Operator::Division if !(right.is_real() || left.is_real()) && right.is_zero() => {
+                return Err(UnresolvableKind::Misc("Attempt to divide by zero".to_string()))
+            }
+            Operator::Division => arithmetic_expression!(operator, left, /, right, "/", initial)?,
+            Operator::Modulo if right.is_zero() => {
+                return Err(UnresolvableKind::Misc(
+                    "Attempt to calculate the remainder with a divisor of zero".to_string(),
+                ))
+            }
+            Operator::Modulo => arithmetic_expression!(operator, left, %, right, "MOD", initial)?,
+            Operator::Equal => compare_expression!(left, ==, right, "=")?,
+            Operator::NotEqual => compare_expression!(left, !=, right, "<>")?,
+            Operator::Greater => compare_expression!(left, >, right, ">")?,
+            Operator::GreaterOrEqual => compare_expression!(left, >=, right, ">=")?,
+            Operator::Less => compare_expression!(left, <, right, "<")?,
+            Operator::LessOrEqual => compare_expression!(left, <=, right, "<=")?,
+            Operator::And => bitwise_expression!(left, &, right, "AND")?,
+            Operator::AndThen => bitwise_expression!(left, &, right, "AND_THEN")?,
+            Operator::Or => bitwise_expression!(left, |, right, "OR")?,
+            Operator::OrElse => bitwise_expression!(left, |, right, "OR_ELSE")?,
+            Operator::Xor => bitwise_expression!(left, ^, right, "XOR")?,
+            _ => {
+                return Err(UnresolvableKind::Misc(format!(
+                    "Cannot resolve operator {operator:?} in constant evaluation"
+                )))
+            }
+        };
+
+        Ok(Some(AstNode::new(evaluated, initial.get_id(), initial.get_location())))
+    } else {
+        Ok(None) //not all operators can be resolved
+    }
+}
+
+/// The generated code computes a negative result of two unsigned operands in the type of the operation, so such
+/// a result is cut to that type
+fn cut_negative_unsigned_result(
+    operation: &AstNode,
+    result: AstNode,
+    scope: Option<&str>,
+    index: &Index,
+) -> AstNode {
+    let cut_value = result.get_literal_integer_value().filter(|value| *value < 0).and_then(|value| {
+        let types = find_integer_operation(operation, scope, index).filter(|it| it.cuts(value))?;
+        Some(types.operation_type.kept_integer_value(value))
+    });
+
+    match cut_value {
+        Some(value) => {
+            AstNode::new_literal(AstLiteral::new_integer(value), result.get_id(), result.get_location())
+        }
+        None => result,
+    }
+}
+
 /// Folding drops parentheses, but inside an array literal they mark an element as a struct
 /// initializer, e.g. `[(a := 1, b := 2)]` against `[a, b]`. Restores the wrapper on every
 /// element that was declared with one.
@@ -700,8 +1088,8 @@ fn restore_element_parens(raw: &AstNode, folded: AstNode) -> AstNode {
     folded
 }
 
-/// Finds the variable `name`, accessed through the optional `base`. The base is either a POU or type
-/// name (`fb.x`) or a chain of instance members (`__parent.x`, which is how `SUPER^.x` is lowered).
+/// Finds the variable `name`, accessed through the optional `base`. The base is either `THIS^`, a POU or
+/// type name (`fb.x`) or a chain of instance members (`__parent.x`, which is how `SUPER^.x` is lowered).
 /// Only constants are resolved through an instance chain.
 fn find_member_variable<'idx>(
     base: Option<&AstNode>,
@@ -709,12 +1097,22 @@ fn find_member_variable<'idx>(
     scope: Option<&str>,
     index: &'idx Index,
 ) -> Option<&'idx VariableIndexEntry> {
-    let qualifier = base.and_then(|it| it.get_flat_reference_name()).or(scope);
-    index.find_variable(qualifier, &[name]).or_else(|| {
-        let mut segments = get_member_segments(base?)?;
-        segments.push(name);
-        index.find_variable(scope, &segments).filter(|it| it.is_constant())
-    })
+    // Without a base and with `THIS^`, the scope holds the variable
+    let Some(base) = base.filter(|it| !it.is_this_deref()) else {
+        return index.find_variable(scope, &[name]);
+    };
+
+    // A POU or type name qualifies the variable, every other base is an instance
+    let qualifier = base
+        .get_flat_reference_name()
+        .filter(|it| index.find_pou(it).is_some() || index.find_type(it).is_some());
+    if qualifier.is_some() {
+        return index.find_variable(qualifier, &[name]);
+    }
+
+    let mut segments = get_member_segments(base)?;
+    segments.push(name);
+    index.find_variable(scope, &segments).filter(|it| it.is_constant())
 }
 
 /// Returns the names of a member chain such as `__grandparent.__parent`, or `None` if the chain
@@ -847,10 +1245,7 @@ macro_rules! cannot_eval_error {
 use cannot_eval_error;
 
 macro_rules! arithmetic_expression {
-    ($operator:expr, $left:expr, $op:tt, $right:expr, $op_text:expr, $resulting_id:expr) => {
-        {
-        let loc_left = $left.get_location();
-        let loc_right = $right.get_location();
+    ($operator:expr, $left:expr, $op:tt, $right:expr, $op_text:expr, $operation:expr) => {
         match ($left.get_stmt(), $right.get_stmt()) {
             (   AstStatement::Literal(AstLiteral::Integer(lvalue)),
                 AstStatement::Literal(AstLiteral::Integer(rvalue))) => {
@@ -858,7 +1253,7 @@ macro_rules! arithmetic_expression {
                         .map(|value| AstStatement::Literal(AstLiteral::new_integer(value)))
                         .ok_or_else(|| UnresolvableKind::Overflow(
                             "This will overflow in a constant expression".into(),
-                            loc_left.span(&loc_right),
+                            $operation.get_location(),
                         ))
             },
 
@@ -888,16 +1283,13 @@ macro_rules! arithmetic_expression {
                     ))
             },
             _ => cannot_eval_error!($left, $op_text, $right),
-        }.map(|it| AstNode::new(it, $resulting_id, loc_left.span(&loc_right)))
         }
     }
 }
 use arithmetic_expression;
 
 macro_rules! bitwise_expression {
-    ($left:expr, $op:tt, $right:expr, $op_text:expr, $resulting_id:expr) => {{
-        let loc_left = $left.get_location();
-        let loc_right = $right.get_location();
+    ($left:expr, $op:tt, $right:expr, $op_text:expr) => {
         match ($left.get_stmt(), $right.get_stmt()) {
             (   AstStatement::Literal(AstLiteral::Integer(lvalue)),
                 AstStatement::Literal(AstLiteral::Integer(rvalue))) => {
@@ -909,15 +1301,13 @@ macro_rules! bitwise_expression {
                 Ok(AstStatement::Literal(AstLiteral::new_bool(lvalue $op rvalue)))
             },
             _ => cannot_eval_error!($left, $op_text, $right),
-        }.map(|it| AstNode::new(it, $resulting_id, loc_left.span(&loc_right)))
+        }
     }
-}}
+}
 use bitwise_expression;
 
 macro_rules! compare_expression {
-    ($left:expr, $op:tt, $right:expr, $op_text:expr, $resulting_id:expr) => {{
-        let loc_left = $left.get_location();
-        let loc_right = $right.get_location();
+    ($left:expr, $op:tt, $right:expr, $op_text:expr) => {
         match ($left.get_stmt(), $right.get_stmt()) {
             (   AstStatement::Literal(AstLiteral::Integer(lvalue)),
                 AstStatement::Literal(AstLiteral::Integer(rvalue))) => {
@@ -933,7 +1323,7 @@ macro_rules! compare_expression {
                     Ok(AstStatement::Literal(AstLiteral::new_bool(lvalue $op rvalue)))
             },
             _ => cannot_eval_error!($left, $op_text, $right),
-        }.map(|it| AstNode::new(it, $resulting_id, loc_left.span(&loc_right)))
-    }}
+        }
+    }
 }
 use compare_expression;
