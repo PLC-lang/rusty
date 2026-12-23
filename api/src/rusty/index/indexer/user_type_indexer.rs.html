@@ -335,8 +335,8 @@
 <a href=#335 id=335 data-nosnippet>335</a>            bounds.as_ref().map(|it| it.get_stmt())
 <a href=#336 id=336 data-nosnippet>336</a>        {
 <a href=#337 id=337 data-nosnippet>337</a>            <span class="kw">let </span>scope = <span class="self">self</span>.current_scope();
-<a href=#338 id=338 data-nosnippet>338</a>            <span class="kw">let </span>start_size = <span class="self">self</span>.ast_node_to_type_size(start, <span class="kw-2">&amp;</span>scope);
-<a href=#339 id=339 data-nosnippet>339</a>            <span class="kw">let </span>end_size = <span class="self">self</span>.ast_node_to_type_size(end, <span class="kw-2">&amp;</span>scope);
+<a href=#338 id=338 data-nosnippet>338</a>            <span class="kw">let </span>start_size = <span class="self">self</span>.ast_node_to_type_size(start, referenced_type, <span class="kw-2">&amp;</span>scope);
+<a href=#339 id=339 data-nosnippet>339</a>            <span class="kw">let </span>end_size = <span class="self">self</span>.ast_node_to_type_size(end, referenced_type, <span class="kw-2">&amp;</span>scope);
 <a href=#340 id=340 data-nosnippet>340</a>
 <a href=#341 id=341 data-nosnippet>341</a>            DataTypeInformation::SubRange {
 <a href=#342 id=342 data-nosnippet>342</a>                name: name.into(),
@@ -350,13 +350,13 @@
 <a href=#350 id=350 data-nosnippet>350</a>        <span class="self">self</span>.register_type(name, information, TypeNature::Int, LinkageType::Internal);
 <a href=#351 id=351 data-nosnippet>351</a>    }
 <a href=#352 id=352 data-nosnippet>352</a>
-<a href=#353 id=353 data-nosnippet>353</a>    <span class="doccomment">/// Converts an AstNode to a TypeSize, either as a literal or a const expression
-<a href=#354 id=354 data-nosnippet>354</a>    </span><span class="kw">fn </span>ast_node_to_type_size(<span class="kw-2">&amp;mut </span><span class="self">self</span>, node: <span class="kw-2">&amp;</span>AstNode, scope: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;String&gt;) -&gt; TypeSize {
+<a href=#353 id=353 data-nosnippet>353</a>    <span class="doccomment">/// Converts an AstNode to a TypeSize, either as a literal or a const expression of the given type
+<a href=#354 id=354 data-nosnippet>354</a>    </span><span class="kw">fn </span>ast_node_to_type_size(<span class="kw-2">&amp;mut </span><span class="self">self</span>, node: <span class="kw-2">&amp;</span>AstNode, type_name: <span class="kw-2">&amp;</span>str, scope: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;String&gt;) -&gt; TypeSize {
 <a href=#355 id=355 data-nosnippet>355</a>        <span class="kw">match </span><span class="kw-2">&amp;</span>node.stmt {
 <a href=#356 id=356 data-nosnippet>356</a>            AstStatement::Literal(AstLiteral::Integer(value)) =&gt; TypeSize::from_literal(<span class="kw-2">*</span>value <span class="kw">as </span>i64),
 <a href=#357 id=357 data-nosnippet>357</a>            <span class="kw">_ </span>=&gt; TypeSize::from_expression(<span class="self">self</span>.index.get_mut_const_expressions().add_constant_expression(
 <a href=#358 id=358 data-nosnippet>358</a>                node.clone(),
-<a href=#359 id=359 data-nosnippet>359</a>                DINT_TYPE.to_string(),
+<a href=#359 id=359 data-nosnippet>359</a>                type_name.to_string(),
 <a href=#360 id=360 data-nosnippet>360</a>                scope.clone(),
 <a href=#361 id=361 data-nosnippet>361</a>                <span class="prelude-val">None</span>,
 <a href=#362 id=362 data-nosnippet>362</a>            )),

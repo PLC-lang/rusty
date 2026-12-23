@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-5f280dbe.js";
+            window.path_to_searchindex_js = "../../searchindex-96970725.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -255,13 +255,13 @@ pub enum UnresolvableKind {
     /// Not a constant, and never will be; reported by validation
     Misc(String),
 
-    /// A literal that does not fit the target type; reported as a warning
+    /// A typed literal that does not fit its type, or a value that the evaluator cannot hold; reported as a warning
     Overflow(String, SourceLocation),
 
     /// An address, which exists only after codegen has laid out the memory
     Address(InitData),
 }</code></pre>
-<p>Each entry also records the target type name, so that the evaluator knows in which type to fold and whether the result fits. For the example, the store holds eighteen entries: one per initializer and four for the array bounds <code>0</code>, <code>2</code>, <code>0</code>, <code>1</code>. After evaluation, the initializers read:</p>
+<p>Each entry also records the target type name, so that the evaluator can convert the result to that type and note a value that does not fit. For the example, the store holds eighteen entries: one per initializer and four for the array bounds <code>0</code>, <code>2</code>, <code>0</code>, <code>1</code>. After evaluation, the initializers read:</p>
 <pre><code>MAX                 DINT             Resolved(3)
 gCount              DINT             Resolved(4)                        folded from MAX + 1
 MyInt               MyInt            Resolved(7)                        the type's default
@@ -277,7 +277,7 @@ main.r              __main_r         Unresolvable(i, Address)           "Try to 
 main.readings       __main_readings  Unresolvable([pick(), 2], Misc)    "Call-statement 'pick' in initializer is not constant."
 main.t              DINT             Resolved(4)
 </code></pre>
-<p>The evaluator processes a queue. Literals resolve after a range check. Constant references use the referenced value when available; otherwise they return to the queue. This allows expressions to depend on constants declared later. A direct access on a constant, such as <code>MAX.%B0</code>, is folded to the accessed bits, and a bit access to a <code>BOOL</code> literal. An access that does not fit the type of its base is unresolvable. So is an access on a computed value, because the evaluator runs before the annotator and does not know the type of that value.</p>
+<p>The evaluator processes a queue. A value resolves as a value of its target type: <code>s: SINT := 300</code> resolves to <code>44</code>, the value that a <code>SINT</code> keeps, and the store notes the overflow. Constant references use the referenced value when available; otherwise they return to the queue. This allows expressions to depend on constants declared later. A direct access on a constant, such as <code>MAX.%B0</code>, is folded to the accessed bits, and a bit access to a <code>BOOL</code> literal. An access that does not fit the type of its base is unresolvable. The base can be a computed value such as <code>(A OR B)</code>: the evaluator derives its type as it does for the operand of <code>NOT</code> (see <a href="../pipeline/02-index.html">Index</a>).</p>
 <p>A reference to a variable that is not constant is unresolvable, “<code>x</code> is no const reference”, unless the target is a pointer type; then it is an address. <code>ADR</code>, <code>REF</code>, and a bare reference that initializes a <code>REFERENCE TO</code> are addresses too. A call to a user function is a plain unresolvable, because the compiler does not execute code at compile time.</p>
 <p>Struct and array literals keep their shape: every element is folded on its own, but the literal as a whole stays a list instead of one value. An element that is not constant makes the whole literal unresolvable, as <code>readings</code> shows. Outside a <code>CONSTANT</code> block, a variable without an initializer has no entry at all, and its value comes from its type: the type’s own default (<code>n: MyInt</code> starts at <code>7</code>), or zero.</p>
 <blockquote class="blockquote-tag blockquote-tag-note">
@@ -348,7 +348,7 @@ entry:
 <p>The example writes resolved initializers twice: in static data and a constructor, or twice at the start of a body. LLVM can remove redundant stores. Addresses and runtime calls still need executable initialization, and the <code>@llvm.global_ctors</code> entry of the unit constructor makes that work happen before the program starts, also for a C program that links the object.</p>
 <h2 id="validation"><a class="header" href="#validation">Validation</a></h2>
 <p>The validator turns the states of the store into diagnostics. An <code>Unresolvable</code> entry with a <code>Misc</code> reason is an error at the initializer, “Unresolved constant <code>chosen</code> variable: Call-statement ‘pick’ in initializer is not constant.” (E033). The same code is reported for an entry that is still <code>Unresolved</code> after evaluation, which happens when constants reference each other in a cycle, and for a <code>CONSTANT</code> variable whose type has no default that can be resolved. A <code>CONSTANT</code> without an initializer is otherwise fine: the parser gives it a default-value node that folds to the default of the type.</p>
-<p>An <code>Overflow</code> reason is a warning. An <code>Address</code> reason is not an error; the validator checks instead that the pointed-to type matches the declared pointer type. A separate rule rejects the address of a temporary kept in a member variable (E109). It fires when the initializer names the temporary directly, as an <code>AT</code> alias or a <code>REF=</code> binding, but not for <code>ADR</code> or <code>REF</code>: it reads the argument of the call directly, and by then lowering has put that argument in an expression list.</p>
+<p>An <code>Overflow</code> reason is a warning (E039), and so is the note of a resolved value that did not fit its type. The last integer operation in the initializer of a <code>CONSTANT</code> is also checked for a result that is no constant value, a negative result of two unsigned operands or a result out of the 64-bit range of its type, and such a result is an error (E033). The negation of a signed operand is such an operation too. An <code>Address</code> reason is not an error; the validator checks instead that the pointed-to type matches the declared pointer type. A separate rule rejects the address of a temporary kept in a member variable (E109). It fires when the initializer names the temporary directly, as an <code>AT</code> alias or a <code>REF=</code> binding, but not for <code>ADR</code> or <code>REF</code>: it reads the argument of the call directly, and by then lowering has put that argument in an expression list.</p>
 <p>A scalar initializer containing a call is rejected. The same call inside an array literal can pass because init lowering removes that initializer before validation. Array lowering then turns it into element assignments. One case is reported by init lowering itself, with the same E033 text as for a scalar: an array literal of a program or function block variable that reads the instance (a variable of that POU, <code>THIS</code> or <code>SUPER</code>), which its constructor cannot resolve.</p>
 <h2 id="at-a-glance"><a class="header" href="#at-a-glance">At a glance</a></h2>
 <div class="table-wrapper">

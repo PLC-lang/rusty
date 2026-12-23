@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-5f280dbe.js";
+            window.path_to_searchindex_js = "../../searchindex-96970725.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -223,7 +223,7 @@ END_FUNCTION
 bitTarget  := variable.%Xaccess_var;
 </code></pre>
 <p>A variable position needs the <code>%X</code>, because the short form without it is not allowed there. The variable must be a plain name, not a qualified one.</p>
-<p>A direct access on a constant or on a typed literal can be used in an initial value. The position must then be a literal or a constant too. A computed value such as <code>(A OR B).%W1</code> is not supported there:</p>
+<p>A direct access on a constant, on a typed literal, or on an expression of them such as <code>(A OR B).%W1</code> can be used in an initial value. The position must then be a literal or a constant too. The expression is computed like every <a href="variables.html#initial-values">initial value</a> of a constant, with the full value of each operation, so an access on <code>(A + B) / 2</code> can differ from the same access in the body when <code>A + B</code> does not fit its type:</p>
 <pre><code class="language-iecst">VAR_GLOBAL CONSTANT
     SERIAL: DWORD := 16#DEADBEEF;
     HIGH_WORD: WORD := SERIAL.%W1;   (* 16#DEAD *)

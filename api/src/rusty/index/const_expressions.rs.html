@@ -159,173 +159,186 @@
 <a href=#159 id=159 data-nosnippet>159</a>#[serde(bound(deserialize = <span class="string">"'de: 'static"</span>))]
 <a href=#160 id=160 data-nosnippet>160</a></span><span class="kw">pub struct </span>ConstExpressions {
 <a href=#161 id=161 data-nosnippet>161</a>    expressions: Arena&lt;ConstWrapper&gt;,
-<a href=#162 id=162 data-nosnippet>162</a>}
-<a href=#163 id=163 data-nosnippet>163</a>
-<a href=#164 id=164 data-nosnippet>164</a><span class="kw">impl </span>ConstExpressions {
-<a href=#165 id=165 data-nosnippet>165</a>    <span class="kw">pub fn </span>new() -&gt; ConstExpressions {
-<a href=#166 id=166 data-nosnippet>166</a>        ConstExpressions { expressions: Arena::new() }
-<a href=#167 id=167 data-nosnippet>167</a>    }
-<a href=#168 id=168 data-nosnippet>168</a>
-<a href=#169 id=169 data-nosnippet>169</a>    <span class="doccomment">/// adds the const expression `statement`
-<a href=#170 id=170 data-nosnippet>170</a>    /// - `statement`: the const expression to add
-<a href=#171 id=171 data-nosnippet>171</a>    /// - `target_type_name`: the datatype this expression will be assigned to
-<a href=#172 id=172 data-nosnippet>172</a>    /// - `scope`: the scope this expression needs to be resolved in (e.g. a POU's name)
-<a href=#173 id=173 data-nosnippet>173</a>    </span><span class="kw">pub fn </span>add_expression(
-<a href=#174 id=174 data-nosnippet>174</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#175 id=175 data-nosnippet>175</a>        statement: AstNode,
-<a href=#176 id=176 data-nosnippet>176</a>        target_type_name: String,
-<a href=#177 id=177 data-nosnippet>177</a>        scope: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#178 id=178 data-nosnippet>178</a>        lhs: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#179 id=179 data-nosnippet>179</a>    ) -&gt; ConstId {
-<a href=#180 id=180 data-nosnippet>180</a>        <span class="self">self</span>.expressions.insert(ConstWrapper {
-<a href=#181 id=181 data-nosnippet>181</a>            expr: ConstExpression::Unresolved { statement, scope, lhs },
-<a href=#182 id=182 data-nosnippet>182</a>            target_type_name,
-<a href=#183 id=183 data-nosnippet>183</a>        })
-<a href=#184 id=184 data-nosnippet>184</a>    }
-<a href=#185 id=185 data-nosnippet>185</a>
-<a href=#186 id=186 data-nosnippet>186</a>    <span class="doccomment">/// returns the expression associated with the given `id` together with an optional
-<a href=#187 id=187 data-nosnippet>187</a>    /// `qualifier` that represents the expressions scope  (e.g. the host's POU-name)
-<a href=#188 id=188 data-nosnippet>188</a>    </span><span class="kw">pub fn </span>find_expression(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; (<span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>AstNode&gt;, <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;) {
-<a href=#189 id=189 data-nosnippet>189</a>        <span class="self">self</span>.expressions
-<a href=#190 id=190 data-nosnippet>190</a>            .get(<span class="kw-2">*</span>id)
-<a href=#191 id=191 data-nosnippet>191</a>            .filter(|it| !it.expr.is_default())
-<a href=#192 id=192 data-nosnippet>192</a>            .map(|it| (<span class="prelude-val">Some</span>(it.expr.get_statement()), it.expr.get_qualifier()))
-<a href=#193 id=193 data-nosnippet>193</a>            .unwrap_or((<span class="prelude-val">None</span>, <span class="prelude-val">None</span>))
-<a href=#194 id=194 data-nosnippet>194</a>    }
-<a href=#195 id=195 data-nosnippet>195</a>
-<a href=#196 id=196 data-nosnippet>196</a>    <span class="kw">pub fn </span>find_expression_target_type(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt; {
-<a href=#197 id=197 data-nosnippet>197</a>        <span class="self">self</span>.expressions.get(<span class="kw-2">*</span>id).map(|it| it.target_type_name.as_str())
-<a href=#198 id=198 data-nosnippet>198</a>    }
-<a href=#199 id=199 data-nosnippet>199</a>
-<a href=#200 id=200 data-nosnippet>200</a>    <span class="doccomment">/// similar to `find_expression` but it does not return the `AstStatement` directly.
-<a href=#201 id=201 data-nosnippet>201</a>    /// it returns a ConstExpression wrapper that indicates whether this expression
-<a href=#202 id=202 data-nosnippet>202</a>    /// was successfully resolved yet or not
-<a href=#203 id=203 data-nosnippet>203</a>    </span><span class="kw">pub fn </span>find_const_expression(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>ConstExpression&gt; {
-<a href=#204 id=204 data-nosnippet>204</a>        <span class="self">self</span>.expressions.get(<span class="kw-2">*</span>id).map(|it| <span class="kw-2">&amp;</span>it.expr)
-<a href=#205 id=205 data-nosnippet>205</a>    }
-<a href=#206 id=206 data-nosnippet>206</a>
-<a href=#207 id=207 data-nosnippet>207</a>    <span class="doccomment">/// clones the expression in the ConstExpressions and returns all of its elements
-<a href=#208 id=208 data-nosnippet>208</a>    </span><span class="kw">pub fn </span>clone(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; <span class="prelude-ty">Option</span>&lt;(AstNode, String, <span class="prelude-ty">Option</span>&lt;String&gt;, <span class="prelude-ty">Option</span>&lt;String&gt;)&gt; {
-<a href=#209 id=209 data-nosnippet>209</a>        <span class="self">self</span>.expressions.get(<span class="kw-2">*</span>id).map(|it| <span class="kw">match </span><span class="kw-2">&amp;</span>it.expr {
-<a href=#210 id=210 data-nosnippet>210</a>            ConstExpression::Unresolved { statement, scope, lhs: target } =&gt; {
-<a href=#211 id=211 data-nosnippet>211</a>                (statement.clone(), it.target_type_name.clone(), scope.clone(), target.clone())
-<a href=#212 id=212 data-nosnippet>212</a>            }
-<a href=#213 id=213 data-nosnippet>213</a>            ConstExpression::Resolved(s) | ConstExpression::Unresolvable { statement: s, .. } =&gt; {
-<a href=#214 id=214 data-nosnippet>214</a>                (s.clone(), it.target_type_name.clone(), <span class="prelude-val">None</span>, <span class="prelude-val">None</span>)
-<a href=#215 id=215 data-nosnippet>215</a>            }
-<a href=#216 id=216 data-nosnippet>216</a>        })
-<a href=#217 id=217 data-nosnippet>217</a>    }
-<a href=#218 id=218 data-nosnippet>218</a>
-<a href=#219 id=219 data-nosnippet>219</a>    <span class="doccomment">/// marks the const-expression represented by the given `id` as resolvend and stores the the
-<a href=#220 id=220 data-nosnippet>220</a>    /// given `new_statement` as it's resolved value.
-<a href=#221 id=221 data-nosnippet>221</a>    </span><span class="kw">pub fn </span>mark_resolved(<span class="kw-2">&amp;mut </span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId, new_statement: AstNode) -&gt; <span class="prelude-ty">Result</span>&lt;(), String&gt; {
-<a href=#222 id=222 data-nosnippet>222</a>        <span class="kw">let </span>wrapper = <span class="self">self
-<a href=#223 id=223 data-nosnippet>223</a>            </span>.expressions
-<a href=#224 id=224 data-nosnippet>224</a>            .get_mut(<span class="kw-2">*</span>id)
-<a href=#225 id=225 data-nosnippet>225</a>            .ok_or_else(|| <span class="macro">format!</span>(<span class="string">"Cannot find constant expression with id: {id:?}"</span>))<span class="question-mark">?</span>;
-<a href=#226 id=226 data-nosnippet>226</a>
-<a href=#227 id=227 data-nosnippet>227</a>        wrapper.expr = ConstExpression::Resolved(new_statement);
-<a href=#228 id=228 data-nosnippet>228</a>        <span class="prelude-val">Ok</span>(())
-<a href=#229 id=229 data-nosnippet>229</a>    }
-<a href=#230 id=230 data-nosnippet>230</a>
-<a href=#231 id=231 data-nosnippet>231</a>    <span class="doccomment">/// marks the const-expression represented by the given `id` as unresolvable with a given
-<a href=#232 id=232 data-nosnippet>232</a>    /// `reason`.
-<a href=#233 id=233 data-nosnippet>233</a>    </span><span class="kw">pub fn </span>mark_unresolvable(<span class="kw-2">&amp;mut </span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId, reason: UnresolvableKind) -&gt; <span class="prelude-ty">Result</span>&lt;(), String&gt; {
-<a href=#234 id=234 data-nosnippet>234</a>        <span class="kw">let </span>wrapper = <span class="self">self
-<a href=#235 id=235 data-nosnippet>235</a>            </span>.expressions
-<a href=#236 id=236 data-nosnippet>236</a>            .get_mut(<span class="kw-2">*</span>id)
-<a href=#237 id=237 data-nosnippet>237</a>            .ok_or_else(|| <span class="macro">format!</span>(<span class="string">"Cannot find constant expression with id: {id:?}"</span>))<span class="question-mark">?</span>;
-<a href=#238 id=238 data-nosnippet>238</a>
-<a href=#239 id=239 data-nosnippet>239</a>        wrapper.expr = ConstExpression::Unresolvable {
-<a href=#240 id=240 data-nosnippet>240</a>            statement: wrapper.get_statement().clone(),
-<a href=#241 id=241 data-nosnippet>241</a>            reason: Box::new(reason),
-<a href=#242 id=242 data-nosnippet>242</a>        };
-<a href=#243 id=243 data-nosnippet>243</a>
-<a href=#244 id=244 data-nosnippet>244</a>        <span class="prelude-val">Ok</span>(())
-<a href=#245 id=245 data-nosnippet>245</a>    }
-<a href=#246 id=246 data-nosnippet>246</a>
-<a href=#247 id=247 data-nosnippet>247</a>    <span class="doccomment">/// adds the given constant expression to the constants arena and returns the ID to reference it
-<a href=#248 id=248 data-nosnippet>248</a>    /// - `expr`: the const expression to add
-<a href=#249 id=249 data-nosnippet>249</a>    /// - `target_type`: the datatype this expression will be assigned to
-<a href=#250 id=250 data-nosnippet>250</a>    /// - `scope`: the scope this expression needs to be resolved in (e.g. a POU's name)
-<a href=#251 id=251 data-nosnippet>251</a>    </span><span class="kw">pub fn </span>add_constant_expression(
-<a href=#252 id=252 data-nosnippet>252</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#253 id=253 data-nosnippet>253</a>        expr: AstNode,
-<a href=#254 id=254 data-nosnippet>254</a>        target_type: String,
-<a href=#255 id=255 data-nosnippet>255</a>        scope: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#256 id=256 data-nosnippet>256</a>        lhs: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#257 id=257 data-nosnippet>257</a>    ) -&gt; ConstId {
-<a href=#258 id=258 data-nosnippet>258</a>        <span class="self">self</span>.add_expression(expr, target_type, scope, lhs)
-<a href=#259 id=259 data-nosnippet>259</a>    }
-<a href=#260 id=260 data-nosnippet>260</a>
-<a href=#261 id=261 data-nosnippet>261</a>    <span class="doccomment">/// convinience-method to add the constant exression if there is some, otherwhise not
-<a href=#262 id=262 data-nosnippet>262</a>    /// use this only as a shortcut if you have an Option&lt;AstStatement&gt; - e.g. an optional initializer.
-<a href=#263 id=263 data-nosnippet>263</a>    /// otherwhise use `add_constant_expression`
-<a href=#264 id=264 data-nosnippet>264</a>    </span><span class="kw">pub fn </span>maybe_add_constant_expression(
-<a href=#265 id=265 data-nosnippet>265</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#266 id=266 data-nosnippet>266</a>        expr: <span class="prelude-ty">Option</span>&lt;AstNode&gt;,
-<a href=#267 id=267 data-nosnippet>267</a>        target_type_name: <span class="kw-2">&amp;</span>str,
-<a href=#268 id=268 data-nosnippet>268</a>        scope: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#269 id=269 data-nosnippet>269</a>        lhs: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#270 id=270 data-nosnippet>270</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;ConstId&gt; {
-<a href=#271 id=271 data-nosnippet>271</a>        expr.map(|it| <span class="self">self</span>.add_constant_expression(it, target_type_name.to_string(), scope, lhs))
-<a href=#272 id=272 data-nosnippet>272</a>    }
-<a href=#273 id=273 data-nosnippet>273</a>
-<a href=#274 id=274 data-nosnippet>274</a>    <span class="doccomment">/// convinience-method to query for an optional constant expression.
-<a href=#275 id=275 data-nosnippet>275</a>    /// if the given `id` is `None`, this method returns `None`
-<a href=#276 id=276 data-nosnippet>276</a>    /// use this only as a shortcut if you have an Option&lt;ConstId&gt; - e.g. an optional initializer.
-<a href=#277 id=277 data-nosnippet>277</a>    /// otherwhise use `get_constant_expression`
-<a href=#278 id=278 data-nosnippet>278</a>    </span><span class="kw">pub fn </span>maybe_get_constant_statement(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;ConstId&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>AstNode&gt; {
-<a href=#279 id=279 data-nosnippet>279</a>        id.as_ref().and_then(|it| <span class="self">self</span>.get_constant_statement(it))
-<a href=#280 id=280 data-nosnippet>280</a>    }
-<a href=#281 id=281 data-nosnippet>281</a>
-<a href=#282 id=282 data-nosnippet>282</a>    <span class="doccomment">/// query the constants arena for an expression associated with the given `id`
-<a href=#283 id=283 data-nosnippet>283</a>    </span><span class="kw">pub fn </span>get_constant_statement(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>AstNode&gt; {
-<a href=#284 id=284 data-nosnippet>284</a>        <span class="self">self</span>.find_expression(id).<span class="number">0
-<a href=#285 id=285 data-nosnippet>285</a>    </span>}
-<a href=#286 id=286 data-nosnippet>286</a>
-<a href=#287 id=287 data-nosnippet>287</a>    <span class="doccomment">/// query the constants arena for a resolved expression associated with the given `id`.
-<a href=#288 id=288 data-nosnippet>288</a>    /// this operation returns None, if an unresolved/unresolvable expression was registered
-<a href=#289 id=289 data-nosnippet>289</a>    /// for the given id (for different behavior see `get_constant_statement`)
-<a href=#290 id=290 data-nosnippet>290</a>    </span><span class="kw">pub fn </span>get_resolved_constant_statement(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>AstNode&gt; {
-<a href=#291 id=291 data-nosnippet>291</a>        <span class="self">self</span>.find_const_expression(id).filter(|it| it.is_resolved()).map(ConstExpression::get_statement)
+<a href=#162 id=162 data-nosnippet>162</a>    <span class="doccomment">/// the reason and the location of each resolved expression whose value was cut to the type it is assigned to
+<a href=#163 id=163 data-nosnippet>163</a>    </span>overflows: Vec&lt;(String, SourceLocation)&gt;,
+<a href=#164 id=164 data-nosnippet>164</a>}
+<a href=#165 id=165 data-nosnippet>165</a>
+<a href=#166 id=166 data-nosnippet>166</a><span class="kw">impl </span>ConstExpressions {
+<a href=#167 id=167 data-nosnippet>167</a>    <span class="kw">pub fn </span>new() -&gt; ConstExpressions {
+<a href=#168 id=168 data-nosnippet>168</a>        ConstExpressions { expressions: Arena::new(), overflows: Vec::new() }
+<a href=#169 id=169 data-nosnippet>169</a>    }
+<a href=#170 id=170 data-nosnippet>170</a>
+<a href=#171 id=171 data-nosnippet>171</a>    <span class="doccomment">/// adds the const expression `statement`
+<a href=#172 id=172 data-nosnippet>172</a>    /// - `statement`: the const expression to add
+<a href=#173 id=173 data-nosnippet>173</a>    /// - `target_type_name`: the datatype this expression will be assigned to
+<a href=#174 id=174 data-nosnippet>174</a>    /// - `scope`: the scope this expression needs to be resolved in (e.g. a POU's name)
+<a href=#175 id=175 data-nosnippet>175</a>    </span><span class="kw">pub fn </span>add_expression(
+<a href=#176 id=176 data-nosnippet>176</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#177 id=177 data-nosnippet>177</a>        statement: AstNode,
+<a href=#178 id=178 data-nosnippet>178</a>        target_type_name: String,
+<a href=#179 id=179 data-nosnippet>179</a>        scope: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#180 id=180 data-nosnippet>180</a>        lhs: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#181 id=181 data-nosnippet>181</a>    ) -&gt; ConstId {
+<a href=#182 id=182 data-nosnippet>182</a>        <span class="self">self</span>.expressions.insert(ConstWrapper {
+<a href=#183 id=183 data-nosnippet>183</a>            expr: ConstExpression::Unresolved { statement, scope, lhs },
+<a href=#184 id=184 data-nosnippet>184</a>            target_type_name,
+<a href=#185 id=185 data-nosnippet>185</a>        })
+<a href=#186 id=186 data-nosnippet>186</a>    }
+<a href=#187 id=187 data-nosnippet>187</a>
+<a href=#188 id=188 data-nosnippet>188</a>    <span class="doccomment">/// returns the expression associated with the given `id` together with an optional
+<a href=#189 id=189 data-nosnippet>189</a>    /// `qualifier` that represents the expressions scope  (e.g. the host's POU-name)
+<a href=#190 id=190 data-nosnippet>190</a>    </span><span class="kw">pub fn </span>find_expression(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; (<span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>AstNode&gt;, <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;) {
+<a href=#191 id=191 data-nosnippet>191</a>        <span class="self">self</span>.expressions
+<a href=#192 id=192 data-nosnippet>192</a>            .get(<span class="kw-2">*</span>id)
+<a href=#193 id=193 data-nosnippet>193</a>            .filter(|it| !it.expr.is_default())
+<a href=#194 id=194 data-nosnippet>194</a>            .map(|it| (<span class="prelude-val">Some</span>(it.expr.get_statement()), it.expr.get_qualifier()))
+<a href=#195 id=195 data-nosnippet>195</a>            .unwrap_or((<span class="prelude-val">None</span>, <span class="prelude-val">None</span>))
+<a href=#196 id=196 data-nosnippet>196</a>    }
+<a href=#197 id=197 data-nosnippet>197</a>
+<a href=#198 id=198 data-nosnippet>198</a>    <span class="kw">pub fn </span>find_expression_target_type(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt; {
+<a href=#199 id=199 data-nosnippet>199</a>        <span class="self">self</span>.expressions.get(<span class="kw-2">*</span>id).map(|it| it.target_type_name.as_str())
+<a href=#200 id=200 data-nosnippet>200</a>    }
+<a href=#201 id=201 data-nosnippet>201</a>
+<a href=#202 id=202 data-nosnippet>202</a>    <span class="doccomment">/// similar to `find_expression` but it does not return the `AstStatement` directly.
+<a href=#203 id=203 data-nosnippet>203</a>    /// it returns a ConstExpression wrapper that indicates whether this expression
+<a href=#204 id=204 data-nosnippet>204</a>    /// was successfully resolved yet or not
+<a href=#205 id=205 data-nosnippet>205</a>    </span><span class="kw">pub fn </span>find_const_expression(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>ConstExpression&gt; {
+<a href=#206 id=206 data-nosnippet>206</a>        <span class="self">self</span>.expressions.get(<span class="kw-2">*</span>id).map(|it| <span class="kw-2">&amp;</span>it.expr)
+<a href=#207 id=207 data-nosnippet>207</a>    }
+<a href=#208 id=208 data-nosnippet>208</a>
+<a href=#209 id=209 data-nosnippet>209</a>    <span class="doccomment">/// clones the expression in the ConstExpressions and returns all of its elements
+<a href=#210 id=210 data-nosnippet>210</a>    </span><span class="kw">pub fn </span>clone(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; <span class="prelude-ty">Option</span>&lt;(AstNode, String, <span class="prelude-ty">Option</span>&lt;String&gt;, <span class="prelude-ty">Option</span>&lt;String&gt;)&gt; {
+<a href=#211 id=211 data-nosnippet>211</a>        <span class="self">self</span>.expressions.get(<span class="kw-2">*</span>id).map(|it| <span class="kw">match </span><span class="kw-2">&amp;</span>it.expr {
+<a href=#212 id=212 data-nosnippet>212</a>            ConstExpression::Unresolved { statement, scope, lhs: target } =&gt; {
+<a href=#213 id=213 data-nosnippet>213</a>                (statement.clone(), it.target_type_name.clone(), scope.clone(), target.clone())
+<a href=#214 id=214 data-nosnippet>214</a>            }
+<a href=#215 id=215 data-nosnippet>215</a>            ConstExpression::Resolved(s) | ConstExpression::Unresolvable { statement: s, .. } =&gt; {
+<a href=#216 id=216 data-nosnippet>216</a>                (s.clone(), it.target_type_name.clone(), <span class="prelude-val">None</span>, <span class="prelude-val">None</span>)
+<a href=#217 id=217 data-nosnippet>217</a>            }
+<a href=#218 id=218 data-nosnippet>218</a>        })
+<a href=#219 id=219 data-nosnippet>219</a>    }
+<a href=#220 id=220 data-nosnippet>220</a>
+<a href=#221 id=221 data-nosnippet>221</a>    <span class="doccomment">/// marks the const-expression represented by the given `id` as resolvend and stores the the
+<a href=#222 id=222 data-nosnippet>222</a>    /// given `new_statement` as it's resolved value.
+<a href=#223 id=223 data-nosnippet>223</a>    </span><span class="kw">pub fn </span>mark_resolved(<span class="kw-2">&amp;mut </span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId, new_statement: AstNode) -&gt; <span class="prelude-ty">Result</span>&lt;(), String&gt; {
+<a href=#224 id=224 data-nosnippet>224</a>        <span class="kw">let </span>wrapper = <span class="self">self
+<a href=#225 id=225 data-nosnippet>225</a>            </span>.expressions
+<a href=#226 id=226 data-nosnippet>226</a>            .get_mut(<span class="kw-2">*</span>id)
+<a href=#227 id=227 data-nosnippet>227</a>            .ok_or_else(|| <span class="macro">format!</span>(<span class="string">"Cannot find constant expression with id: {id:?}"</span>))<span class="question-mark">?</span>;
+<a href=#228 id=228 data-nosnippet>228</a>
+<a href=#229 id=229 data-nosnippet>229</a>        wrapper.expr = ConstExpression::Resolved(new_statement);
+<a href=#230 id=230 data-nosnippet>230</a>        <span class="prelude-val">Ok</span>(())
+<a href=#231 id=231 data-nosnippet>231</a>    }
+<a href=#232 id=232 data-nosnippet>232</a>
+<a href=#233 id=233 data-nosnippet>233</a>    <span class="doccomment">/// records that the value of a resolved const-expression was cut to the type it is assigned to
+<a href=#234 id=234 data-nosnippet>234</a>    </span><span class="kw">pub fn </span>add_overflow(<span class="kw-2">&amp;mut </span><span class="self">self</span>, reason: String, location: SourceLocation) {
+<a href=#235 id=235 data-nosnippet>235</a>        <span class="self">self</span>.overflows.push((reason, location));
+<a href=#236 id=236 data-nosnippet>236</a>    }
+<a href=#237 id=237 data-nosnippet>237</a>
+<a href=#238 id=238 data-nosnippet>238</a>    <span class="doccomment">/// the reason and the location of each resolved const-expression whose value was cut
+<a href=#239 id=239 data-nosnippet>239</a>    </span><span class="kw">pub fn </span>get_overflows(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>[(String, SourceLocation)] {
+<a href=#240 id=240 data-nosnippet>240</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.overflows
+<a href=#241 id=241 data-nosnippet>241</a>    }
+<a href=#242 id=242 data-nosnippet>242</a>
+<a href=#243 id=243 data-nosnippet>243</a>    <span class="doccomment">/// marks the const-expression represented by the given `id` as unresolvable with a given
+<a href=#244 id=244 data-nosnippet>244</a>    /// `reason`.
+<a href=#245 id=245 data-nosnippet>245</a>    </span><span class="kw">pub fn </span>mark_unresolvable(<span class="kw-2">&amp;mut </span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId, reason: UnresolvableKind) -&gt; <span class="prelude-ty">Result</span>&lt;(), String&gt; {
+<a href=#246 id=246 data-nosnippet>246</a>        <span class="kw">let </span>wrapper = <span class="self">self
+<a href=#247 id=247 data-nosnippet>247</a>            </span>.expressions
+<a href=#248 id=248 data-nosnippet>248</a>            .get_mut(<span class="kw-2">*</span>id)
+<a href=#249 id=249 data-nosnippet>249</a>            .ok_or_else(|| <span class="macro">format!</span>(<span class="string">"Cannot find constant expression with id: {id:?}"</span>))<span class="question-mark">?</span>;
+<a href=#250 id=250 data-nosnippet>250</a>
+<a href=#251 id=251 data-nosnippet>251</a>        wrapper.expr = ConstExpression::Unresolvable {
+<a href=#252 id=252 data-nosnippet>252</a>            statement: wrapper.get_statement().clone(),
+<a href=#253 id=253 data-nosnippet>253</a>            reason: Box::new(reason),
+<a href=#254 id=254 data-nosnippet>254</a>        };
+<a href=#255 id=255 data-nosnippet>255</a>
+<a href=#256 id=256 data-nosnippet>256</a>        <span class="prelude-val">Ok</span>(())
+<a href=#257 id=257 data-nosnippet>257</a>    }
+<a href=#258 id=258 data-nosnippet>258</a>
+<a href=#259 id=259 data-nosnippet>259</a>    <span class="doccomment">/// adds the given constant expression to the constants arena and returns the ID to reference it
+<a href=#260 id=260 data-nosnippet>260</a>    /// - `expr`: the const expression to add
+<a href=#261 id=261 data-nosnippet>261</a>    /// - `target_type`: the datatype this expression will be assigned to
+<a href=#262 id=262 data-nosnippet>262</a>    /// - `scope`: the scope this expression needs to be resolved in (e.g. a POU's name)
+<a href=#263 id=263 data-nosnippet>263</a>    </span><span class="kw">pub fn </span>add_constant_expression(
+<a href=#264 id=264 data-nosnippet>264</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#265 id=265 data-nosnippet>265</a>        expr: AstNode,
+<a href=#266 id=266 data-nosnippet>266</a>        target_type: String,
+<a href=#267 id=267 data-nosnippet>267</a>        scope: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#268 id=268 data-nosnippet>268</a>        lhs: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#269 id=269 data-nosnippet>269</a>    ) -&gt; ConstId {
+<a href=#270 id=270 data-nosnippet>270</a>        <span class="self">self</span>.add_expression(expr, target_type, scope, lhs)
+<a href=#271 id=271 data-nosnippet>271</a>    }
+<a href=#272 id=272 data-nosnippet>272</a>
+<a href=#273 id=273 data-nosnippet>273</a>    <span class="doccomment">/// convinience-method to add the constant exression if there is some, otherwhise not
+<a href=#274 id=274 data-nosnippet>274</a>    /// use this only as a shortcut if you have an Option&lt;AstStatement&gt; - e.g. an optional initializer.
+<a href=#275 id=275 data-nosnippet>275</a>    /// otherwhise use `add_constant_expression`
+<a href=#276 id=276 data-nosnippet>276</a>    </span><span class="kw">pub fn </span>maybe_add_constant_expression(
+<a href=#277 id=277 data-nosnippet>277</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#278 id=278 data-nosnippet>278</a>        expr: <span class="prelude-ty">Option</span>&lt;AstNode&gt;,
+<a href=#279 id=279 data-nosnippet>279</a>        target_type_name: <span class="kw-2">&amp;</span>str,
+<a href=#280 id=280 data-nosnippet>280</a>        scope: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#281 id=281 data-nosnippet>281</a>        lhs: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#282 id=282 data-nosnippet>282</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;ConstId&gt; {
+<a href=#283 id=283 data-nosnippet>283</a>        expr.map(|it| <span class="self">self</span>.add_constant_expression(it, target_type_name.to_string(), scope, lhs))
+<a href=#284 id=284 data-nosnippet>284</a>    }
+<a href=#285 id=285 data-nosnippet>285</a>
+<a href=#286 id=286 data-nosnippet>286</a>    <span class="doccomment">/// convinience-method to query for an optional constant expression.
+<a href=#287 id=287 data-nosnippet>287</a>    /// if the given `id` is `None`, this method returns `None`
+<a href=#288 id=288 data-nosnippet>288</a>    /// use this only as a shortcut if you have an Option&lt;ConstId&gt; - e.g. an optional initializer.
+<a href=#289 id=289 data-nosnippet>289</a>    /// otherwhise use `get_constant_expression`
+<a href=#290 id=290 data-nosnippet>290</a>    </span><span class="kw">pub fn </span>maybe_get_constant_statement(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span><span class="prelude-ty">Option</span>&lt;ConstId&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>AstNode&gt; {
+<a href=#291 id=291 data-nosnippet>291</a>        id.as_ref().and_then(|it| <span class="self">self</span>.get_constant_statement(it))
 <a href=#292 id=292 data-nosnippet>292</a>    }
 <a href=#293 id=293 data-nosnippet>293</a>
-<a href=#294 id=294 data-nosnippet>294</a>    <span class="doccomment">/// query the constants arena for an expression that can be evaluated to an i128.
-<a href=#295 id=295 data-nosnippet>295</a>    /// returns an Err if no expression was associated, or the associated expression is a
-<a href=#296 id=296 data-nosnippet>296</a>    /// complex one (not a LiteralInteger)
-<a href=#297 id=297 data-nosnippet>297</a>    </span><span class="kw">pub fn </span>get_constant_int_statement_value(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; <span class="prelude-ty">Result</span>&lt;i128, String&gt; {
-<a href=#298 id=298 data-nosnippet>298</a>        <span class="self">self</span>.get_constant_statement(id).ok_or_else(|| <span class="string">"Cannot find constant expression"</span>.into()).and_then(
-<a href=#299 id=299 data-nosnippet>299</a>            |it| <span class="kw">match </span>it.get_stmt() {
-<a href=#300 id=300 data-nosnippet>300</a>                AstStatement::Literal(AstLiteral::Integer(i)) =&gt; <span class="prelude-val">Ok</span>(<span class="kw-2">*</span>i),
-<a href=#301 id=301 data-nosnippet>301</a>                <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="macro">format!</span>(<span class="string">"Cannot extract int constant from {it:#?}"</span>)),
-<a href=#302 id=302 data-nosnippet>302</a>            },
-<a href=#303 id=303 data-nosnippet>303</a>        )
+<a href=#294 id=294 data-nosnippet>294</a>    <span class="doccomment">/// query the constants arena for an expression associated with the given `id`
+<a href=#295 id=295 data-nosnippet>295</a>    </span><span class="kw">pub fn </span>get_constant_statement(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>AstNode&gt; {
+<a href=#296 id=296 data-nosnippet>296</a>        <span class="self">self</span>.find_expression(id).<span class="number">0
+<a href=#297 id=297 data-nosnippet>297</a>    </span>}
+<a href=#298 id=298 data-nosnippet>298</a>
+<a href=#299 id=299 data-nosnippet>299</a>    <span class="doccomment">/// query the constants arena for a resolved expression associated with the given `id`.
+<a href=#300 id=300 data-nosnippet>300</a>    /// this operation returns None, if an unresolved/unresolvable expression was registered
+<a href=#301 id=301 data-nosnippet>301</a>    /// for the given id (for different behavior see `get_constant_statement`)
+<a href=#302 id=302 data-nosnippet>302</a>    </span><span class="kw">pub fn </span>get_resolved_constant_statement(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>AstNode&gt; {
+<a href=#303 id=303 data-nosnippet>303</a>        <span class="self">self</span>.find_const_expression(id).filter(|it| it.is_resolved()).map(ConstExpression::get_statement)
 <a href=#304 id=304 data-nosnippet>304</a>    }
 <a href=#305 id=305 data-nosnippet>305</a>
-<a href=#306 id=306 data-nosnippet>306</a>    <span class="kw">pub fn </span>import(<span class="kw-2">&amp;mut </span><span class="self">self</span>, other: ConstExpressions) {
-<a href=#307 id=307 data-nosnippet>307</a>        <span class="self">self</span>.expressions.extend(other.expressions)
-<a href=#308 id=308 data-nosnippet>308</a>    }
-<a href=#309 id=309 data-nosnippet>309</a>}
-<a href=#310 id=310 data-nosnippet>310</a>
-<a href=#311 id=311 data-nosnippet>311</a><span class="kw">impl</span>&lt;<span class="lifetime">'a</span>&gt; IntoIterator <span class="kw">for </span><span class="kw-2">&amp;</span><span class="lifetime">'a </span>ConstExpressions {
-<a href=#312 id=312 data-nosnippet>312</a>    <span class="kw">type </span>Item = (ConstId, <span class="kw-2">&amp;</span><span class="lifetime">'a </span>AstNode);
-<a href=#313 id=313 data-nosnippet>313</a>    <span class="kw">type </span>IntoIter = IntoStatementIter&lt;<span class="lifetime">'a</span>&gt;;
-<a href=#314 id=314 data-nosnippet>314</a>
-<a href=#315 id=315 data-nosnippet>315</a>    <span class="kw">fn </span>into_iter(<span class="self">self</span>) -&gt; <span class="self">Self</span>::IntoIter {
-<a href=#316 id=316 data-nosnippet>316</a>        IntoStatementIter { inner: <span class="self">self</span>.expressions.iter() }
-<a href=#317 id=317 data-nosnippet>317</a>    }
-<a href=#318 id=318 data-nosnippet>318</a>}
-<a href=#319 id=319 data-nosnippet>319</a>
-<a href=#320 id=320 data-nosnippet>320</a><span class="kw">pub struct </span>IntoStatementIter&lt;<span class="lifetime">'a</span>&gt; {
-<a href=#321 id=321 data-nosnippet>321</a>    inner: Iter&lt;<span class="lifetime">'a</span>, ConstWrapper&gt;,
+<a href=#306 id=306 data-nosnippet>306</a>    <span class="doccomment">/// query the constants arena for an expression that can be evaluated to an i128.
+<a href=#307 id=307 data-nosnippet>307</a>    /// returns an Err if no expression was associated, or the associated expression is a
+<a href=#308 id=308 data-nosnippet>308</a>    /// complex one (not a LiteralInteger)
+<a href=#309 id=309 data-nosnippet>309</a>    </span><span class="kw">pub fn </span>get_constant_int_statement_value(<span class="kw-2">&amp;</span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>ConstId) -&gt; <span class="prelude-ty">Result</span>&lt;i128, String&gt; {
+<a href=#310 id=310 data-nosnippet>310</a>        <span class="self">self</span>.get_constant_statement(id).ok_or_else(|| <span class="string">"Cannot find constant expression"</span>.into()).and_then(
+<a href=#311 id=311 data-nosnippet>311</a>            |it| <span class="kw">match </span>it.get_stmt() {
+<a href=#312 id=312 data-nosnippet>312</a>                AstStatement::Literal(AstLiteral::Integer(i)) =&gt; <span class="prelude-val">Ok</span>(<span class="kw-2">*</span>i),
+<a href=#313 id=313 data-nosnippet>313</a>                <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="macro">format!</span>(<span class="string">"Cannot extract int constant from {it:#?}"</span>)),
+<a href=#314 id=314 data-nosnippet>314</a>            },
+<a href=#315 id=315 data-nosnippet>315</a>        )
+<a href=#316 id=316 data-nosnippet>316</a>    }
+<a href=#317 id=317 data-nosnippet>317</a>
+<a href=#318 id=318 data-nosnippet>318</a>    <span class="kw">pub fn </span>import(<span class="kw-2">&amp;mut </span><span class="self">self</span>, other: ConstExpressions) {
+<a href=#319 id=319 data-nosnippet>319</a>        <span class="self">self</span>.expressions.extend(other.expressions);
+<a href=#320 id=320 data-nosnippet>320</a>        <span class="self">self</span>.overflows.extend(other.overflows);
+<a href=#321 id=321 data-nosnippet>321</a>    }
 <a href=#322 id=322 data-nosnippet>322</a>}
 <a href=#323 id=323 data-nosnippet>323</a>
-<a href=#324 id=324 data-nosnippet>324</a><span class="kw">impl</span>&lt;<span class="lifetime">'a</span>&gt; Iterator <span class="kw">for </span>IntoStatementIter&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#324 id=324 data-nosnippet>324</a><span class="kw">impl</span>&lt;<span class="lifetime">'a</span>&gt; IntoIterator <span class="kw">for </span><span class="kw-2">&amp;</span><span class="lifetime">'a </span>ConstExpressions {
 <a href=#325 id=325 data-nosnippet>325</a>    <span class="kw">type </span>Item = (ConstId, <span class="kw-2">&amp;</span><span class="lifetime">'a </span>AstNode);
-<a href=#326 id=326 data-nosnippet>326</a>
-<a href=#327 id=327 data-nosnippet>327</a>    <span class="kw">fn </span>next(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>::Item&gt; {
-<a href=#328 id=328 data-nosnippet>328</a>        <span class="self">self</span>.inner.next().map(|(idx, expr)| (idx, expr.get_statement()))
-<a href=#329 id=329 data-nosnippet>329</a>    }
-<a href=#330 id=330 data-nosnippet>330</a>}
+<a href=#326 id=326 data-nosnippet>326</a>    <span class="kw">type </span>IntoIter = IntoStatementIter&lt;<span class="lifetime">'a</span>&gt;;
+<a href=#327 id=327 data-nosnippet>327</a>
+<a href=#328 id=328 data-nosnippet>328</a>    <span class="kw">fn </span>into_iter(<span class="self">self</span>) -&gt; <span class="self">Self</span>::IntoIter {
+<a href=#329 id=329 data-nosnippet>329</a>        IntoStatementIter { inner: <span class="self">self</span>.expressions.iter() }
+<a href=#330 id=330 data-nosnippet>330</a>    }
+<a href=#331 id=331 data-nosnippet>331</a>}
+<a href=#332 id=332 data-nosnippet>332</a>
+<a href=#333 id=333 data-nosnippet>333</a><span class="kw">pub struct </span>IntoStatementIter&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#334 id=334 data-nosnippet>334</a>    inner: Iter&lt;<span class="lifetime">'a</span>, ConstWrapper&gt;,
+<a href=#335 id=335 data-nosnippet>335</a>}
+<a href=#336 id=336 data-nosnippet>336</a>
+<a href=#337 id=337 data-nosnippet>337</a><span class="kw">impl</span>&lt;<span class="lifetime">'a</span>&gt; Iterator <span class="kw">for </span>IntoStatementIter&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#338 id=338 data-nosnippet>338</a>    <span class="kw">type </span>Item = (ConstId, <span class="kw-2">&amp;</span><span class="lifetime">'a </span>AstNode);
+<a href=#339 id=339 data-nosnippet>339</a>
+<a href=#340 id=340 data-nosnippet>340</a>    <span class="kw">fn </span>next(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="self">Self</span>::Item&gt; {
+<a href=#341 id=341 data-nosnippet>341</a>        <span class="self">self</span>.inner.next().map(|(idx, expr)| (idx, expr.get_statement()))
+<a href=#342 id=342 data-nosnippet>342</a>    }
+<a href=#343 id=343 data-nosnippet>343</a>}
 </code></pre></div></section></main></body></html>

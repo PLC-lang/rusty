@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-5f280dbe.js";
+            window.path_to_searchindex_js = "../../searchindex-96970725.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -326,7 +326,7 @@ END_FUNCTION_BLOCK
 }
 </code></pre>
 <p>The keys are the lowercased names. The member entries live inside the struct type; the index has no map of members of its own, and <code>find_member("Counter", "step")</code> looks up the type and searches its members.</p>
-<p>The other declaration kinds follow the same walk with fewer stops. Global variables become entries in <code>global_variables</code>. A struct becomes a type in <code>type_index</code> with its members as variable entries, plus a <code>global_initializers</code> entry. An enum becomes a type and, in addition, one constant global per variant in <code>enum_global_variables</code>, so that <code>Slow</code> resolves without the qualifier <code>Speed.Slow</code>. Array bounds and string sizes go to <code>constant_expressions</code> like initializers.</p>
+<p>The other declaration kinds follow the same walk with fewer stops. Global variables become entries in <code>global_variables</code>. A struct becomes a type in <code>type_index</code> with its members as variable entries, plus a <code>global_initializers</code> entry. An enum becomes a type and, in addition, one constant global per variant in <code>enum_global_variables</code>, so that <code>Slow</code> resolves without the qualifier <code>Speed.Slow</code>. Array bounds and string sizes go to <code>constant_expressions</code> like initializers, with <code>DINT</code> as their type. A subrange bound that is not a literal goes there too, with the base type of the subrange as its type.</p>
 <p>The <a href="../internals/README.html">Internals</a> chapters show how each language construct uses these records.</p>
 <h2 id="merging"><a class="header" href="#merging">Merging</a></h2>
 <p>Units are indexed concurrently, one table each, and the tables are merged in unit order into one global index. Merging appends: a name declared in two files ends with two entries under one key, which validation later reports as a duplicate. Constant expressions are copied into the global constant store, receive new IDs, and the entries that hold an ID are updated.</p>
@@ -359,7 +359,7 @@ END_VAR
 <ol>
 <li><code>MAX_ITEMS + 1</code>: <code>MAX_ITEMS</code> is not resolved yet, back of the queue.</li>
 <li><code>3</code>: already a literal, resolved.</li>
-<li><code>300</code>: a literal, but it initializes a <code>SINT</code> and does not fit; unresolvable, “This will overflow for type SINT”.</li>
+<li><code>300</code>: a literal, but it initializes a <code>SINT</code> and does not fit; resolved to <code>44</code>, the value that a <code>SINT</code> keeps of it, with the note “This will overflow for type SINT”.</li>
 <li><code>__PI_0_0</code>: an address, and addresses exist only after codegen has allocated the globals; unresolvable, “Try to re-resolve during codegen”, which codegen understands as an instruction.</li>
 <li><code>5</code>: resolved.</li>
 <li><code>NOT_CONST + 1</code>: references a variable that is not declared constant; unresolvable, “NOT_CONST is no const reference”.</li>
@@ -372,7 +372,7 @@ END_VAR
     MAX_ITEMS: DINT := 3;
                        ^                  { target_type_name: "DINT", Resolved(3) }
     TOO_BIG: SINT := 300;
-                     ^^^                  { target_type_name: "SINT", Unresolvable("This will overflow for type SINT") }
+                     ^^^                  { target_type_name: "SINT", Resolved(44), noted: "This will overflow for type SINT" }
 END_VAR
 
 VAR_GLOBAL
@@ -387,7 +387,11 @@ VAR_GLOBAL CONSTANT
                ^^^^^^^^^^^^^              { target_type_name: "DINT", Unresolvable("NOT_CONST is no const reference") }
 END_VAR
 </code></pre>
-<p>Validation turns the stored reasons into diagnostics: <code>TOO_BIG</code> becomes a warning, and <code>C</code> an error that aborts the compilation, because codegen has no value to write for it. The evaluator computes integers in 128 bits. An operation whose value 128 bits cannot hold, such as <code>9223372036854775807 * 9223372036854775807 * 4</code>, is also unresolvable, “This will overflow in a constant expression”. Validation reports it like <code>TOO_BIG</code>, as a warning (E039). As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.</p>
+<p>Validation turns the stored notes and reasons into diagnostics: <code>TOO_BIG</code> becomes a warning (E039), and <code>C</code> an error that aborts the compilation, because codegen has no value to write for it.</p>
+<p>A resolved value is a value of its target type: an integer is cut to the size of an integer type and becomes a real for a float type. A subrange and an enum cut it to the size of their base type. The evaluator computes integers in 128 bits and cuts only this last value, so <code>UDINT#4294967295 + UDINT#1</code> is <code>4294967296</code> for an <code>LINT</code> and <code>0</code> for a <code>DINT</code>. The store notes each value that the cut changes, also when the value comes from another constant, as in <code>s: SINT := limit</code> with an <code>INT</code> constant of <code>300</code>. In an array literal, only the first literal or operation that its type does not hold has a note, and an element that is a constant has none. Two cases have no note: the result of a plain <code>NOT</code>, which is a pattern of bits, and the value of another constant for a <code>BOOL</code>, which validation judges. The operand of a <code>NOT</code> is checked against the target type on its own, so <code>y: UINT := NOT -1234</code> has a note for <code>-1234</code>. An operation whose value 128 bits cannot hold, such as <code>9223372036854775807 * 9223372036854775807 * 4</code>, is unresolvable, “This will overflow in a constant expression”. Validation reports it as a warning (E039) too.</p>
+<p>The evaluator runs before the <a href="03-resolver.html">resolver</a>, so its expressions have no type annotations. The value of <code>NOT</code> depends on the type of its operand, so the evaluator derives that type from the literals, the constants, the direct accesses and the operators of the operand, by the rules that the resolver uses later. An unsigned operand inverts the bits of its own type only: <code>NOT BYTE#0</code> is <code>255</code>. A signed operand and an untyped literal invert all bits: <code>NOT 0</code> is <code>-1</code>. The check of a direct access such as <code>(A OR B).%W1</code> uses the same derived type for its base.</p>
+<p>The derived type also decides two results of the last operation of an initializer that are no constant values: a negative result of two unsigned operands, such as <code>UDINT#0 - UDINT#1</code>, and a result that the 64-bit range of the type of the operation does not hold, such as <code>LINT#9223372036854775807 + 1</code>. An integer literal without a type has no sign, so an operation without a signed operand is judged by the unsigned range: <code>9223372036854775807 + 1</code> is a constant value. Validation judges the last operation in the initializer of a constant and rejects such a result (E033). A variable that is not a constant accepts it, so the evaluator goes on: it cuts the negative result of the last operation to the type of the operation, which is the value that the same operation has in a body. An operation that is an operand of another operation is not judged and not cut, it keeps its full value: <code>UDINT#5 - UDINT#10 + 20</code> is <code>15</code>. The elements of an array literal are evaluated in the same way and are never rejected. This includes the array of a variable that is not a constant: its elements are static data and keep the folded values, while a scalar variable gets the value that its constructor computes.</p>
+<p>As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.</p>
 <h2 id="where-it-lives"><a class="header" href="#where-it-lives">Where it lives</a></h2>
 <div class="table-wrapper">
 <table>

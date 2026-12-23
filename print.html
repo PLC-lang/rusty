@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-5f280dbe.js";
+            window.path_to_searchindex_js = "searchindex-96970725.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-6f78859b.js"></script>
@@ -540,6 +540,34 @@ END_VAR
 END_VAR
 </code></pre>
 <p>The <a href="#conversion-between-types">basic types</a> chapter lists which conversions are silent, which warn, and which are rejected.</p>
+<p>The compiler computes the initial value of a constant with the full value of each operation, and then keeps the part that the type of the constant holds. A subrange type holds the values of its base type. An operation does not wrap at the size of its operands, as it does in the body:</p>
+<pre><code class="language-iecst">VAR_GLOBAL CONSTANT
+    wide: LINT := UDINT#4294967295 + UDINT#1;   (* 4294967296 *)
+    narrow: DINT := UDINT#4294967295 + UDINT#1; (* 0, warning[E039]: This will overflow for type DINT *)
+END_VAR
+</code></pre>
+<p>Two results are no constant values, and a constant whose last operation has such a result is rejected: a negative result of two unsigned operands, and a result that the 64-bit range of the type of the operation does not hold. The negation of a signed value is such an operation too. An integer literal without a type prefix has no sign, so <code>9223372036854775807 + 1</code> is a constant value for a <code>ULINT</code>. An operation that is an operand of another operation is not judged, it keeps its full value. A variable that is not a constant accepts both results, with the value that the operation has in the body:</p>
+<pre><code class="language-iecst">VAR_GLOBAL CONSTANT
+    below: LINT := UDINT#0 - UDINT#1;           (* error[E033]: Unresolved constant `below` variable: A negative result of unsigned operands is no constant value *)
+    above: LINT := LINT#9223372036854775807 + 1; (* error[E033]: Unresolved constant `above` variable: A result out of the 64-bit range of its type is no constant value *)
+    signed: LINT := LINT#0 - UDINT#1;           (* -1, one operand is signed *)
+    operand: UDINT := UDINT#5 - UDINT#10 + 20;  (* 15, the last operation has a constant value *)
+END_VAR
+
+VAR_GLOBAL
+    wrapped: LINT := UDINT#0 - UDINT#1;         (* 4294967295 *)
+END_VAR
+</code></pre>
+<p>The elements of an array initializer are computed like constants, with the full value of each operation, and are never rejected. A negative result of two unsigned operands in the last operation of an element is cut to the type of that operation. As a result, an element can differ from the same expression in the body, and from the initial value of a variable that is not an array:</p>
+<pre><code class="language-iecst">VAR_GLOBAL CONSTANT
+    big: UDINT := 4000000000;
+END_VAR
+
+VAR_GLOBAL
+    sum: LINT := big + big;                     (* 3705032704, as in the body *)
+    sums: ARRAY[0..0] OF LINT := [big + big];   (* 8000000000 *)
+END_VAR
+</code></pre>
 <p>A variable without an initial value is not undefined. It gets the initial value of its type if the type has one, and zero otherwise: <code>0</code> for numbers, <code>FALSE</code> for <code>BOOL</code>, the empty string for text, and the same rule for every element of an array and every member of a struct.</p>
 <p>An array takes a list, a struct takes its members by name:</p>
 <pre><code class="language-iecst">VAR
@@ -610,7 +638,7 @@ END_VAR
 count := ready;                 (* error[E037]: Invalid assignment: cannot assign 'BOOL' to 'DINT' *)
 count := BOOL_TO_DINT(ready);   (* 1 when ready is TRUE, 0 otherwise *)
 </code></pre>
-<p>The other direction takes the digits <code>0</code> and <code>1</code>, which are the two <code>BOOL</code> values written as numbers, and rejects every other constant integer value: a literal, an expression of literals such as <code>1 + 1</code>, a typed literal such as <code>INT#5</code>, a <code>CONSTANT</code> variable named without a prefix, or an enum value. An expression of literals that overflows its type, and a constant whose type cannot hold its value, are not judged by their value, and they get the conversion warnings. The same applies to a constant that gets its value, also through other constants, from an enum value that the base type of its enum cannot hold, such as <code>c : INT := big</code> for <code>big := -(255)</code> in an enum of <code>SINT</code>, because the compiler already kept only the low bits of that value. An enum value that the base type of its enum cannot hold is judged by the low bits that the base type keeps: <code>big := -(254)</code> in an enum of <code>SINT</code> is the value 2. An enum value that gets its value from a value of another enum, such as <code>copied := Small#wrapped</code> in an enum of <code>INT</code>, can also keep only the low bits that the base type of that other enum keeps. This occurs when the other enum is declared after the enum of <code>copied</code>: for <code>wrapped := -(255)</code> in an enum of <code>SINT</code>, <code>copied</code> is then the value 1, and a constant that gets its value from <code>copied</code> is not judged. Give such a value in the range of both base types. An enum value that the compiler reports as an overflow (E039), such as <code>big := 254</code>, has no value and is not judged. An integer variable, a constant named with a prefix such as <code>mainProg.limit</code>, arithmetic on a typed literal or a constant such as <code>limit + 1</code>, and a typed literal or constant with the value <code>0</code> or <code>1</code> are accepted with conversion warnings: a downcast warning (E067) when the type is wider than <code>BOOL</code>, and a warning that a number is used as a <code>BOOL</code> (E165) unless the value is an enum value. Like every downcast, the conversion keeps the low bits of the value, so it does not test “is not zero”. Write the comparison when that is what you mean:</p>
+<p>The other direction takes the digits <code>0</code> and <code>1</code>, which are the two <code>BOOL</code> values written as numbers, and rejects every other constant integer value: a literal, an expression of literals such as <code>1 + 1</code>, a typed literal such as <code>INT#5</code>, a <code>CONSTANT</code> variable named without a prefix, or an enum value. An expression of literals that overflows its type is not judged by its value, and it gets the conversion warnings. A constant or an enum value whose type cannot hold its initial value has the value that its type keeps, which is the low bits, and is judged by that value: <code>big := -(254)</code> in an enum of <code>SINT</code> is the value 2, and so is a constant <code>c : INT := big</code>. An integer variable, a constant named with a prefix such as <code>mainProg.limit</code>, arithmetic on a typed literal or a constant such as <code>limit + 1</code>, and a typed literal or constant with the value <code>0</code> or <code>1</code> are accepted with conversion warnings: a downcast warning (E067) when the type is wider than <code>BOOL</code>, and a warning that a number is used as a <code>BOOL</code> (E165) unless the value is an enum value. Like every downcast, the conversion keeps the low bits of the value, so it does not test “is not zero”. Write the comparison when that is what you mean:</p>
 <pre><code class="language-iecst">ready := 1;             (* TRUE *)
 ready := 5;             (* error[E037]: Invalid assignment: cannot assign the value 5 to 'BOOL' *)
 ready := 1 + 1;         (* error[E037]: Invalid assignment: cannot assign the value 2 to 'BOOL' *)
@@ -1754,7 +1782,7 @@ END_FUNCTION
 bitTarget  := variable.%Xaccess_var;
 </code></pre>
 <p>A variable position needs the <code>%X</code>, because the short form without it is not allowed there. The variable must be a plain name, not a qualified one.</p>
-<p>A direct access on a constant or on a typed literal can be used in an initial value. The position must then be a literal or a constant too. A computed value such as <code>(A OR B).%W1</code> is not supported there:</p>
+<p>A direct access on a constant, on a typed literal, or on an expression of them such as <code>(A OR B).%W1</code> can be used in an initial value. The position must then be a literal or a constant too. The expression is computed like every <a href="#initial-values">initial value</a> of a constant, with the full value of each operation, so an access on <code>(A + B) / 2</code> can differ from the same access in the body when <code>A + B</code> does not fit its type:</p>
 <pre><code class="language-iecst">VAR_GLOBAL CONSTANT
     SERIAL: DWORD := 16#DEADBEEF;
     HIGH_WORD: WORD := SERIAL.%W1;   (* 16#DEAD *)
@@ -3504,6 +3532,7 @@ passed or not.</p>
 <li>the initializer references non-constant values,</li>
 <li>the initializer contains non-constant operations/calls,</li>
 <li>a referenced constant is itself unresolved,</li>
+<li>the last integer operation of the initializer has no constant value: the result of two unsigned operands is negative, or the 64-bit range of the type of the operation does not hold the result (an operation without a signed operand is judged by the unsigned range, and a literal without a type is no signed operand),</li>
 <li>a <code>CONSTANT</code> has no explicit initializer and no usable default can be derived from its type.</li>
 </ul>
 <h2 id="example-2"><a class="header" href="#example-2">Example</a></h2>
@@ -3515,6 +3544,9 @@ VAR_GLOBAL CONSTANT
 
     // Not a constant expression
     b : INT := someVar + 1;
+
+    // The result of the unsigned operands is negative
+    c : UDINT := UDINT#0 - UDINT#1;
 END_VAR
 </code></pre>
 <h2 id="possible-fixes"><a class="header" href="#possible-fixes">Possible fixes</a></h2>
@@ -3522,6 +3554,7 @@ END_VAR
 <li>Provide an explicit compile-time initializer, e.g. <code>a : MyInt := 0;</code>.</li>
 <li>Ensure all referenced symbols in the initializer are themselves constants.</li>
 <li>Replace non-constant calls/operations with compile-time expressions.</li>
+<li>Give an operand a signed type that holds the result, e.g. <code>c : LINT := LINT#0 - UDINT#1;</code>.</li>
 <li>If relying on implicit defaults, define a default on the declared type.</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
@@ -5978,7 +6011,7 @@ END_FUNCTION_BLOCK
 }
 </code></pre>
 <p>The keys are the lowercased names. The member entries live inside the struct type; the index has no map of members of its own, and <code>find_member("Counter", "step")</code> looks up the type and searches its members.</p>
-<p>The other declaration kinds follow the same walk with fewer stops. Global variables become entries in <code>global_variables</code>. A struct becomes a type in <code>type_index</code> with its members as variable entries, plus a <code>global_initializers</code> entry. An enum becomes a type and, in addition, one constant global per variant in <code>enum_global_variables</code>, so that <code>Slow</code> resolves without the qualifier <code>Speed.Slow</code>. Array bounds and string sizes go to <code>constant_expressions</code> like initializers.</p>
+<p>The other declaration kinds follow the same walk with fewer stops. Global variables become entries in <code>global_variables</code>. A struct becomes a type in <code>type_index</code> with its members as variable entries, plus a <code>global_initializers</code> entry. An enum becomes a type and, in addition, one constant global per variant in <code>enum_global_variables</code>, so that <code>Slow</code> resolves without the qualifier <code>Speed.Slow</code>. Array bounds and string sizes go to <code>constant_expressions</code> like initializers, with <code>DINT</code> as their type. A subrange bound that is not a literal goes there too, with the base type of the subrange as its type.</p>
 <p>The <a href="technical/internals/README.html">Internals</a> chapters show how each language construct uses these records.</p>
 <h2 id="merging"><a class="header" href="#merging">Merging</a></h2>
 <p>Units are indexed concurrently, one table each, and the tables are merged in unit order into one global index. Merging appends: a name declared in two files ends with two entries under one key, which validation later reports as a duplicate. Constant expressions are copied into the global constant store, receive new IDs, and the entries that hold an ID are updated.</p>
@@ -6011,7 +6044,7 @@ END_VAR
 <ol>
 <li><code>MAX_ITEMS + 1</code>: <code>MAX_ITEMS</code> is not resolved yet, back of the queue.</li>
 <li><code>3</code>: already a literal, resolved.</li>
-<li><code>300</code>: a literal, but it initializes a <code>SINT</code> and does not fit; unresolvable, “This will overflow for type SINT”.</li>
+<li><code>300</code>: a literal, but it initializes a <code>SINT</code> and does not fit; resolved to <code>44</code>, the value that a <code>SINT</code> keeps of it, with the note “This will overflow for type SINT”.</li>
 <li><code>__PI_0_0</code>: an address, and addresses exist only after codegen has allocated the globals; unresolvable, “Try to re-resolve during codegen”, which codegen understands as an instruction.</li>
 <li><code>5</code>: resolved.</li>
 <li><code>NOT_CONST + 1</code>: references a variable that is not declared constant; unresolvable, “NOT_CONST is no const reference”.</li>
@@ -6024,7 +6057,7 @@ END_VAR
     MAX_ITEMS: DINT := 3;
                        ^                  { target_type_name: "DINT", Resolved(3) }
     TOO_BIG: SINT := 300;
-                     ^^^                  { target_type_name: "SINT", Unresolvable("This will overflow for type SINT") }
+                     ^^^                  { target_type_name: "SINT", Resolved(44), noted: "This will overflow for type SINT" }
 END_VAR
 
 VAR_GLOBAL
@@ -6039,7 +6072,11 @@ VAR_GLOBAL CONSTANT
                ^^^^^^^^^^^^^              { target_type_name: "DINT", Unresolvable("NOT_CONST is no const reference") }
 END_VAR
 </code></pre>
-<p>Validation turns the stored reasons into diagnostics: <code>TOO_BIG</code> becomes a warning, and <code>C</code> an error that aborts the compilation, because codegen has no value to write for it. The evaluator computes integers in 128 bits. An operation whose value 128 bits cannot hold, such as <code>9223372036854775807 * 9223372036854775807 * 4</code>, is also unresolvable, “This will overflow in a constant expression”. Validation reports it like <code>TOO_BIG</code>, as a warning (E039). As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.</p>
+<p>Validation turns the stored notes and reasons into diagnostics: <code>TOO_BIG</code> becomes a warning (E039), and <code>C</code> an error that aborts the compilation, because codegen has no value to write for it.</p>
+<p>A resolved value is a value of its target type: an integer is cut to the size of an integer type and becomes a real for a float type. A subrange and an enum cut it to the size of their base type. The evaluator computes integers in 128 bits and cuts only this last value, so <code>UDINT#4294967295 + UDINT#1</code> is <code>4294967296</code> for an <code>LINT</code> and <code>0</code> for a <code>DINT</code>. The store notes each value that the cut changes, also when the value comes from another constant, as in <code>s: SINT := limit</code> with an <code>INT</code> constant of <code>300</code>. In an array literal, only the first literal or operation that its type does not hold has a note, and an element that is a constant has none. Two cases have no note: the result of a plain <code>NOT</code>, which is a pattern of bits, and the value of another constant for a <code>BOOL</code>, which validation judges. The operand of a <code>NOT</code> is checked against the target type on its own, so <code>y: UINT := NOT -1234</code> has a note for <code>-1234</code>. An operation whose value 128 bits cannot hold, such as <code>9223372036854775807 * 9223372036854775807 * 4</code>, is unresolvable, “This will overflow in a constant expression”. Validation reports it as a warning (E039) too.</p>
+<p>The evaluator runs before the <a href="#resolver">resolver</a>, so its expressions have no type annotations. The value of <code>NOT</code> depends on the type of its operand, so the evaluator derives that type from the literals, the constants, the direct accesses and the operators of the operand, by the rules that the resolver uses later. An unsigned operand inverts the bits of its own type only: <code>NOT BYTE#0</code> is <code>255</code>. A signed operand and an untyped literal invert all bits: <code>NOT 0</code> is <code>-1</code>. The check of a direct access such as <code>(A OR B).%W1</code> uses the same derived type for its base.</p>
+<p>The derived type also decides two results of the last operation of an initializer that are no constant values: a negative result of two unsigned operands, such as <code>UDINT#0 - UDINT#1</code>, and a result that the 64-bit range of the type of the operation does not hold, such as <code>LINT#9223372036854775807 + 1</code>. An integer literal without a type has no sign, so an operation without a signed operand is judged by the unsigned range: <code>9223372036854775807 + 1</code> is a constant value. Validation judges the last operation in the initializer of a constant and rejects such a result (E033). A variable that is not a constant accepts it, so the evaluator goes on: it cuts the negative result of the last operation to the type of the operation, which is the value that the same operation has in a body. An operation that is an operand of another operation is not judged and not cut, it keeps its full value: <code>UDINT#5 - UDINT#10 + 20</code> is <code>15</code>. The elements of an array literal are evaluated in the same way and are never rejected. This includes the array of a variable that is not a constant: its elements are static data and keep the folded values, while a scalar variable gets the value that its constructor computes.</p>
+<p>As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.</p>
 <h2 id="where-it-lives-2"><a class="header" href="#where-it-lives-2">Where it lives</a></h2>
 <div class="table-wrapper">
 <table>
@@ -10276,13 +10313,13 @@ pub enum UnresolvableKind {
     /// Not a constant, and never will be; reported by validation
     Misc(String),
 
-    /// A literal that does not fit the target type; reported as a warning
+    /// A typed literal that does not fit its type, or a value that the evaluator cannot hold; reported as a warning
     Overflow(String, SourceLocation),
 
     /// An address, which exists only after codegen has laid out the memory
     Address(InitData),
 }</code></pre>
-<p>Each entry also records the target type name, so that the evaluator knows in which type to fold and whether the result fits. For the example, the store holds eighteen entries: one per initializer and four for the array bounds <code>0</code>, <code>2</code>, <code>0</code>, <code>1</code>. After evaluation, the initializers read:</p>
+<p>Each entry also records the target type name, so that the evaluator can convert the result to that type and note a value that does not fit. For the example, the store holds eighteen entries: one per initializer and four for the array bounds <code>0</code>, <code>2</code>, <code>0</code>, <code>1</code>. After evaluation, the initializers read:</p>
 <pre><code>MAX                 DINT             Resolved(3)
 gCount              DINT             Resolved(4)                        folded from MAX + 1
 MyInt               MyInt            Resolved(7)                        the type's default
@@ -10298,7 +10335,7 @@ main.r              __main_r         Unresolvable(i, Address)           "Try to 
 main.readings       __main_readings  Unresolvable([pick(), 2], Misc)    "Call-statement 'pick' in initializer is not constant."
 main.t              DINT             Resolved(4)
 </code></pre>
-<p>The evaluator processes a queue. Literals resolve after a range check. Constant references use the referenced value when available; otherwise they return to the queue. This allows expressions to depend on constants declared later. A direct access on a constant, such as <code>MAX.%B0</code>, is folded to the accessed bits, and a bit access to a <code>BOOL</code> literal. An access that does not fit the type of its base is unresolvable. So is an access on a computed value, because the evaluator runs before the annotator and does not know the type of that value.</p>
+<p>The evaluator processes a queue. A value resolves as a value of its target type: <code>s: SINT := 300</code> resolves to <code>44</code>, the value that a <code>SINT</code> keeps, and the store notes the overflow. Constant references use the referenced value when available; otherwise they return to the queue. This allows expressions to depend on constants declared later. A direct access on a constant, such as <code>MAX.%B0</code>, is folded to the accessed bits, and a bit access to a <code>BOOL</code> literal. An access that does not fit the type of its base is unresolvable. The base can be a computed value such as <code>(A OR B)</code>: the evaluator derives its type as it does for the operand of <code>NOT</code> (see <a href="#index">Index</a>).</p>
 <p>A reference to a variable that is not constant is unresolvable, “<code>x</code> is no const reference”, unless the target is a pointer type; then it is an address. <code>ADR</code>, <code>REF</code>, and a bare reference that initializes a <code>REFERENCE TO</code> are addresses too. A call to a user function is a plain unresolvable, because the compiler does not execute code at compile time.</p>
 <p>Struct and array literals keep their shape: every element is folded on its own, but the literal as a whole stays a list instead of one value. An element that is not constant makes the whole literal unresolvable, as <code>readings</code> shows. Outside a <code>CONSTANT</code> block, a variable without an initializer has no entry at all, and its value comes from its type: the type’s own default (<code>n: MyInt</code> starts at <code>7</code>), or zero.</p>
 <blockquote class="blockquote-tag blockquote-tag-note">
@@ -10369,7 +10406,7 @@ entry:
 <p>The example writes resolved initializers twice: in static data and a constructor, or twice at the start of a body. LLVM can remove redundant stores. Addresses and runtime calls still need executable initialization, and the <code>@llvm.global_ctors</code> entry of the unit constructor makes that work happen before the program starts, also for a C program that links the object.</p>
 <h2 id="validation-13"><a class="header" href="#validation-13">Validation</a></h2>
 <p>The validator turns the states of the store into diagnostics. An <code>Unresolvable</code> entry with a <code>Misc</code> reason is an error at the initializer, “Unresolved constant <code>chosen</code> variable: Call-statement ‘pick’ in initializer is not constant.” (E033). The same code is reported for an entry that is still <code>Unresolved</code> after evaluation, which happens when constants reference each other in a cycle, and for a <code>CONSTANT</code> variable whose type has no default that can be resolved. A <code>CONSTANT</code> without an initializer is otherwise fine: the parser gives it a default-value node that folds to the default of the type.</p>
-<p>An <code>Overflow</code> reason is a warning. An <code>Address</code> reason is not an error; the validator checks instead that the pointed-to type matches the declared pointer type. A separate rule rejects the address of a temporary kept in a member variable (E109). It fires when the initializer names the temporary directly, as an <code>AT</code> alias or a <code>REF=</code> binding, but not for <code>ADR</code> or <code>REF</code>: it reads the argument of the call directly, and by then lowering has put that argument in an expression list.</p>
+<p>An <code>Overflow</code> reason is a warning (E039), and so is the note of a resolved value that did not fit its type. The last integer operation in the initializer of a <code>CONSTANT</code> is also checked for a result that is no constant value, a negative result of two unsigned operands or a result out of the 64-bit range of its type, and such a result is an error (E033). The negation of a signed operand is such an operation too. An <code>Address</code> reason is not an error; the validator checks instead that the pointed-to type matches the declared pointer type. A separate rule rejects the address of a temporary kept in a member variable (E109). It fires when the initializer names the temporary directly, as an <code>AT</code> alias or a <code>REF=</code> binding, but not for <code>ADR</code> or <code>REF</code>: it reads the argument of the call directly, and by then lowering has put that argument in an expression list.</p>
 <p>A scalar initializer containing a call is rejected. The same call inside an array literal can pass because init lowering removes that initializer before validation. Array lowering then turns it into element assignments. One case is reported by init lowering itself, with the same E033 text as for a scalar: an array literal of a program or function block variable that reads the instance (a variable of that POU, <code>THIS</code> or <code>SUPER</code>), which its constructor cannot resolve.</p>
 <h2 id="at-a-glance-7"><a class="header" href="#at-a-glance-7">At a glance</a></h2>
 <div class="table-wrapper">

@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-5f280dbe.js";
+            window.path_to_searchindex_js = "../../searchindex-96970725.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -246,6 +246,34 @@ END_VAR
 END_VAR
 </code></pre>
 <p>The <a href="basic-types.html#conversion-between-types">basic types</a> chapter lists which conversions are silent, which warn, and which are rejected.</p>
+<p>The compiler computes the initial value of a constant with the full value of each operation, and then keeps the part that the type of the constant holds. A subrange type holds the values of its base type. An operation does not wrap at the size of its operands, as it does in the body:</p>
+<pre><code class="language-iecst">VAR_GLOBAL CONSTANT
+    wide: LINT := UDINT#4294967295 + UDINT#1;   (* 4294967296 *)
+    narrow: DINT := UDINT#4294967295 + UDINT#1; (* 0, warning[E039]: This will overflow for type DINT *)
+END_VAR
+</code></pre>
+<p>Two results are no constant values, and a constant whose last operation has such a result is rejected: a negative result of two unsigned operands, and a result that the 64-bit range of the type of the operation does not hold. The negation of a signed value is such an operation too. An integer literal without a type prefix has no sign, so <code>9223372036854775807 + 1</code> is a constant value for a <code>ULINT</code>. An operation that is an operand of another operation is not judged, it keeps its full value. A variable that is not a constant accepts both results, with the value that the operation has in the body:</p>
+<pre><code class="language-iecst">VAR_GLOBAL CONSTANT
+    below: LINT := UDINT#0 - UDINT#1;           (* error[E033]: Unresolved constant `below` variable: A negative result of unsigned operands is no constant value *)
+    above: LINT := LINT#9223372036854775807 + 1; (* error[E033]: Unresolved constant `above` variable: A result out of the 64-bit range of its type is no constant value *)
+    signed: LINT := LINT#0 - UDINT#1;           (* -1, one operand is signed *)
+    operand: UDINT := UDINT#5 - UDINT#10 + 20;  (* 15, the last operation has a constant value *)
+END_VAR
+
+VAR_GLOBAL
+    wrapped: LINT := UDINT#0 - UDINT#1;         (* 4294967295 *)
+END_VAR
+</code></pre>
+<p>The elements of an array initializer are computed like constants, with the full value of each operation, and are never rejected. A negative result of two unsigned operands in the last operation of an element is cut to the type of that operation. As a result, an element can differ from the same expression in the body, and from the initial value of a variable that is not an array:</p>
+<pre><code class="language-iecst">VAR_GLOBAL CONSTANT
+    big: UDINT := 4000000000;
+END_VAR
+
+VAR_GLOBAL
+    sum: LINT := big + big;                     (* 3705032704, as in the body *)
+    sums: ARRAY[0..0] OF LINT := [big + big];   (* 8000000000 *)
+END_VAR
+</code></pre>
 <p>A variable without an initial value is not undefined. It gets the initial value of its type if the type has one, and zero otherwise: <code>0</code> for numbers, <code>FALSE</code> for <code>BOOL</code>, the empty string for text, and the same rule for every element of an array and every member of a struct.</p>
 <p>An array takes a list, a struct takes its members by name:</p>
 <pre><code class="language-iecst">VAR
