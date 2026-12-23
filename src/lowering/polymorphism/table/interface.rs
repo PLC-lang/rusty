@@ -129,6 +129,7 @@ impl InterfaceTableGenerator {
                     initializer: None,
                     address: None,
                     location: location.clone(),
+                    is_synthetic_return_ref: false,
                 };
 
                 members.push(member);
@@ -292,6 +293,7 @@ impl InterfaceTableGenerator {
             initializer: Some(initializer),
             address: None,
             location,
+            is_synthetic_return_ref: false,
         }
     }
 
@@ -396,6 +398,7 @@ pub mod helper {
             initializer: None,
             address: None,
             location: location.clone(),
+            is_synthetic_return_ref: false,
         }
     }
 

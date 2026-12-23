@@ -674,6 +674,9 @@ pub struct Variable {
     pub initializer: Option<AstNode>,
     pub address: Option<AstNode>,
     pub location: SourceLocation,
+    /// `true` for the result parameter that the reference-to-return lowering generates
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_synthetic_return_ref: bool,
 }
 
 impl PartialEq for Variable {
@@ -702,7 +705,14 @@ impl Variable {
         data_type_declaration: DataTypeDeclaration,
         location: SourceLocation,
     ) -> Variable {
-        Variable { name: name.into(), data_type_declaration, initializer: None, address: None, location }
+        Variable {
+            name: name.into(),
+            data_type_declaration,
+            initializer: None,
+            address: None,
+            location,
+            is_synthetic_return_ref: false,
+        }
     }
 
     pub fn replace_data_type_with_reference_to(&mut self, type_name: String) -> DataTypeDeclaration {

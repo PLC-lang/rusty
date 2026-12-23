@@ -855,3 +855,61 @@ fn fb_exit_with_other_signature_than_the_base_is_an_error() {
        │                     ----------- see also
     ");
 }
+
+#[test]
+fn overridden_method_with_reference_to_return_type() {
+    let source = r"
+        FUNCTION_BLOCK parent
+            VAR
+                x : INT;
+            END_VAR
+
+            METHOD get : REFERENCE TO INT
+                get REF= x;
+            END_METHOD
+        END_FUNCTION_BLOCK
+
+        FUNCTION_BLOCK child EXTENDS parent
+            VAR
+                y : INT;
+            END_VAR
+
+            METHOD get : REFERENCE TO INT
+                get REF= y;
+            END_METHOD
+        END_FUNCTION_BLOCK
+        ";
+
+    let diagnostics = parse_and_validate_buffered(source);
+    assert_snapshot!(diagnostics, @"");
+}
+
+#[test]
+fn overridden_property_with_reference_to_return_type() {
+    let source = r"
+        TYPE Pair : STRUCT a : INT; b : INT; END_STRUCT END_TYPE
+
+        FUNCTION_BLOCK parent
+            VAR
+                _p_parent : Pair;
+            END_VAR
+
+            PROPERTY_GET p : REFERENCE TO Pair
+                p REF= _p_parent;
+            END_PROPERTY
+        END_FUNCTION_BLOCK
+
+        FUNCTION_BLOCK child EXTENDS parent
+            VAR
+                _p_child : Pair;
+            END_VAR
+
+            PROPERTY_GET p : REFERENCE TO Pair
+                p REF= _p_child;
+            END_PROPERTY
+        END_FUNCTION_BLOCK
+        ";
+
+    let diagnostics = parse_and_validate_buffered(source);
+    assert_snapshot!(diagnostics, @"");
+}

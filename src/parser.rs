@@ -1781,6 +1781,7 @@ fn parse_aliasing(lexer: &mut ParseSession, names: &(String, Range<usize>)) -> O
             location: lexer.source_range_factory.create_range(names.1.clone()),
             initializer: Some(reference),
             address: None,
+            is_synthetic_return_ref: false,
         });
     }
 
@@ -1873,6 +1874,7 @@ fn parse_variable_line(lexer: &mut ParseSession, slot_label: &'static str) -> Ve
                 location: lexer.source_range_factory.create_range(range),
                 initializer: initializer.clone(),
                 address: address.clone(),
+                is_synthetic_return_ref: false,
             });
         }
     }

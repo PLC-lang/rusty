@@ -52,6 +52,7 @@ fn simple_struct_type_can_be_parsed() {
                         initializer: None,
                         address: None,
                         location: SourceLocation::internal(),
+                        is_synthetic_return_ref: false,
                     },
                     Variable {
                         name: "Two".to_string(),
@@ -62,6 +63,7 @@ fn simple_struct_type_can_be_parsed() {
                         initializer: None,
                         address: None,
                         location: SourceLocation::internal(),
+                        is_synthetic_return_ref: false,
                     },
                     Variable {
                         name: "Three".to_string(),
@@ -72,6 +74,7 @@ fn simple_struct_type_can_be_parsed() {
                         initializer: None,
                         address: None,
                         location: SourceLocation::internal(),
+                        is_synthetic_return_ref: false,
                     },
                 ),
             },
