@@ -95,6 +95,11 @@ pub struct VisitorContext<'s> {
     /// true if the visitor entered a control statement
     in_control: bool,
 
+    /// true while visiting a value, such as the right side of an assignment, an argument or an initial
+    /// value: an assignment there is a named argument of a call or a member of a structure literal,
+    /// such as `(a := 1)`
+    in_assigned_value: bool,
+
     // what's the current strategy for resolving
     resolve_strategy: Vec<ResolvingStrategy>,
 }
@@ -150,6 +155,12 @@ impl<'s> VisitorContext<'s> {
         ctx
     }
 
+    fn enter_assigned_value(&self) -> Self {
+        let mut ctx = self.clone();
+        ctx.in_assigned_value = true;
+        ctx
+    }
+
     // returns a copy of the current context and sets the resolve_strategy field to the given strategies
     pub fn with_resolving_strategy(&self, resolve_strategy: Vec<ResolvingStrategy>) -> Self {
         let mut ctx = self.clone();
@@ -179,6 +190,8 @@ pub struct TypeAnnotator<'i> {
     jumps_to_annotate: FxHashMap<String, FxHashMap<String, Vec<AstId>>>,
     // Scope to search for variables in
     scopes: Scopes,
+    /// The named arguments (`x := value`) of the calls visited so far
+    named_arguments: FxHashSet<AstId>,
 }
 
 impl TypeAnnotator<'_> {
@@ -347,11 +360,11 @@ impl TypeAnnotator<'_> {
         let has_named = arguments.iter().any(|arg| arg.is_assignment() || arg.is_output_assignment());
         let has_positional = arguments.iter().any(|arg| !arg.is_assignment() && !arg.is_output_assignment());
         let generics = if has_named && has_positional {
-            self.annotate_arguments_mixed(&pou_name, arguments)
+            self.annotate_arguments_mixed(&pou_name, operator, arguments, ctx.pou)
         } else if has_named {
             self.annotate_arguments_named(&pou_name, arguments)
         } else {
-            self.annotate_arguments_positional(&pou_name, operator, arguments)
+            self.annotate_arguments_positional(&pou_name, operator, arguments, ctx.pou)
         };
 
         // Builtin generics (MUX/SEL/SHL/MOVE/…) are resolved inline by codegen: they have no
@@ -382,10 +395,18 @@ impl TypeAnnotator<'_> {
     fn annotate_arguments_mixed(
         &mut self,
         pou_name: &str,
-        arguments: Vec<&AstNode>,
+        operator: &AstNode,
+        mut arguments: Vec<&AstNode>,
+        caller: Option<&str>,
     ) -> FxHashMap<String, Vec<String>> {
+        // A method pointer call passes the instance first, see `annotate_arguments_positional`
+        if self.annotation_map.get(operator).is_some_and(|it| it.is_fnptr()) && !arguments.is_empty() {
+            arguments.remove(0);
+        }
+
         let mut generics_candidates = FxHashMap::<String, Vec<String>>::default();
         let parameters = self.index.get_available_parameters(pou_name);
+        let repeated = repeated_argument_ids(&arguments);
         let slots = resolve_argument_slots(&arguments, parameters.iter().map(|it| it.get_name()));
 
         for (argument, slot) in arguments.into_iter().zip(slots) {
@@ -418,6 +439,9 @@ impl TypeAnnotator<'_> {
                 if let Some((key, candidate)) = self.get_generic_candidate(type_name, argument) {
                     generics_candidates.entry(key.to_string()).or_default().push(candidate.to_string());
                 } else {
+                    if !repeated.contains(&argument.get_id()) {
+                        self.bind_argument_by_parameter_type(caller, parameter, argument);
+                    }
                     self.annotate_argument(
                         pou_name,
                         argument,
@@ -489,9 +513,11 @@ impl TypeAnnotator<'_> {
         pou_name: &str,
         operator: &AstNode,
         arguments: Vec<&AstNode>,
+        caller: Option<&str>,
     ) -> FxHashMap<String, Vec<String>> {
         let mut generic_candidates: FxHashMap<String, Vec<String>> = FxHashMap::default();
         let mut positional_candidates = Vec::new();
+        let repeated = repeated_argument_ids(&arguments);
 
         let mut arguments = if self.annotation_map.get(operator).is_some_and(|opt| opt.is_fnptr()) {
             // When dealing with a function pointer (which are only supported in the context of methods and
@@ -519,6 +545,9 @@ impl TypeAnnotator<'_> {
                 }
 
                 None => {
+                    if !repeated.contains(&argument.get_id()) {
+                        self.bind_argument_by_parameter_type(caller, parameter, argument);
+                    }
                     let candidate =
                         (argument, parameter_type_name.to_string(), parameter.get_location_in_parent());
                     positional_candidates.push(candidate);
@@ -1358,6 +1387,7 @@ impl<'i> TypeAnnotator<'i> {
             string_literals: StringLiterals { utf08: FxHashSet::default(), utf16: FxHashSet::default() },
             jumps_to_annotate: FxHashMap::default(),
             scopes: Scopes::global(),
+            named_arguments: FxHashSet::default(),
         }
     }
 
@@ -1814,7 +1844,7 @@ impl<'i> TypeAnnotator<'i> {
             {
                 //Create a new context with the left operator being the target variable type, and the
                 //right side being the local context
-                let ctx = ctx.with_lhs(expected_type.get_name());
+                let ctx = ctx.with_lhs(expected_type.get_name()).enter_assigned_value();
 
                 if initializer.is_default_value() {
                     // the default-placeholder must be annotated with the correct type,
@@ -1861,7 +1891,10 @@ impl<'i> TypeAnnotator<'i> {
             DataTypeInformation::Array { inner_type_name, .. } => {
                 let inner_data_type = self.index.get_effective_type_or_void_by_name(inner_type_name);
                 // TODO this seems wrong
-                let ctx = ctx.with_qualifier(inner_data_type.get_name()).with_lhs(inner_data_type.get_name());
+                let ctx = ctx
+                    .with_qualifier(inner_data_type.get_name())
+                    .with_lhs(inner_data_type.get_name())
+                    .enter_assigned_value();
 
                 if !inner_data_type.get_type_information().is_struct() {
                     return;
@@ -2081,7 +2114,7 @@ impl<'i> TypeAnnotator<'i> {
             }
             DataType::EnumType { elements, name, .. } => {
                 let ctx = name.as_ref().map(|n| ctx.with_lhs(n)).unwrap_or(ctx.clone());
-                self.visit_statement(&ctx, elements);
+                self.visit_statement(&ctx.enter_assigned_value(), elements);
             }
             DataType::PointerType { referenced_type, .. } => {
                 self.visit_data_type_declaration(ctx, referenced_type.as_ref())
@@ -2407,7 +2440,7 @@ impl<'i> TypeAnnotator<'i> {
                 visit_all_statements!(self, ctx, &data.start, &data.end);
             }
             AstStatement::Assignment(data, ..) => {
-                self.visit_statement(&ctx.enter_control(), &data.right);
+                self.visit_statement(&ctx.enter_control().enter_assigned_value(), &data.right);
 
                 // if the LHS of the assignment is a member access, we need to update the context - when trying to resolve
                 // a property, this means it must be a setter, not a getter
@@ -2418,6 +2451,12 @@ impl<'i> TypeAnnotator<'i> {
                     self.visit_statement(&ctx.with_pou(lhs).with_lhs(lhs), &data.left);
                 } else {
                     self.visit_statement(&ctx, &data.left);
+                }
+
+                // A nested assignment is a named argument or a member of a structure literal
+                let is_named_argument = self.named_arguments.contains(&statement.get_id());
+                if is_named_argument || !ctx.in_assigned_value {
+                    self.bind_assigned_value_by_target_type(&ctx, is_named_argument, &data.left, &data.right);
                 }
 
                 // give a type hint that we want the right side to be stored in the left's type
@@ -2824,7 +2863,13 @@ impl<'i> TypeAnnotator<'i> {
             statement.get_stmt()
         {
             let operator_qualifier = self.get_call_name(operator);
-            self.visit_statement(&ctx.with_lhs(operator_qualifier.as_str()), parameters);
+            let named_arguments =
+                flatten_expression_list(parameters).into_iter().filter(|it| it.is_assignment());
+            self.named_arguments.extend(named_arguments.map(AstNode::get_id));
+            self.visit_statement(
+                &ctx.with_lhs(operator_qualifier.as_str()).enter_assigned_value(),
+                parameters,
+            );
         }
         self.annotate_call_statement(statement, ctx);
     }
@@ -2974,6 +3019,125 @@ impl<'i> TypeAnnotator<'i> {
                 }
             }
         }
+    }
+
+    /// Binds a positional argument by the type of its parameter, see `bind_bare_name_by_target_type`.
+    /// Only by-value inputs take part; in-out and output parameters need a variable. The parameters of
+    /// a generic function's monomorph keep the binding that the generic call was resolved with.
+    fn bind_argument_by_parameter_type(
+        &mut self,
+        caller: Option<&str>,
+        parameter: &VariableIndexEntry,
+        argument: &AstNode,
+    ) {
+        let is_monomorph = parameter.get_qualifier().is_some_and(|it| is_generic_monomorph(self.index, it));
+        if is_monomorph || parameter.get_declaration_type() != ArgumentType::ByVal(VariableType::Input) {
+            return;
+        }
+
+        let index = self.index;
+        if let Some(target) = index.find_effective_type_by_name(parameter.get_type_name()) {
+            self.bind_bare_name_by_target_type(caller, target, argument);
+        }
+    }
+
+    /// Binds the right side of an assignment statement or a named argument by the type of its left side,
+    /// see `bind_bare_name_by_target_type`. Only a named argument to a by-value input of a POU that is
+    /// not generic is bound again, as for positional arguments.
+    fn bind_assigned_value_by_target_type(
+        &mut self,
+        ctx: &VisitorContext,
+        is_named_argument: bool,
+        left: &AstNode,
+        right: &AstNode,
+    ) {
+        let is_generic_callee = |callee: &str| {
+            is_generic_monomorph(self.index, callee)
+                || self.index.find_pou(callee).is_some_and(|it| it.is_generic())
+        };
+        let is_input_by_value = matches!(
+            self.annotation_map.get(left),
+            Some(StatementAnnotation::Variable {
+                argument_type: ArgumentType::ByVal(VariableType::Input),
+                ..
+            })
+        );
+        if is_named_argument && (!is_input_by_value || ctx.lhs.is_some_and(is_generic_callee)) {
+            return;
+        }
+
+        if let Some(target) = self.annotation_map.get_type(left, self.index).cloned() {
+            self.bind_bare_name_by_target_type(ctx.pou, &target, right);
+        }
+    }
+
+    /// The default lookup binds a bare name without knowing the type of the value it gives: the members
+    /// of the enum types that the POU's variables use are found before the variables of a parent or
+    /// base POU and before the globals. When the name is assigned or passed to a target of a known
+    /// type, this binds it again by that type:
+    /// - a variable of that name in the `scope` POU (its parent and base classes included) wins;
+    /// - else, for an enum target, the enum's member of that name, when the default binding has another
+    ///   type (a global variable, or a member of another enum with the same name);
+    /// - else, for another target, the global variable, when the default binding is an enum member.
+    fn bind_bare_name_by_target_type(
+        &mut self,
+        scope: Option<&str>,
+        target: &typesystem::DataType,
+        value: &AstNode,
+    ) {
+        // The constructor functions hold the initial values of static variables, which keep the default binding
+        let index = self.index;
+        if scope.and_then(|pou| index.find_implementation_by_name(pou)).is_some_and(|it| it.is_init()) {
+            return;
+        }
+
+        if let AstStatement::ParenExpression(inner) = value.get_stmt() {
+            self.bind_bare_name_by_target_type(scope, target, inner);
+            self.inherit_annotations(value, inner);
+            return;
+        }
+
+        let AstStatement::ReferenceExpr(ReferenceExpr {
+            access: ReferenceAccess::Member(member),
+            base: None,
+        }) = value.get_stmt()
+        else {
+            return;
+        };
+        let AstStatement::Identifier(name) = member.get_stmt() else {
+            return;
+        };
+
+        let variable = scope.and_then(|pou| index.find_member_without_enum_variants(pou, name));
+        let entry = if target.is_enum() {
+            let current_type = self.annotation_map.get_type(value, index);
+            if variable.is_none()
+                && current_type.is_some_and(|it| it.get_name().eq_ignore_ascii_case(target.get_name()))
+            {
+                return;
+            }
+            variable.or_else(|| index.find_enum_variant(target.get_name(), name))
+        } else if !target.get_type_information().is_generic(index) && self.is_enum_variant_binding(value) {
+            variable
+                .or_else(|| index.find_global_variable(name))
+                .filter(|it| !is_enum_variant_name(index, it.get_qualified_name()))
+        } else {
+            None
+        };
+
+        if let Some(entry) = entry {
+            let annotation = to_variable_annotation(entry, index, entry.is_constant());
+            self.annotate(value, annotation.clone());
+            self.annotate(member, annotation);
+        }
+    }
+
+    fn is_enum_variant_binding(&self, value: &AstNode) -> bool {
+        matches!(
+            self.annotation_map.get(value),
+            Some(StatementAnnotation::Variable { qualified_name, .. })
+                if is_enum_variant_name(self.index, qualified_name)
+        )
     }
 
     /// annotate a literal statement
@@ -3145,6 +3309,27 @@ fn to_pou_annotation(p: &PouIndexEntry, index: &Index) -> Option<StatementAnnota
         },
         _ => None,
     }
+}
+
+/// Returns the ids of the arguments that fill more than one parameter, such as `2(x)`.
+fn repeated_argument_ids(arguments: &[&AstNode]) -> FxHashSet<AstId> {
+    let mut seen = FxHashSet::default();
+    arguments.iter().map(|it| it.get_id()).filter(|id| !seen.insert(*id)).collect()
+}
+
+/// Returns true if the POU is the monomorph of a generic function (`LIMIT__DINT` of `LIMIT`), which
+/// generic lowering names `<generic>__<type>[__<type>...]`.
+fn is_generic_monomorph(index: &Index, pou_name: &str) -> bool {
+    pou_name
+        .match_indices("__")
+        .any(|(at, _)| index.find_pou(&pou_name[..at]).is_some_and(|it| it.is_generic()))
+}
+
+/// Returns true if the qualified name (`Color.Red`) names a member of an enum type, not a variable of a POU.
+fn is_enum_variant_name(index: &Index, qualified_name: &str) -> bool {
+    qualified_name
+        .rsplit_once('.')
+        .is_some_and(|(container, _)| index.find_type(container).is_some_and(|it| it.is_enum()))
 }
 
 fn to_variable_annotation(

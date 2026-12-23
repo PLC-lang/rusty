@@ -81,14 +81,6 @@ r := Measure(raw := raw, label := 'sensor', total := total, valid => valid);
 
 A call may also mix the two forms. Each named argument claims the parameter its name says, and the positional arguments fill the parameters left over, in the order you write them. `plc explain E132` describes this, and `plc explain E131` describes the one mix the compiler rejects: a positional argument whose parameter a *later* named argument also names.
 
-Give every argument a name, or give none, when the POU has a parameter that takes a variable and not a value: a `VAR_IN_OUT`, a `VAR_OUTPUT` of a function, a `VAR_INPUT {ref}`, or a `REFERENCE TO`. The compiler tests such a parameter by the place of the argument in the call, not by the rule above. In a mixed call it can therefore report an argument that is correct:
-
-```
-error[E031]: Expected a reference for parameter total because their type is InOut
-```
-
-and it can accept a value where the parameter needs a variable, which then binds a temporary that the caller never sees.
-
 An output argument may also be left empty, as in `scale(5, overflow => )`. The call then binds a temporary that starts at the parameter's initial value, or zero, and the function writes there instead of into a variable of the caller. A `VAR_IN_OUT` or `REFERENCE TO` argument cannot be empty.
 
 A missing argument is an error, in both forms:

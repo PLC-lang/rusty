@@ -2579,6 +2579,17 @@ fn validate_call<T: AnnotationMap>(
                     // bring their own validation.
                     if builtins::get_builtin(pou.get_name()).is_none() {
                         validate_by_ref_argument_type(validator, context, left, right);
+
+                        // A named input is checked as an assignment to the parameter, a positional one here
+                        if is_implicit && left.is_input() {
+                            validate_enum_variant_assignment(
+                                context,
+                                validator,
+                                left.get_qualified_name(),
+                                context.index.get_effective_type_or_void_by_name(left.get_type_name()),
+                                right,
+                            );
+                        }
                     }
                     // 'parameter location in parent' and 'variable location in parent' are not the same (e.g VAR blocks are not counted as param).
                     // save actual location in parent for InOut validation
@@ -3142,7 +3153,7 @@ pub fn validate_zero_diviser(
 pub(crate) mod helper {
     use std::ops::Range;
 
-    use plc_ast::ast::{AstNode, AstStatement, DirectAccessType};
+    use plc_ast::ast::{AstNode, AstStatement, DirectAccessType, ReferenceAccess, ReferenceExpr};
     use plc_ast::literals::{AstLiteral, Time};
 
     use crate::index::VariableIndexEntry;
@@ -3185,15 +3196,16 @@ pub(crate) mod helper {
             return Some(value);
         }
 
-        // Prefer the resolved constant, a bare name may also match a same-named enum variant. A
-        // member of a constant struct is annotated constant, but its entry holds the field default.
-        let resolved_constant = match context.annotations.get(right) {
-            Some(StatementAnnotation::Variable { qualified_name, constant: true, .. }) => {
-                context.index.find_fully_qualified_variable(qualified_name).filter(|it| it.is_constant())
-            }
+        // Prefer the resolved entry, a bare name may also match a same-named enum variant. The entry
+        // of a struct or instance member holds the field default, not the value of that member.
+        let resolved = match context.annotations.get(right) {
+            Some(StatementAnnotation::Variable { qualified_name, constant, .. }) => context
+                .index
+                .find_fully_qualified_variable(qualified_name)
+                .filter(|it| if *constant { it.is_constant() } else { is_bare_name(right) }),
             _ => None,
         };
-        let element = resolved_constant.or_else(|| {
+        let element = resolved.or_else(|| {
             let path = right.get_flat_reference_name().unwrap_or_default();
             context.index.find_variable(context.qualifier, &[path])
         })?;
@@ -3203,6 +3215,21 @@ pub(crate) mod helper {
             .get_const_expressions()
             .maybe_get_constant_statement(&element.initial_value)
             .and_then(AstNode::get_literal_integer_value)
+    }
+
+    /// Returns true for a name without a base, also when inheritance lowering has added the base
+    /// class members (`__base.x`) in front of it.
+    fn is_bare_name(node: &AstNode) -> bool {
+        let AstStatement::ReferenceExpr(ReferenceExpr { base, .. }) = node.get_stmt() else { return false };
+        base.as_deref().is_none_or(is_base_class_member)
+    }
+
+    fn is_base_class_member(node: &AstNode) -> bool {
+        matches!(
+            node.get_stmt(),
+            AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(member), base })
+                if member.get_location().is_internal() && base.as_deref().is_none_or(is_base_class_member)
+        )
     }
 
     pub fn get_enum_variant_values<'idx>(

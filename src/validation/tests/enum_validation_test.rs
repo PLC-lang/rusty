@@ -609,3 +609,194 @@ fn type_name_used_as_value() {
     assert!(!diagnostics.is_empty());
     assert_snapshot!(diagnostics, @r#""#);
 }
+
+#[test]
+fn enum_argument_is_validated_against_the_enum_variants() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE FanMode : (Off, Idle, Full); END_TYPE
+
+        VAR_GLOBAL
+            Idle : DINT := 300;
+        END_VAR
+
+        FUNCTION setM : DINT VAR_INPUT m : FanMode; END_VAR END_FUNCTION
+
+        PROGRAM main
+        VAR
+            x : DINT;
+        END_VAR
+            setM(Idle);         // ok, the variant `FanMode.Idle`
+            setM(m := Idle);    // ok, the variant `FanMode.Idle`
+            setM(FanMode#Full); // ok
+            setM(x);            // warning, evaluated at run time
+            setM(5);            // warning, not a variant
+            setM(1);            // note, use the variant
+            setM(m := x);       // warning, evaluated at run time
+        END_PROGRAM
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    warning[E091]: Value evaluated at run-time, use an enum variant from `FanMode`
+       ┌─ <internal>:17:18
+       │
+     2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
+       │              ------- see also
+       ·
+    17 │             setM(x);            // warning, evaluated at run time
+       │                  ^ Value evaluated at run-time, use an enum variant from `FanMode`
+
+    warning[E040]: Non-standard enum value `5` for `FanMode`
+       ┌─ <internal>:18:18
+       │
+     2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
+       │              ------- see also
+       ·
+    18 │             setM(5);            // warning, not a variant
+       │                  ^ Non-standard enum value `5` for `FanMode`
+
+    note[E092]: Replace `1` with `Idle`
+       ┌─ <internal>:19:18
+       │
+     2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
+       │              ------- see also
+       ·
+    19 │             setM(1);            // note, use the variant
+       │                  ^ Replace `1` with `Idle`
+
+    warning[E091]: Value evaluated at run-time, use an enum variant from `FanMode`
+       ┌─ <internal>:20:23
+       │
+     2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
+       │              ------- see also
+       ·
+    20 │             setM(m := x);       // warning, evaluated at run time
+       │                       ^ Value evaluated at run-time, use an enum variant from `FanMode`
+    ");
+}
+
+#[test]
+fn enum_value_of_an_alias_type_is_not_reported_as_run_time_value() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE FanMode : (Off, Idle, Full); END_TYPE
+        TYPE FanAlias : FanMode; END_TYPE
+
+        FUNCTION getA : FanAlias END_FUNCTION
+        FUNCTION setM : DINT VAR_INPUT m : FanMode; END_VAR END_FUNCTION
+        FUNCTION setA : DINT VAR_INPUT a : FanAlias; END_VAR END_FUNCTION
+
+        PROGRAM main
+        VAR
+            m : FanMode;
+            al : FanAlias;
+        END_VAR
+            setM(getA());
+            setM(m := getA());
+            m := getA();
+            setA(m);
+            setA(a := m);
+            al := m;
+        END_PROGRAM
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"");
+}
+
+#[test]
+fn enum_check_reads_the_variable_that_the_name_binds_to() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE FanMode : (Off, Idle, Full); END_TYPE
+
+        FUNCTION setM : DINT VAR_INPUT m : FanMode; END_VAR END_FUNCTION
+
+        FUNCTION_BLOCK fb
+        VAR Idle : DINT := 11; END_VAR
+            METHOD run
+            VAR lm : FanMode; END_VAR
+                lm := Idle;         // warning, the field `fb.Idle` is not a variant
+                setM(m := Idle);    // warning, the field `fb.Idle` is not a variant
+                setM(Idle);         // warning, the field `fb.Idle` is not a variant
+            END_METHOD
+        END_FUNCTION_BLOCK
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    warning[E040]: Non-standard enum value `Idle` for `FanMode`
+       ┌─ <internal>:10:23
+       │
+     2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
+       │              ------- see also
+       ·
+    10 │                 lm := Idle;         // warning, the field `fb.Idle` is not a variant
+       │                       ^^^^ Non-standard enum value `Idle` for `FanMode`
+
+    warning[E040]: Non-standard enum value `Idle` for `FanMode`
+       ┌─ <internal>:11:27
+       │
+     2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
+       │              ------- see also
+       ·
+    11 │                 setM(m := Idle);    // warning, the field `fb.Idle` is not a variant
+       │                           ^^^^ Non-standard enum value `Idle` for `FanMode`
+
+    warning[E040]: Non-standard enum value `Idle` for `FanMode`
+       ┌─ <internal>:12:22
+       │
+     2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
+       │              ------- see also
+       ·
+    12 │                 setM(Idle);         // warning, the field `fb.Idle` is not a variant
+       │                      ^^^^ Non-standard enum value `Idle` for `FanMode`
+    ");
+}
+
+#[test]
+fn enum_check_reads_the_base_class_variable_that_the_name_binds_to() {
+    // The full pipeline lowers an inherited `Idle` to `__BASE.Idle`
+    let diagnostics = test_utils::parse_and_validate_buffered(
+        "
+        TYPE FanMode : (Off, Idle, Full); END_TYPE
+
+        FUNCTION_BLOCK base
+        VAR_INPUT Idle : DINT := 300; END_VAR
+        END_FUNCTION_BLOCK
+
+        FUNCTION_BLOCK derived EXTENDS base
+        VAR lm : FanMode; END_VAR
+            lm := Idle;     // warning, the field `base.Idle` is not a variant
+        END_FUNCTION_BLOCK
+
+        FUNCTION_BLOCK derived_method EXTENDS base
+        VAR lm : FanMode; END_VAR
+            METHOD run
+                lm := Idle; // warning, the field `base.Idle` is not a variant
+            END_METHOD
+        END_FUNCTION_BLOCK
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    warning[E040]: Non-standard enum value `Idle` for `FanMode`
+       ┌─ <internal>:10:19
+       │
+     2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
+       │              ------- see also
+       ·
+    10 │             lm := Idle;     // warning, the field `base.Idle` is not a variant
+       │                   ^^^^ Non-standard enum value `Idle` for `FanMode`
+
+    warning[E040]: Non-standard enum value `Idle` for `FanMode`
+       ┌─ <internal>:16:23
+       │
+     2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
+       │              ------- see also
+       ·
+    16 │                 lm := Idle; // warning, the field `base.Idle` is not a variant
+       │                       ^^^^ Non-standard enum value `Idle` for `FanMode`
+    ");
+}
