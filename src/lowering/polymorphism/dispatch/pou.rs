@@ -55,7 +55,8 @@
 //! method calls has exactly one target and remains a direct call.
 //!
 //! # 2. Method calls through a pointer variable pointing to a class or function block
-//! Essentially what is illustrated in 1. within the main function, consider:
+//! This includes `REFERENCE TO` variables and by-reference parameters (`VAR_IN_OUT`, `VAR_INPUT {ref}`), which
+//! are pointers as well. Essentially what is illustrated in 1. within the main function, consider:
 //!
 //! ```text
 //! FUNCTION main
@@ -121,7 +122,7 @@ use plc_source::source_location::SourceLocation;
 
 use crate::{
     index::{Index, PouIndexEntry},
-    resolver::{AnnotationMap, AnnotationMapImpl, StatementAnnotation},
+    resolver::{AnnotationMap, AnnotationMapImpl, AutoDerefType, StatementAnnotation},
     typesystem::{DataType, DataTypeInformation},
 };
 
@@ -312,10 +313,14 @@ impl<'a> PolymorphicCallLowerer<'a> {
                 inner_pointer_type.is_class() || inner_pointer_type.is_function_block()
             }
 
-            // Auto-deref, e.g. `refInstance: REFERENCE TO ...`
-            (ReferenceAccess::Member(member), None) => {
-                self.annotations.get(member).is_some_and(StatementAnnotation::is_reference_to)
-            }
+            // Auto-deref, e.g. `refInstance: REFERENCE TO ...` or a `VAR_IN_OUT` / `VAR_INPUT {ref}` parameter
+            (ReferenceAccess::Member(member), None) => matches!(
+                self.annotations.get(member),
+                Some(StatementAnnotation::Variable {
+                    auto_deref: Some(AutoDerefType::Reference(_) | AutoDerefType::Default),
+                    ..
+                })
+            ),
 
             _ => false,
         }
@@ -1118,6 +1123,54 @@ mod tests {
             "__vtable_A#(refInstanceA.__vtable^).__body^(refInstanceA)",
             "__vtable_B#(refInstanceA.refB.__vtable^).__body^(refInstanceA.refB)",
             "__vtable_C#(refInstanceA.refB.refC.__vtable^).__body^(refInstanceA.refB.refC)",
+        ]
+        "#);
+    }
+
+    #[test]
+    fn by_reference_parameters() {
+        let source = r#"
+            FUNCTION_BLOCK A
+                METHOD alpha
+                END_METHOD
+            END_FUNCTION_BLOCK
+
+            FUNCTION_BLOCK B
+                VAR_IN_OUT
+                    inOutA: A;
+                END_VAR
+
+                inOutA();
+                inOutA.alpha();
+            END_FUNCTION_BLOCK
+
+            FUNCTION main
+                VAR_IN_OUT
+                    inOutA: A;
+                END_VAR
+                VAR_INPUT {ref}
+                    refInputA: A;
+                END_VAR
+                VAR
+                    instanceA: A;
+                END_VAR
+
+                inOutA.alpha();
+                refInputA.alpha();
+                instanceA.alpha();
+            END_FUNCTION
+        "#;
+
+        insta::assert_debug_snapshot!(lower_statements(source, &["B", "main"]), @r#"
+        [
+            "// Statements in B",
+            "__vtable_A#(inOutA.__vtable^).__body^(inOutA)",
+            "__vtable_A#(inOutA.__vtable^).alpha^(A#(inOutA))",
+            "// Statements in main",
+            "A__ctor(instanceA)",
+            "__vtable_A#(inOutA.__vtable^).alpha^(A#(inOutA))",
+            "__vtable_A#(refInputA.__vtable^).alpha^(A#(refInputA))",
+            "instanceA.alpha()",
         ]
         "#);
     }
