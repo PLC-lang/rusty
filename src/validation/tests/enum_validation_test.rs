@@ -929,3 +929,31 @@ fn enum_variant_suggestion_is_qualified_when_a_variable_has_its_name() {
        │                     ^ Replace `0` with `Off`
     ");
 }
+
+#[test]
+fn enum_variant_suggestion_is_skipped_for_a_repeated_argument() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE Other : (Idle := 7); END_TYPE
+        TYPE Mode : (Off, Idle := 1); END_TYPE
+
+        FUNCTION f : DINT VAR_INPUT a : DINT; b : Mode; END_VAR END_FUNCTION
+
+        FUNCTION main : DINT
+            f(2(1));    // no note, one name cannot fit both parameters
+            f(0, 1);
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    note[E092]: Replace `1` with `Idle`
+      ┌─ <internal>:9:18
+      │
+    3 │         TYPE Mode : (Off, Idle := 1); END_TYPE
+      │              ---- see also
+      ·
+    9 │             f(0, 1);
+      │                  ^ Replace `1` with `Idle`
+    ");
+}

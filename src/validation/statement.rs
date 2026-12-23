@@ -2548,8 +2548,12 @@ fn validate_call<T: AnnotationMap>(
                     if builtins::get_builtin(pou.get_name()).is_none() {
                         validate_by_ref_argument_type(validator, context, left, right);
 
-                        // A named input is checked as an assignment to the parameter, a positional one here
-                        if is_implicit && left.is_input() {
+                        // A named input is checked as an assignment to the parameter, a positional one here.
+                        // A repeated argument such as `2(1)` fills parameters of other types, which one
+                        // variant name cannot fit.
+                        let is_repeated =
+                            || arguments.iter().filter(|it| it.get_id() == argument.get_id()).count() > 1;
+                        if is_implicit && left.is_input() && !is_repeated() {
                             validate_enum_variant_assignment(
                                 context,
                                 validator,

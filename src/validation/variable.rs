@@ -522,7 +522,25 @@ fn validate_variable<T: AnnotationMap>(
                     );
                 }
                 _ => {
-                    if let Some(rhs) = variable.initializer.as_ref() {
+                    // The evaluator binds a name by its text, but the initial value of a function's local
+                    // runs with the binding by the type of the variable, which can be no constant
+                    let binds_to_variable = |rhs: &AstNode| {
+                        matches!(
+                            context.annotations.get(rhs),
+                            Some(StatementAnnotation::Variable { constant: false, .. })
+                        )
+                    };
+                    if let Some(rhs) = variable.initializer.as_ref().filter(|rhs| binds_to_variable(rhs)) {
+                        validator.push_diagnostic(
+                            Diagnostic::new(format!(
+                                "Unresolved constant `{}` variable: `{}` is no const reference",
+                                variable.name.as_str(),
+                                validator.context.slice(&rhs.location)
+                            ))
+                            .with_error_code("E033")
+                            .with_location(rhs),
+                        );
+                    } else if let Some(rhs) = variable.initializer.as_ref() {
                         validate_enum_variant_assignment(
                             context,
                             validator,
