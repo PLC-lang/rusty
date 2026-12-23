@@ -997,6 +997,48 @@ fn switch_case_duplicate_conditions_that_are_not_integer_literals() {
 }
 
 #[test]
+fn switch_case_duplicate_character_conditions() {
+    // GIVEN case statements with CHAR and WCHAR conditions that share a value
+    // WHEN they are validated
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        FUNCTION main : DINT
+        VAR
+            res : DINT;
+            letter : CHAR;
+            wide_letter : WCHAR;
+        END_VAR
+            CASE letter OF
+                'A':    res := 1;
+                'B':    res := 2;
+                'A':    res := 3;
+            END_CASE
+
+            CASE wide_letter OF
+                "A":    res := 1;
+                "A":    res := 2;
+            END_CASE
+        END_FUNCTION
+      "#,
+    );
+
+    // THEN each character that occurs again is reported with its code
+    assert_snapshot!(&diagnostics, @r#"
+    error[E078]: Case condition 65 occurs more than once
+       ┌─ <internal>:11:17
+       │
+    11 │                 'A':    res := 3;
+       │                 ^^^ Case condition 65 occurs more than once
+
+    error[E078]: Case condition 65 occurs more than once
+       ┌─ <internal>:16:17
+       │
+    16 │                 "A":    res := 2;
+       │                 ^^^ Case condition 65 occurs more than once
+    "#);
+}
+
+#[test]
 fn switch_case_range_without_values() {
     // GIVEN case statements with a range whose start is greater than its end
     // WHEN they are validated

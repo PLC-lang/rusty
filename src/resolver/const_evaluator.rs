@@ -21,7 +21,7 @@ use crate::{
     },
     typesystem::{
         get_negated_type, integer_bits_hold, temporal_value_from_nanos, DataType, DataTypeInformation,
-        StringEncoding, BOOL_TYPE, VOID_TYPE,
+        StringEncoding, BOOL_TYPE, CHAR_TYPE, VOID_TYPE, WCHAR_TYPE,
     },
 };
 
@@ -977,7 +977,8 @@ fn evaluate_direct_access(
 
 /// Returns the value that a `CASE` selector of the type `selector_type` is compared with for `literal`, the
 /// constant value of a label or of a bound of a range: the part of the value that the type of the selector holds.
-/// A date or time literal counts in the unit of its type. Returns `None` if the literal is no such value.
+/// A date or time literal counts in the unit of its type, a character literal as its code for a `CHAR` or `WCHAR`
+/// selector. Returns `None` if the literal is no such value.
 pub fn get_case_label_value<T: AnnotationMap>(
     literal: &AstNode,
     selector_type: Option<&DataTypeInformation>,
@@ -990,6 +991,14 @@ pub fn get_case_label_value<T: AnnotationMap>(
     let nanos = match literal_value {
         AstLiteral::Integer(value) => return Some(in_selector_type(*value)),
         AstLiteral::Bool(value) => return Some(i128::from(*value)),
+        // a character counts as the generated code stores it
+        AstLiteral::String(StringValue { value, .. }) => {
+            return match selector_type?.get_name() {
+                CHAR_TYPE => value.bytes().next().map(i128::from),
+                WCHAR_TYPE => value.encode_utf16().next().map(i128::from),
+                _ => None,
+            }
+        }
         AstLiteral::Date(date) => date.value(),
         AstLiteral::DateAndTime(date_time) => date_time.value(),
         AstLiteral::TimeOfDay(time_of_day) => time_of_day.value(),
