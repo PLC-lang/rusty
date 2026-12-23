@@ -2139,11 +2139,24 @@ pub(crate) fn validate_enum_variant_assignment<T: AnnotationMap>(
     match variants.iter().find(|(_, value_lhs)| *value_lhs == value_rhs) {
         Some((variant, _)) => {
             if left_dt.get_name() != right_dt.get_name() {
+                // A variable of the same name can win over the variant, so the plain name may not give
+                // it; an inline enum has no name to write in front of the variant
+                let name = variant.get_name();
+                let is_hidden = context
+                    .qualifier
+                    .and_then(|pou| context.index.find_member_without_enum_variants(pou, name))
+                    .or_else(|| context.index.get_globals().get(&name.to_lowercase()))
+                    .is_some();
+                let is_named_type = !left_dt.get_name().starts_with("__");
+                let replacement = if is_hidden && is_named_type {
+                    format!("{}#{}", validator.get_type_name_or_slice(left_dt), variant.get_name())
+                } else {
+                    variant.get_name().to_string()
+                };
                 validator.push_diagnostic(
                     Diagnostic::new(format!(
-                        "Replace `{}` with `{}`",
+                        "Replace `{}` with `{replacement}`",
                         validator.context.slice(&right.location),
-                        variant.get_name()
                     ))
                     .with_error_code("E092")
                     .with_location(right)
@@ -3153,7 +3166,7 @@ pub fn validate_zero_diviser(
 pub(crate) mod helper {
     use std::ops::Range;
 
-    use plc_ast::ast::{AstNode, AstStatement, DirectAccessType, ReferenceAccess, ReferenceExpr};
+    use plc_ast::ast::{AstNode, AstStatement, DirectAccessType};
     use plc_ast::literals::{AstLiteral, Time};
 
     use crate::index::VariableIndexEntry;
@@ -3196,40 +3209,25 @@ pub(crate) mod helper {
             return Some(value);
         }
 
-        // Prefer the resolved entry, a bare name may also match a same-named enum variant. The entry
-        // of a struct or instance member holds the field default, not the value of that member.
-        let resolved = match context.annotations.get(right) {
-            Some(StatementAnnotation::Variable { qualified_name, constant, .. }) => context
-                .index
-                .find_fully_qualified_variable(qualified_name)
-                .filter(|it| if *constant { it.is_constant() } else { is_bare_name(right) }),
-            _ => None,
+        // Read the resolved constant, a bare name may also match a same-named enum variant. A variable
+        // holds its initial value only until the first assignment, and a member of a constant struct
+        // is annotated constant, but its entry holds the field default.
+        let element = match context.annotations.get(right) {
+            Some(StatementAnnotation::Variable { qualified_name, constant: true, .. }) => {
+                context.index.find_fully_qualified_variable(qualified_name).filter(|it| it.is_constant())?
+            }
+            Some(StatementAnnotation::Variable { .. }) => return None,
+            _ => {
+                let path = right.get_flat_reference_name().unwrap_or_default();
+                context.index.find_variable(context.qualifier, &[path])?
+            }
         };
-        let element = resolved.or_else(|| {
-            let path = right.get_flat_reference_name().unwrap_or_default();
-            context.index.find_variable(context.qualifier, &[path])
-        })?;
 
         context
             .index
             .get_const_expressions()
             .maybe_get_constant_statement(&element.initial_value)
             .and_then(AstNode::get_literal_integer_value)
-    }
-
-    /// Returns true for a name without a base, also when inheritance lowering has added the base
-    /// class members (`__base.x`) in front of it.
-    fn is_bare_name(node: &AstNode) -> bool {
-        let AstStatement::ReferenceExpr(ReferenceExpr { base, .. }) = node.get_stmt() else { return false };
-        base.as_deref().is_none_or(is_base_class_member)
-    }
-
-    fn is_base_class_member(node: &AstNode) -> bool {
-        matches!(
-            node.get_stmt(),
-            AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(member), base })
-                if member.get_location().is_internal() && base.as_deref().is_none_or(is_base_class_member)
-        )
     }
 
     pub fn get_enum_variant_values<'idx>(

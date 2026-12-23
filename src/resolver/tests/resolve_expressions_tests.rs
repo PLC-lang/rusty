@@ -7537,6 +7537,7 @@ fn bare_name_in_argument_or_assignment_binds_by_target_type() {
         FUNCTION setP : DINT VAR_INPUT p : PumpMode; END_VAR END_FUNCTION
         FUNCTION setDM : DINT VAR_INPUT d : DINT; m : FanMode; END_VAR END_FUNCTION
         FUNCTION setIO : DINT VAR_IN_OUT m : FanMode; END_VAR END_FUNCTION
+        FUNCTION setRef : DINT VAR_INPUT r : REFERENCE TO FanMode; END_VAR END_FUNCTION
         FUNCTION_BLOCK fb VAR_INPUT m : FanMode; END_VAR END_FUNCTION_BLOCK
         FUNCTION_BLOCK fb_out VAR_OUTPUT q : DINT; END_VAR END_FUNCTION_BLOCK
 
@@ -7598,6 +7599,12 @@ fn bare_name_in_argument_or_assignment_binds_by_target_type() {
             setDM(2(Idle));
         END_PROGRAM
 
+        PROGRAM reference_input
+        VAR lm : FanMode; END_VAR
+            setRef(Idle);
+            setRef(r := Idle);
+        END_PROGRAM
+
         PROGRAM fb_output
         VAR inst : fb_out; lm : FanMode; END_VAR
             inst(q := Idle);
@@ -7636,6 +7643,8 @@ fn bare_name_in_argument_or_assignment_binds_by_target_type() {
     in_out: Idle
     multiplied: Idle
     multiplied: Idle
+    reference_input: FanMode.Idle
+    reference_input: FanMode.Idle
     fb_output: FanMode.Idle
     by_reference_variables: Idle
     by_reference_variables: Idle
@@ -7653,6 +7662,7 @@ fn bare_name_in_a_structure_literal_of_a_type_initializer_keeps_the_default_bind
 
         VAR_GLOBAL
             Idle : DINT := 300;
+            b : FanMode;
         END_VAR
         ",
         id_provider.clone(),

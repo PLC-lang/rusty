@@ -656,14 +656,14 @@ fn enum_argument_is_validated_against_the_enum_variants() {
     18 │             setM(5);            // warning, not a variant
        │                  ^ Non-standard enum value `5` for `FanMode`
 
-    note[E092]: Replace `1` with `Idle`
+    note[E092]: Replace `1` with `FanMode#Idle`
        ┌─ <internal>:19:18
        │
      2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
        │              ------- see also
        ·
     19 │             setM(1);            // note, use the variant
-       │                  ^ Replace `1` with `Idle`
+       │                  ^ Replace `1` with `FanMode#Idle`
 
     warning[E091]: Value evaluated at run-time, use an enum variant from `FanMode`
        ┌─ <internal>:20:23
@@ -726,32 +726,32 @@ fn enum_check_reads_the_variable_that_the_name_binds_to() {
     );
 
     assert_snapshot!(diagnostics, @"
-    warning[E040]: Non-standard enum value `Idle` for `FanMode`
+    warning[E091]: Value evaluated at run-time, use an enum variant from `FanMode`
        ┌─ <internal>:10:23
        │
      2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
        │              ------- see also
        ·
     10 │                 lm := Idle;         // warning, the field `fb.Idle` is not a variant
-       │                       ^^^^ Non-standard enum value `Idle` for `FanMode`
+       │                       ^^^^ Value evaluated at run-time, use an enum variant from `FanMode`
 
-    warning[E040]: Non-standard enum value `Idle` for `FanMode`
+    warning[E091]: Value evaluated at run-time, use an enum variant from `FanMode`
        ┌─ <internal>:11:27
        │
      2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
        │              ------- see also
        ·
     11 │                 setM(m := Idle);    // warning, the field `fb.Idle` is not a variant
-       │                           ^^^^ Non-standard enum value `Idle` for `FanMode`
+       │                           ^^^^ Value evaluated at run-time, use an enum variant from `FanMode`
 
-    warning[E040]: Non-standard enum value `Idle` for `FanMode`
+    warning[E091]: Value evaluated at run-time, use an enum variant from `FanMode`
        ┌─ <internal>:12:22
        │
      2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
        │              ------- see also
        ·
     12 │                 setM(Idle);         // warning, the field `fb.Idle` is not a variant
-       │                      ^^^^ Non-standard enum value `Idle` for `FanMode`
+       │                      ^^^^ Value evaluated at run-time, use an enum variant from `FanMode`
     ");
 }
 
@@ -781,22 +781,160 @@ fn enum_check_reads_the_base_class_variable_that_the_name_binds_to() {
     );
 
     assert_snapshot!(diagnostics, @"
-    warning[E040]: Non-standard enum value `Idle` for `FanMode`
+    warning[E091]: Value evaluated at run-time, use an enum variant from `FanMode`
        ┌─ <internal>:10:19
        │
      2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
        │              ------- see also
        ·
     10 │             lm := Idle;     // warning, the field `base.Idle` is not a variant
-       │                   ^^^^ Non-standard enum value `Idle` for `FanMode`
+       │                   ^^^^ Value evaluated at run-time, use an enum variant from `FanMode`
 
-    warning[E040]: Non-standard enum value `Idle` for `FanMode`
+    warning[E091]: Value evaluated at run-time, use an enum variant from `FanMode`
        ┌─ <internal>:16:23
        │
      2 │         TYPE FanMode : (Off, Idle, Full); END_TYPE
        │              ------- see also
        ·
     16 │                 lm := Idle; // warning, the field `base.Idle` is not a variant
-       │                       ^^^^ Non-standard enum value `Idle` for `FanMode`
+       │                       ^^^^ Value evaluated at run-time, use an enum variant from `FanMode`
+    ");
+}
+
+#[test]
+fn enum_check_reports_a_variable_as_a_run_time_value() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE Mode : (Off, Idle); END_TYPE
+
+        FUNCTION setMode : DINT VAR_INPUT m : Mode; END_VAR END_FUNCTION
+
+        FUNCTION_BLOCK fb VAR_INPUT Idle : DINT := 1; END_VAR END_FUNCTION_BLOCK
+
+        TYPE S : STRUCT Idle : DINT := 1; END_STRUCT END_TYPE
+
+        VAR_GLOBAL CONSTANT
+            gcs : S := (Idle := 0);
+        END_VAR
+
+        FUNCTION main : DINT
+        VAR x : DINT := 0; m : Mode; inst : fb; END_VAR
+            x := 99;
+            setMode(x);
+            setMode(m := x);
+            m := x;
+            setMode(inst.Idle);
+            setMode(gcs.Idle);
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    warning[E091]: Value evaluated at run-time, use an enum variant from `Mode`
+       ┌─ <internal>:17:21
+       │
+     2 │         TYPE Mode : (Off, Idle); END_TYPE
+       │              ---- see also
+       ·
+    17 │             setMode(x);
+       │                     ^ Value evaluated at run-time, use an enum variant from `Mode`
+
+    warning[E091]: Value evaluated at run-time, use an enum variant from `Mode`
+       ┌─ <internal>:18:26
+       │
+     2 │         TYPE Mode : (Off, Idle); END_TYPE
+       │              ---- see also
+       ·
+    18 │             setMode(m := x);
+       │                          ^ Value evaluated at run-time, use an enum variant from `Mode`
+
+    warning[E091]: Value evaluated at run-time, use an enum variant from `Mode`
+       ┌─ <internal>:19:18
+       │
+     2 │         TYPE Mode : (Off, Idle); END_TYPE
+       │              ---- see also
+       ·
+    19 │             m := x;
+       │                  ^ Value evaluated at run-time, use an enum variant from `Mode`
+
+    warning[E091]: Value evaluated at run-time, use an enum variant from `Mode`
+       ┌─ <internal>:20:21
+       │
+     2 │         TYPE Mode : (Off, Idle); END_TYPE
+       │              ---- see also
+       ·
+    20 │             setMode(inst.Idle);
+       │                     ^^^^^^^^^ Value evaluated at run-time, use an enum variant from `Mode`
+
+    warning[E091]: Value evaluated at run-time, use an enum variant from `Mode`
+       ┌─ <internal>:21:21
+       │
+     2 │         TYPE Mode : (Off, Idle); END_TYPE
+       │              ---- see also
+       ·
+    21 │             setMode(gcs.Idle);
+       │                     ^^^^^^^^ Value evaluated at run-time, use an enum variant from `Mode`
+    ");
+}
+
+#[test]
+fn enum_variant_suggestion_is_qualified_when_a_variable_has_its_name() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE Mode : (Off, Idle, Full); END_TYPE
+
+        VAR_GLOBAL
+            Full : Mode := Mode#Off;
+        END_VAR
+
+        FUNCTION setMode : DINT VAR_INPUT m : Mode; END_VAR END_FUNCTION
+        FUNCTION setInline : DINT VAR_INPUT c : (red, green); END_VAR END_FUNCTION
+
+        FUNCTION main : DINT
+        VAR Idle : DINT := 42; red : DINT := 5; END_VAR
+            setMode(1);     // a local has the name
+            setMode(2);     // a global has the name
+            setMode(0);
+            setInline(0);   // the inline enum has no name to write
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    note[E092]: Replace `1` with `Mode#Idle`
+       ┌─ <internal>:13:21
+       │
+     2 │         TYPE Mode : (Off, Idle, Full); END_TYPE
+       │              ---- see also
+       ·
+    13 │             setMode(1);     // a local has the name
+       │                     ^ Replace `1` with `Mode#Idle`
+
+    note[E092]: Replace `2` with `Mode#Full`
+       ┌─ <internal>:14:21
+       │
+     2 │         TYPE Mode : (Off, Idle, Full); END_TYPE
+       │              ---- see also
+       ·
+    14 │             setMode(2);     // a global has the name
+       │                     ^ Replace `2` with `Mode#Full`
+
+    note[E092]: Replace `0` with `Off`
+       ┌─ <internal>:15:21
+       │
+     2 │         TYPE Mode : (Off, Idle, Full); END_TYPE
+       │              ---- see also
+       ·
+    15 │             setMode(0);
+       │                     ^ Replace `0` with `Off`
+
+    note[E092]: Replace `0` with `red`
+       ┌─ <internal>:16:23
+       │
+     9 │         FUNCTION setInline : DINT VAR_INPUT c : (red, green); END_VAR END_FUNCTION
+       │                                                 ------------ see also
+       ·
+    16 │             setInline(0);   // the inline enum has no name to write
+       │                       ^ Replace `0` with `red`
     ");
 }

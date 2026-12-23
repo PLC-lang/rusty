@@ -74,23 +74,23 @@ note[E092]: Replace `red` with `Idle`
 29 │                 localState := red;      // Color.Red  == 0 == State.Idle
    │                               ^^^ Replace `red` with `Idle`
 
-note[E092]: Replace `validReferenceForEnum` with `red`
+warning[E091]: Value evaluated at run-time, use an enum variant from `(red := 0, green := 1, blue := 2)`
    ┌─ <internal>:31:26
    │
  8 │                     color       : (red := 0, green := 1, blue := 2);
    │                                   --------------------------------- see also
    ·
 31 │                 color := validReferenceForEnum; // We still want an error here, because no const-expr
-   │                          ^^^^^^^^^^^^^^^^^^^^^ Replace `validReferenceForEnum` with `red`
+   │                          ^^^^^^^^^^^^^^^^^^^^^ Value evaluated at run-time, use an enum variant from `(red := 0, green := 1, blue := 2)`
 
-note[E092]: Replace `validReferenceForEnum` with `Idle`
+warning[E091]: Value evaluated at run-time, use an enum variant from `State`
    ┌─ <internal>:32:31
    │
  2 │         TYPE State : (Idle := 0, Working := 100); END_TYPE
    │              ----- see also
    ·
 32 │                 localState := validReferenceForEnum;
-   │                               ^^^^^^^^^^^^^^^^^^^^^ Replace `validReferenceForEnum` with `Idle`
+   │                               ^^^^^^^^^^^^^^^^^^^^^ Value evaluated at run-time, use an enum variant from `State`
 
 warning[E040]: Non-standard enum value `99` for `(red := 0, green := 1, blue := 2)`
    ┌─ <internal>:38:26
@@ -110,14 +110,14 @@ warning[E040]: Non-standard enum value `State.Working` for `(red := 0, green := 
 39 │                 color := State.Working;
    │                          ^^^^^^^^^^^^^ Non-standard enum value `State.Working` for `(red := 0, green := 1, blue := 2)`
 
-warning[E040]: Non-standard enum value `invalidReferenceForEnum` for `(red := 0, green := 1, blue := 2)`
+warning[E091]: Value evaluated at run-time, use an enum variant from `(red := 0, green := 1, blue := 2)`
    ┌─ <internal>:40:26
    │
  8 │                     color       : (red := 0, green := 1, blue := 2);
    │                                   --------------------------------- see also
    ·
 40 │                 color := invalidReferenceForEnum;
-   │                          ^^^^^^^^^^^^^^^^^^^^^^^ Non-standard enum value `invalidReferenceForEnum` for `(red := 0, green := 1, blue := 2)`
+   │                          ^^^^^^^^^^^^^^^^^^^^^^^ Value evaluated at run-time, use an enum variant from `(red := 0, green := 1, blue := 2)`
 
 warning[E091]: Value evaluated at run-time, use an enum variant from `(red := 0, green := 1, blue := 2)`
    ┌─ <internal>:41:26
@@ -155,11 +155,11 @@ warning[E040]: Non-standard enum value `blue` for `State`
 45 │                 localState := blue;
    │                               ^^^^ Non-standard enum value `blue` for `State`
 
-warning[E040]: Non-standard enum value `invalidReferenceForEnum` for `State`
+warning[E091]: Value evaluated at run-time, use an enum variant from `State`
    ┌─ <internal>:46:31
    │
  2 │         TYPE State : (Idle := 0, Working := 100); END_TYPE
    │              ----- see also
    ·
 46 │                 localState := invalidReferenceForEnum;
-   │                               ^^^^^^^^^^^^^^^^^^^^^^^ Non-standard enum value `invalidReferenceForEnum` for `State`
+   │                               ^^^^^^^^^^^^^^^^^^^^^^^ Value evaluated at run-time, use an enum variant from `State`

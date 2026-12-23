@@ -1489,7 +1489,7 @@ impl<'i> TypeAnnotator<'i> {
             if let Some((initializer, name)) =
                 user_data_type.initializer.as_ref().zip(user_data_type.data_type.get_name())
             {
-                self.visit_statement(ctx, initializer);
+                self.visit_statement(&ctx.enter_assigned_value(), initializer);
 
                 // Update the type-hint for the initializer
                 if let Some(right_type) = self.index.find_effective_type_by_name(name) {
@@ -3021,9 +3021,10 @@ impl<'i> TypeAnnotator<'i> {
         }
     }
 
-    /// Binds a positional argument by the type of its parameter, see `bind_bare_name_by_target_type`.
-    /// Only by-value inputs take part; in-out and output parameters need a variable. The parameters of
-    /// a generic function's monomorph keep the binding that the generic call was resolved with.
+    /// Binds an argument by the type of its parameter, see `bind_bare_name_by_target_type`. Only
+    /// by-value inputs take part; in-out, output and `REFERENCE TO` parameters need a variable. The
+    /// parameters of a generic function's monomorph keep the binding that the generic call was
+    /// resolved with.
     fn bind_argument_by_parameter_type(
         &mut self,
         caller: Option<&str>,
@@ -3036,14 +3037,15 @@ impl<'i> TypeAnnotator<'i> {
         }
 
         let index = self.index;
-        if let Some(target) = index.find_effective_type_by_name(parameter.get_type_name()) {
+        let Some(target) = index.find_effective_type_by_name(parameter.get_type_name()) else { return };
+        if !target.get_type_information().is_auto_deref() {
             self.bind_bare_name_by_target_type(caller, target, argument);
         }
     }
 
-    /// Binds the right side of an assignment statement or a named argument by the type of its left side,
-    /// see `bind_bare_name_by_target_type`. Only a named argument to a by-value input of a POU that is
-    /// not generic is bound again, as for positional arguments.
+    /// Binds the right side of an assignment statement by the type of its left side, see
+    /// `bind_bare_name_by_target_type`. A named argument is bound by its parameter, as a positional one,
+    /// unless the POU is generic.
     fn bind_assigned_value_by_target_type(
         &mut self,
         ctx: &VisitorContext,
@@ -3055,14 +3057,17 @@ impl<'i> TypeAnnotator<'i> {
             is_generic_monomorph(self.index, callee)
                 || self.index.find_pou(callee).is_some_and(|it| it.is_generic())
         };
-        let is_input_by_value = matches!(
-            self.annotation_map.get(left),
-            Some(StatementAnnotation::Variable {
-                argument_type: ArgumentType::ByVal(VariableType::Input),
-                ..
-            })
-        );
-        if is_named_argument && (!is_input_by_value || ctx.lhs.is_some_and(is_generic_callee)) {
+        if is_named_argument {
+            let index = self.index;
+            let parameter = match self.annotation_map.get(left) {
+                Some(StatementAnnotation::Variable { qualified_name, .. }) => {
+                    index.find_fully_qualified_variable(qualified_name)
+                }
+                _ => None,
+            };
+            if let Some(parameter) = parameter.filter(|_| !ctx.lhs.is_some_and(is_generic_callee)) {
+                self.bind_argument_by_parameter_type(ctx.pou, parameter, right);
+            }
             return;
         }
 
