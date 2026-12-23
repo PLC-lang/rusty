@@ -362,6 +362,28 @@ impl Diagnostic {
             .with_location(location)
     }
 
+    pub fn invalid_interface_comparison<T>(left: &str, right: &str, location: T) -> Diagnostic
+    where
+        T: Into<SourceLocation>,
+    {
+        Diagnostic::new(format!(
+            "Invalid comparison: '{left}' cannot be compared with '{right}'; an interface can only be compared with an interface of the same type or with 0"
+        ))
+        .with_error_code("E167")
+        .with_location(location)
+    }
+
+    pub fn invalid_interface_comparison_operator<T>(operator: &str, location: T) -> Diagnostic
+    where
+        T: Into<SourceLocation>,
+    {
+        Diagnostic::new(format!(
+            "Invalid comparison: operator `{operator}` is not defined for interfaces; use `=` or `<>`"
+        ))
+        .with_error_code("E167")
+        .with_location(location)
+    }
+
     pub fn cannot_generate_initializer<T>(variable_name: &str, location: T) -> Diagnostic
     where
         T: Into<SourceLocation>,
