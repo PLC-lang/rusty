@@ -29,6 +29,8 @@ END_FUNCTION_BLOCK
 
 The members of the base are members of the derived block, but the body is not. A call to the derived block runs its own body only. Write `SUPER^();` in that body to run the body of the base as well.
 
+The parameters of the base are parameters of the derived block too. A call by position gives the parameters of the base first, in the order of their declaration, and then the parameters that the derived block adds.
+
 
 ## Dispatch
 

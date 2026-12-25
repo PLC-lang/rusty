@@ -1419,9 +1419,9 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
             let target_type_info = self.index.find_elementary_pointer_type(&hint.information);
 
             if target_type_info.is_vla() {
-                // XXX: Calling `cast_if_needed` will result in an `alloca` call for EVERY function call.
-                // LLVM might be able to optimize it away but ideally we find a solution for this at some
-                // point? For a more in-depth description see the `pass` function in `vla_adr.rs`
+                // XXX: Calling `cast_if_needed` allocates stack slots in the entry block for EVERY call
+                // site. LLVM might be able to optimize them away but ideally we find a solution for this at
+                // some point? For a more in-depth description see the `pass` function in `vla_adr.rs`
                 return cast_if_needed!(
                     self,
                     hint,
@@ -1762,7 +1762,20 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
                     }
                 } else {
                     let address = self.generate_lvalue(expression)?;
-                    self.generate_variable_length_array_argument(expression, address)?
+                    let argument = self.generate_variable_length_array_argument(expression, address)?;
+
+                    // the instance keeps the address of a struct that was built for the argument, so each
+                    // call needs a struct of its own
+                    if argument == address.as_basic_value_enum() {
+                        argument
+                    } else {
+                        let struct_type = self.llvm_index.get_associated_type(inner_type_name)?;
+                        let struct_value =
+                            builder.build_load(struct_type, argument.into_pointer_value(), "")?;
+                        let call_struct = builder.build_alloca(struct_type, "vla_call_struct")?;
+                        builder.build_store(call_struct, struct_value)?;
+                        call_struct.as_basic_value_enum()
+                    }
                 };
                 builder.build_store(pointer_to_param, generated_exp)?;
             } else {
@@ -3289,19 +3302,14 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
     fn generate_element_pointer_for_vla(
         &self,
         reference: ExpressionValue<'ink>,
-        reference_annotation: &StatementAnnotation,
+        reference_type: &DataType,
         access: &AstNode,
     ) -> Result<PointerValue<'ink>, CodegenError> {
         let builder = &self.llvm.builder;
 
-        let StatementAnnotation::Variable { resulting_type: reference_type, .. } = reference_annotation
-        else {
-            unreachable!();
-        };
-
         let struct_ptr = reference.get_basic_value_enum().into_pointer_value();
 
-        let type_ = self.index.get_type_information_or_void(reference_type);
+        let type_ = reference_type.get_type_information();
         let vla_struct_type = self.llvm_index.get_associated_type(type_.get_name())?;
 
         let arr_ptr_gep =
@@ -3434,10 +3442,11 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
 
             // `base[idx]`
             (ReferenceAccess::Index(array_idx), Some(base)) => {
-                if self.annotations.get_type_or_void(base, self.index).is_vla() {
+                let base_type = self.annotations.get_type_or_void(base, self.index);
+                if base_type.is_vla() {
                     let value = self.generate_element_pointer_for_vla(
                         self.generate_expression_value(base)?,
-                        self.annotations.get(base).expect(""),
+                        base_type,
                         array_idx.as_ref(),
                     )?;
                     let pointee = {

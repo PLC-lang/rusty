@@ -198,7 +198,9 @@ fn declare() {
 /// with their fields populated. Therefore, whenever we encounter such situations we first stack-allocate
 /// a struct then pass (1) the array's address and (2) an array consisting of the dimensions'
 /// {start,end}-offset.
-/// XXX: It would be ideal to only stack allocate once instead of allocating with every POU call
+/// The struct is allocated in the entry block of the caller, so a call of a function in a loop uses the
+/// same stack slots for all iterations.
+/// XXX: It would be ideal to share the stack slots between the call sites of a POU
 #[test]
 fn pass() {
     let src = "

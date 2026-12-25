@@ -127,7 +127,9 @@ The second argument of the two functions is the number of the dimension. They ac
 warning[E047]: Variable Length Arrays are always by-ref, even when declared in a by-value block
 ```
 
-A [method](methods-and-properties.md) takes such a parameter in a `VAR_INPUT {ref}`, `VAR_OUTPUT`, or `VAR_IN_OUT` block. A [function block](function-blocks.md) takes one in a `VAR_IN_OUT` block only, and its methods and actions can read the parameter until the POU that made the call returns. A variable, a parameter of a program, and a member of a struct cannot have this form:
+The argument is an array with the same element type and the same number of dimensions as the parameter. An element type that is written out in both places, such as `STRING[255]`, is the same type when both declarations agree. A function can also pass its own parameter of this kind on to another function, method, or function block.
+
+A [method](methods-and-properties.md) takes such a parameter in a `VAR_INPUT {ref}`, `VAR_OUTPUT`, or `VAR_IN_OUT` block. A [function block](function-blocks.md) takes one in a `VAR_IN_OUT` block only, and its methods and actions can read the parameter until the POU that made the call returns. A variable, a parameter of a program, a member of a struct, an element of an array, and the result of a function cannot have this form:
 
 ```
 error[E044]: Variable Length Arrays are not allowed to be defined as members of a struct

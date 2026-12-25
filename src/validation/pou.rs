@@ -13,6 +13,8 @@ use super::{
 use crate::resolver::{AnnotationMap, StatementAnnotation};
 
 pub fn visit_pou<T: AnnotationMap>(validator: &mut Validator, pou: &Pou, context: &ValidationContext<'_, T>) {
+    validate_return_type(validator, pou, context);
+
     if !pou.linkage.is_external_or_included() && !pou.kind.is_generated() {
         validate_pou(validator, pou);
         validate_interface_impl(validator, context, pou);
@@ -324,6 +326,24 @@ fn validate_pou(validator: &mut Validator, pou: &Pou) {
     }
 }
 
+/// A Variable Length Array borrows the array of a caller, so a POU cannot return one.
+fn validate_return_type<T: AnnotationMap>(
+    validator: &mut Validator,
+    pou: &Pou,
+    context: &ValidationContext<'_, T>,
+) {
+    let Some(return_type) = &pou.return_type else { return };
+    let Some(type_name) = return_type.get_name() else { return };
+
+    if context.index.get_type_information_or_void(type_name).is_vla() {
+        validator.push_diagnostic(
+            Diagnostic::new("Variable Length Arrays are not allowed to be defined as a return type")
+                .with_error_code("E044")
+                .with_location(return_type.get_location()),
+        );
+    }
+}
+
 fn validate_class(validator: &mut Validator, pou: &Pou) {
     // var in/out/inout blocks are not allowed inside of class declaration
     // TODO: This should be on each block
@@ -365,6 +385,7 @@ pub fn visit_interface<T: AnnotationMap>(
         }
     });
     validate_methods_overrides(validator, context, interface.id, name, location);
+    interface.methods.iter().for_each(|method| validate_return_type(validator, method, context));
     property::validate_properties_in_interfaces(validator, context, interface);
 }
 
@@ -375,7 +396,7 @@ pub(super) mod signature_validation {
 
     use crate::{
         index::{Index, PouIndexEntry},
-        typesystem::{DataType, DataTypeInformation},
+        typesystem::{DataType, DataTypeInformation, InternalType, StructSource},
     };
 
     pub fn validate_method_signature(
@@ -605,6 +626,27 @@ pub(super) mod signature_validation {
                 (DataTypeInformation::String { .. }, DataTypeInformation::String { .. }) => {
                     self.validate_string_types(l_type_info, r_type_info)
                 }
+                (
+                    DataTypeInformation::Struct {
+                        source:
+                            StructSource::Internal(InternalType::VariableLengthArray {
+                                inner_type_name: l_inner,
+                                ndims: l_dims,
+                            }),
+                        ..
+                    },
+                    DataTypeInformation::Struct {
+                        source:
+                            StructSource::Internal(InternalType::VariableLengthArray {
+                                inner_type_name: r_inner,
+                                ndims: r_dims,
+                            }),
+                        ..
+                    },
+                ) if l_dims == r_dims => self.validate_types(
+                    context.index.get_effective_type_or_void_by_name(l_inner),
+                    context.index.get_effective_type_or_void_by_name(r_inner),
+                ),
                 (
                     DataTypeInformation::SubRange { sub_range: _l_range, .. },
                     DataTypeInformation::SubRange { sub_range: _r_range, .. },

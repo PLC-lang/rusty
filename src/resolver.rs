@@ -418,11 +418,13 @@ impl TypeAnnotator<'_> {
                 if let Some((key, candidate)) = self.get_generic_candidate(type_name, argument) {
                     generics_candidates.entry(key.to_string()).or_default().push(candidate.to_string());
                 } else {
+                    let (declaring_pou, depth) =
+                        TypeAnnotator::find_declaring_pou_and_depth(self.index, pou_name, parameter);
                     self.annotate_argument(
-                        pou_name,
+                        declaring_pou,
                         argument,
                         type_name,
-                        0,
+                        depth,
                         parameter.get_location_in_parent() as usize,
                     );
                 }
@@ -519,8 +521,15 @@ impl TypeAnnotator<'_> {
                 }
 
                 None => {
-                    let candidate =
-                        (argument, parameter_type_name.to_string(), parameter.get_location_in_parent());
+                    let (declaring_pou, depth) =
+                        TypeAnnotator::find_declaring_pou_and_depth(self.index, pou_name, parameter);
+                    let candidate = (
+                        argument,
+                        parameter_type_name.to_string(),
+                        parameter.get_location_in_parent(),
+                        declaring_pou.to_string(),
+                        depth,
+                    );
                     positional_candidates.push(candidate);
                 }
             }
@@ -537,12 +546,14 @@ impl TypeAnnotator<'_> {
                 }
 
                 let type_name = self.get_vararg_type_name(argument, vararg);
-                positional_candidates.push((argument, type_name, vararg.get_location_in_parent()));
+                let candidate =
+                    (argument, type_name, vararg.get_location_in_parent(), pou_name.to_string(), 0);
+                positional_candidates.push(candidate);
             }
         }
 
-        for (argument, type_name, position) in positional_candidates {
-            self.annotate_argument(pou_name, argument, &type_name, 0, position as usize);
+        for (argument, type_name, position, declaring_pou, depth) in positional_candidates {
+            self.annotate_argument(&declaring_pou, argument, &type_name, depth, position as usize);
         }
 
         generic_candidates
@@ -609,6 +620,18 @@ impl TypeAnnotator<'_> {
         };
 
         type_name.to_string()
+    }
+
+    /// Returns the POU that declares the given parameter of `pou`, which is a base of `pou` for an
+    /// inherited parameter, along with the inheritance depth between the two.
+    fn find_declaring_pou_and_depth<'a>(
+        index: &'a Index,
+        pou: &'a str,
+        parameter: &VariableIndexEntry,
+    ) -> (&'a str, usize) {
+        TypeAnnotator::find_pou_member_and_depth(index, pou, parameter.get_name())
+            .and_then(|(member, depth)| member.get_qualifier().zip(Some(depth)))
+            .unwrap_or((pou, 0))
     }
 
     /// Finds a member in the specified POU, traversing the inheritance chain if necessary. Returns the
@@ -2062,9 +2085,14 @@ impl<'i> TypeAnnotator<'i> {
                 let ctx = ctx.with_qualifier(name);
                 variables.iter().for_each(|v| self.visit_variable(&ctx, v))
             }
-            DataType::ArrayType { referenced_type, bounds, .. } => {
+            DataType::ArrayType { referenced_type, bounds, is_variable_length, name } => {
                 self.visit_statement(ctx, bounds);
-                self.visit_data_type_declaration(ctx, referenced_type)
+                self.visit_data_type_declaration(ctx, referenced_type);
+
+                // the struct of a variable length array has members that the declaration does not show
+                if let Some(name) = name.as_deref().filter(|_| *is_variable_length) {
+                    self.dependencies.extend(self.get_datatype_dependencies(name, FxIndexSet::default()));
+                }
             }
             DataType::VarArgs { referenced_type: Some(referenced_type), .. } => {
                 self.visit_data_type_declaration(ctx, referenced_type.as_ref())

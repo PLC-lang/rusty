@@ -149,18 +149,31 @@ The caller allocates the VLA struct on its stack when a fixed-array argument has
 The same call with `small` stores `[i32 0, i32 2]`. The callee only ever sees the struct, so `sum` compiles once and runs on both arrays.
 
 > [!NOTE]
-> **Developer note.** Every call allocates a fresh struct, and the value is copied once more into a second stack slot before the call (`%vla_struct` then `%vla_struct_ptr`). A loop that calls `sum` a thousand times performs a thousand allocations; the optimizer removes most of them. Without optimization (`-Onone`) each allocation stays until the caller returns, so a loop with some hundred thousand such calls exhausts the stack. The wrap is done by the argument generator, for the arguments of functions and methods and for the `VAR_IN_OUT` of a function block.
+> **Developer note.** Each call site has two stack slots: the struct is built in the first (`%vla_struct`) and copied to the second (`%vla_struct_ptr`), whose address the callee gets. Both slots are allocated in the entry block of the caller, so a call of a function or a method in a loop uses the same slots in every iteration, also without optimization (`-Onone`). The body of `main` is one block, which is why the `alloca` instructions of the example stand next to the call. The wrap is done by the argument generator, for the arguments of functions and methods and for the `VAR_IN_OUT` of a function block.
 
-A call of a function block builds the struct in the same way. It has no parameter to pass, so it stores the address of the struct in the `VAR_IN_OUT` member of the instance before the call. For an instance `f` of a function block `fb` whose only parameter is `a: ARRAY[*] OF DINT`, the call `f(arr)` ends with:
+An argument that is a VLA parameter of the caller already has a struct. The caller passes the address it got on to the callee, so the callee sees the bounds and the elements of the original array, and the struct stays in the frame of the POU that built it. For a function `forward` with the parameter `values: ARRAY[*] OF DINT`, the call `sum(values)` is:
+
+```llvm
+  %deref = load ptr, ptr %values, align 8
+  %call = call i32 @sum(ptr %deref)
+```
+
+The structs `__forward_values` and `__sum_values` are two types with the same layout, because validation accepts the call only when the element type and the dimension count agree. The dereferenced pointer to a VLA (`target^` with `target: POINTER TO ARRAY[*] OF DINT`) is passed on in the same way.
+
+A call of a function block builds the struct in the same way. It has no parameter to pass, so it stores the address of a struct in the `VAR_IN_OUT` member of the instance before the call. The instance keeps that address after the call, so the struct cannot be in a slot that the next run of the same call statement fills again: the call copies it to a third slot that it allocates at the position of the call. For an instance `f` of a function block `fb` whose only parameter is `a: ARRAY[*] OF DINT`, the call `f(arr)` ends with:
 
 ```llvm
   %0 = getelementptr inbounds %fb, ptr %f, i32 0, i32 1
   ...
-  store ptr %vla_struct_ptr, ptr %0, align 8
+  %vla_call_struct = alloca %__fb_a, align 8
+  store %__fb_a %2, ptr %vla_call_struct, align 8
+  store ptr %vla_call_struct, ptr %0, align 8
   call void @fb(ptr %f)
 ```
 
-The struct is in the stack frame of the caller. A method or an action that reads the parameter after that caller has returned reads a pointer that is no longer valid, also when the array itself still exists.
+Two instances that one call statement binds to two arrays, such as `readers[i](values := rows[i])` in a loop, thus keep their own array. The cost is stack: without optimization each run of such a call statement takes one more struct until the caller returns.
+
+The struct is in the stack frame of the caller. A method or an action that reads the parameter after that caller has returned reads a pointer that is no longer valid, also when the array itself still exists. A forwarded VLA is the exception in the good direction: `SUPER^(values := values)` in the body of a child stores the address that the child got, so the member still points to the struct of the original caller when the child body has returned.
 
 ### Element access
 
@@ -210,12 +223,18 @@ No bounds check is generated for an element access; an index outside the passed 
 
 ## Validation
 
-The validator keeps VLAs to the places where a struct of caller-owned storage makes sense. A VLA is accepted as `VAR_INPUT {ref}`, `VAR_OUTPUT`, or `VAR_IN_OUT` of a function or method, and as `VAR_IN_OUT` of a function block. Every other block of a function, a method, or a function block is rejected with E044, `Variable Length Arrays are not allowed to be defined as Local variables inside a Function`. E044 also rejects a VLA in a program, a global VLA, and a VLA that is a member of a struct. A by-value `VAR_INPUT` without `{ref}` in a function is only the warning E047, `Variable Length Arrays are always by-ref, even when declared in a by-value block`; the parameter is still passed as a pointer to the struct.
+The validator keeps VLAs to the places where a struct of caller-owned storage makes sense. A VLA is accepted as `VAR_INPUT {ref}`, `VAR_OUTPUT`, or `VAR_IN_OUT` of a function or method, and as `VAR_IN_OUT` of a function block. Every other block of a function, a method, or a function block is rejected with E044, `Variable Length Arrays are not allowed to be defined as Local variables inside a Function`. E044 also rejects a VLA in a program, a global VLA, a VLA that is a member of a struct, a VLA that is the element type of an array, and a VLA that is the return type of a function or method. A by-value `VAR_INPUT` without `{ref}` in a function is only the warning E047, `Variable Length Arrays are always by-ref, even when declared in a by-value block`; the parameter is still passed as a pointer to the struct.
+
+A named type such as `TYPE AnyLength: ARRAY[*] OF DINT; END_TYPE` is a VLA wherever it is used, so the same rules apply to a variable of that type. The resolver lists the helper types of a named VLA type as dependencies of the unit, because no variable declaration leads to them when no parameter uses the type.
+
+A pointer to a VLA (`POINTER TO ARRAY[*] OF DINT`, `REF_TO ARRAY[*] OF DINT`) points to the struct, not to the array. The dereferenced pointer is a VLA: `target^[i]` and `UPPER_BOUND(target^, 1)` read through the struct, and `sum(target^)` passes it on. The pointer has the lifetime of the struct it points to.
 
 > [!WARNING]
-> The validator does not report every other form yet. A VLA as the return type of a function, as the element type of an array, as the target of a pointer, and as a named type of its own gets no diagnostic. These forms fail in codegen, or compile to code that is not usable.
+> A pointer to a VLA is only partly validated. `target := ADR(values)` binds it without a check, and `target := REF(values)` gets the warning E090 (`Pointers REF_TO ARRAY[*] OF DINT and __sum_values have different types` for the parameter `values` of `sum`), because the two VLA types have two names. The address of a fixed array is accepted in the same way, although no struct exists for it, and a bound read through such a pointer returns a random value. A `REFERENCE TO ARRAY[*]` can be declared but not bound: `r REF= values` is an invalid assignment (E037).
 
-At a call, the argument must match the parameter in element type and dimension count. `sum(ints)` with an `INT` array and `sum(grid)` with a two-dimensional array are invalid assignments (E037), reported with the array types in the message. Inside a body, a VLA cannot be assigned to another VLA (E037).
+At a call, the argument is a fixed array or a VLA parameter of the caller, and it must match the parameter in element type and dimension count. The two element types are declared in two places and can have two names, such as `__main_names_` and `__MyFunc_Elements_` for two inline `STRING[255]`, so the validator compares their representation: aliases and subranges count as their base type, two strings agree in encoding and length, two arrays in bounds and element type, and two pointers in their target type. Every other pair must be the same type. `sum(ints)` with an `INT` array, `sum(grid)` with a two-dimensional array, and an `ARRAY[0..1] OF STRING[10]` for an `ARRAY[*] OF STRING[255]` are invalid assignments (E037), reported with the array types in the message. Inside a body, a VLA cannot be assigned to another VLA or to a fixed array (E037).
+
+The same two-names situation exists between the declarations of one method: an interface, a base, and a child each give an inline `ARRAY[*] OF DINT` parameter a type of its own. The signature check for overrides and implementations (E112) therefore compares two VLA types by dimension count and element type.
 
 An access must use as many indices as the VLA has dimensions (E045), and a literal dimension passed to `LOWER_BOUND` or `UPPER_BOUND` must be between one and the dimension count (E046). A fixed array passed to a bound function fails the generic constraint and is reported against the placeholder type as `cannot assign 'ARRAY[0..2] OF DINT' to 'VARIABLE LENGTH ARRAY'` (E037).
 
