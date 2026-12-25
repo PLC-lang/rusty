@@ -1404,6 +1404,16 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
         };
 
         // ...wrap it into a fat pointer when the parameter is a variable length array
+        self.generate_variable_length_array_argument(argument, value)
+    }
+
+    /// Returns a pointer to a fat pointer of the array at `address` when the parameter of `argument`
+    /// is a variable length array, otherwise `address` as it is
+    fn generate_variable_length_array_argument(
+        &self,
+        argument: &AstNode,
+        address: PointerValue<'ink>,
+    ) -> Result<BasicValueEnum<'ink>, CodegenError> {
         if let Some(hint) = self.annotations.get_type_hint(argument, self.index) {
             let actual_type = self.annotations.get_type_or_void(argument, self.index);
             let target_type_info = self.index.find_elementary_pointer_type(&hint.information);
@@ -1416,15 +1426,15 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
                     self,
                     hint,
                     actual_type,
-                    value.into(),
+                    address.into(),
                     self.annotations.get(argument)
                 );
             };
         }
 
-        // ...otherwise the element pointer is passed as is: with opaque pointers a cast between
-        // pointer types is a no-op, and a cast to the value type is invalid
-        Ok(value.into())
+        // with opaque pointers a cast between pointer types is a no-op, and a cast to the value
+        // type is invalid
+        Ok(address.into())
     }
 
     pub fn generate_variadic_arguments_list(
@@ -1751,7 +1761,8 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
                         }
                     }
                 } else {
-                    self.generate_lvalue(expression)?.as_basic_value_enum()
+                    let address = self.generate_lvalue(expression)?;
+                    self.generate_variable_length_array_argument(expression, address)?
                 };
                 builder.build_store(pointer_to_param, generated_exp)?;
             } else {

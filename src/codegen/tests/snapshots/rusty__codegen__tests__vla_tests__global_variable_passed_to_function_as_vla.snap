@@ -35,7 +35,6 @@ define i32 @main() {
 entry:
   %main = alloca i32, align [filtered]
   store i32 0, ptr %main, align [filtered]
-  %auto_deref = load [2 x i16], ptr @arr, align [filtered]
   %vla_struct = alloca %__foo_vla, align [filtered]
   %vla_array_gep = getelementptr inbounds nuw %__foo_vla, ptr %vla_struct, i32 0, i32 0
   %vla_dimensions_gep = getelementptr inbounds nuw %__foo_vla, ptr %vla_struct, i32 0, i32 1
