@@ -9,14 +9,15 @@ use crate::{
         CodegenError, LlvmTypedIndex,
     },
     index::{ImplementationIndexEntry, Index},
-    resolver::{AnnotationMap, AstAnnotations, StatementAnnotation},
+    resolver::{const_evaluator, AnnotationMap, AstAnnotations, StatementAnnotation},
     typesystem::DataTypeInformation,
 };
 use inkwell::{
     basic_block::BasicBlock,
     builder::Builder,
     context::Context,
-    values::{FunctionValue, PointerValue},
+    types::IntType,
+    values::{FunctionValue, IntValue, PointerValue},
 };
 use plc_ast::{
     ast::{
@@ -476,7 +477,7 @@ impl<'a, 'b> StatementCodeGenerator<'a, 'b> {
         let exp_gen = self.create_expr_generator(llvm_index);
         // The selector load and the switch below share the selector's location
         self.register_debug_location(&stmt.selector);
-        let selector_statement = exp_gen.generate_expression(&stmt.selector)?;
+        let selector_value = exp_gen.generate_expression(&stmt.selector)?.into_int_value();
 
         let mut cases = Vec::new();
         let else_block = context.append_basic_block(current_function, "else");
@@ -501,11 +502,11 @@ impl<'a, 'b> StatementCodeGenerator<'a, 'b> {
                         case_block,
                     )?;
                 } else {
-                    // this should be a a literal or a reference to a constant
+                    // collect all literal case blocks to pass to the llvm switch-statement
                     builder.position_at_end(basic_block);
-                    let condition = exp_gen.generate_expression(s)?; //TODO : Is a type conversion needed here?
-                                                                     // collect all literal case blocks to pass to the llvm switch-statement
-                    cases.push((condition.into_int_value(), case_block));
+                    let label =
+                        self.generate_case_label(llvm_index, s, &stmt.selector, selector_value.get_type())?;
+                    cases.push((label, case_block));
                 }
             }
             //generate the case's body
@@ -528,10 +529,37 @@ impl<'a, 'b> StatementCodeGenerator<'a, 'b> {
         builder.position_at_end(basic_block);
 
         self.register_debug_location(&stmt.selector);
-        builder.build_switch(selector_statement.into_int_value(), else_block, &cases)?;
+        builder.build_switch(selector_value, else_block, &cases)?;
 
         builder.position_at_end(continue_block);
         Ok(())
+    }
+
+    /// Generates the value that the selector is compared with for a label or for a bound of a range. A label is
+    /// a constant expression: it has its folded value in the type of the selector, the value that the validation
+    /// compares, and not the value of the same expression in a statement.
+    fn generate_case_label(
+        &self,
+        llvm_index: &'a LlvmTypedIndex<'b>,
+        label: &AstNode,
+        selector: &AstNode,
+        selector_type: IntType<'a>,
+    ) -> Result<IntValue<'_>, CodegenError> {
+        let scope = self.function_context.linking_context.get_type_name();
+        let compared_type = self
+            .annotations
+            .get_type(selector, self.index)
+            .map(|it| self.index.get_intrinsic_type_information(it.get_type_information()));
+        let value = const_evaluator::evaluate(label, Some(scope), self.index, None).ok().flatten().and_then(
+            |literal| {
+                const_evaluator::get_case_label_value(&literal, compared_type, self.annotations, self.index)
+            },
+        );
+
+        match value {
+            Some(value) => Ok(selector_type.const_int(value as u64, false)),
+            None => Ok(self.create_expr_generator(llvm_index).generate_expression(label)?.into_int_value()),
+        }
     }
 
     /// returns the new block to use as else
@@ -558,14 +586,18 @@ impl<'a, 'b> StatementCodeGenerator<'a, 'b> {
             .get_type_information()
             .is_signed_int();
         let lower_bound = {
-            self.register_debug_location(start);
-            let start_val = exp_gen.generate_expression(start)?;
             self.register_debug_location(selector);
             let selector_val = exp_gen.generate_expression(selector)?;
+            let start_val = self.generate_case_label(
+                llvm_index,
+                start,
+                selector,
+                selector_val.into_int_value().get_type(),
+            )?;
             exp_gen.create_llvm_int_binary_expression(
                 &Operator::GreaterOrEqual,
                 selector_val,
-                start_val,
+                start_val.into(),
                 Some(is_signed),
             )?
         };
@@ -578,14 +610,18 @@ impl<'a, 'b> StatementCodeGenerator<'a, 'b> {
         )?;
         builder.position_at_end(range_then);
         let upper_bound = {
-            self.register_debug_location(end);
-            let end_val = exp_gen.generate_expression(end)?;
             self.register_debug_location(selector);
             let selector_val = exp_gen.generate_expression(selector)?;
+            let end_val = self.generate_case_label(
+                llvm_index,
+                end,
+                selector,
+                selector_val.into_int_value().get_type(),
+            )?;
             exp_gen.create_llvm_int_binary_expression(
                 &Operator::LessOrEqual,
                 selector_val,
-                end_val,
+                end_val.into(),
                 Some(is_signed),
             )?
         };

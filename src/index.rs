@@ -1970,14 +1970,24 @@ impl Index {
     /// returns the real type behind aliases and subRanges (while effective_types will only
     /// resolve aliases)
     pub fn get_intrinsic_type_by_name(&self, type_name: &str) -> &DataType {
+        self.get_intrinsic_type_by_name_recursive(type_name, &mut FxHashSet::default())
+    }
+
+    /// A subrange that is its own base type has no intrinsic type, it gives the void-type
+    fn get_intrinsic_type_by_name_recursive<'idx>(
+        &'idx self,
+        type_name: &str,
+        seen: &mut FxHashSet<&'idx str>,
+    ) -> &'idx DataType {
         let effective_type = self.type_index.get_effective_type_by_name(type_name);
 
         match effective_type.get_type_information() {
-            DataTypeInformation::SubRange { referenced_type, .. } => {
-                self.get_intrinsic_type_by_name(referenced_type.as_str())
-            }
-            DataTypeInformation::Enum { referenced_type, .. } => {
-                self.get_intrinsic_type_by_name(referenced_type)
+            DataTypeInformation::SubRange { referenced_type, .. }
+            | DataTypeInformation::Enum { referenced_type, .. } => {
+                if !seen.insert(effective_type.get_name()) {
+                    return self.get_void_type();
+                }
+                self.get_intrinsic_type_by_name_recursive(referenced_type, seen)
             }
             _ => effective_type,
         }
@@ -2019,12 +2029,15 @@ impl Index {
         let mut dt = self.type_index.find_type(type_name);
         let mut initial_value = dt.and_then(|it| it.initial_value);
 
-        // check if we have no initial value and this type is an alias to another type
+        // check if we have no initial value and this type is an alias to another type, a type that is its own
+        // base type has no such value
+        let mut seen = FxHashSet::default();
         while initial_value.is_none()
             && matches!(
                 dt.map(|it| &it.information),
                 Some(DataTypeInformation::Alias { .. } | DataTypeInformation::SubRange { .. })
             )
+            && dt.is_some_and(|it| seen.insert(it.get_name()))
         {
             // try to fetch initial value of the aliased type
             dt = dt.and_then(|it| self.get_aliased_target_type(&it.information));
@@ -2319,6 +2332,8 @@ impl Index {
             }
         }
         match initial_type {
+            // a subrange that is its own base type has no intrinsic type
+            DataTypeInformation::SubRange { .. } if self.is_recursive_subrange(initial_type) => initial_type,
             DataTypeInformation::SubRange { .. } | DataTypeInformation::Alias { .. } => self
                 .find_effective_type_info(get_inner_type_name(initial_type))
                 .map(|it| self.get_intrinsic_type_information(it))
@@ -2328,6 +2343,23 @@ impl Index {
             }
             _ => initial_type,
         }
+    }
+
+    /// Returns true if the subrange `information` is its own base type, directly or through other types
+    pub fn is_recursive_subrange(&self, information: &DataTypeInformation) -> bool {
+        let mut seen = FxHashSet::default();
+        let mut current = information;
+        while let DataTypeInformation::SubRange { name, referenced_type, .. } = current {
+            if !seen.insert(name.as_str()) {
+                return true;
+            }
+            let Some(base_type) = self.find_effective_type_info(referenced_type) else {
+                return false;
+            };
+            current = base_type;
+        }
+
+        false
     }
 
     /// returns the intrinsic (built-in) [DataType] represented by the given type
@@ -2342,6 +2374,8 @@ impl Index {
 
         let ty_info = initial_type.get_type_information();
         match ty_info {
+            // a subrange that is its own base type has no intrinsic type
+            DataTypeInformation::SubRange { .. } if self.is_recursive_subrange(ty_info) => initial_type,
             DataTypeInformation::SubRange { .. } | DataTypeInformation::Alias { .. } => self
                 .find_effective_type_by_name(get_inner_type_name(ty_info))
                 .map(|it| self.get_intrinsic_type(it))
@@ -2418,6 +2452,7 @@ impl Index {
             DataTypeInformation::Integer { signed, size, .. } if !*signed && *size > 32 => {
                 self.find_pou_implementation(RANGE_CHECK_LU_FN)
             }
+            DataTypeInformation::SubRange { .. } if self.is_recursive_subrange(range_type) => None,
             DataTypeInformation::Alias { name, .. }
             | DataTypeInformation::SubRange { referenced_type: name, .. } => {
                 //traverse to the primitive type

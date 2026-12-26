@@ -13,14 +13,15 @@ use serde::{Deserialize, Serialize};
 use crate::{
     index::{
         const_expressions::{ConstExpression, ConstId, InitData, UnresolvableKind},
-        Index, VariableIndexEntry,
+        Index, PouIndexEntry, VariableIndexEntry,
     },
     resolver::{
         get_binary_operation_type, get_direct_access_type, get_int_type_name_for, get_literal_operand_type,
+        AnnotationMap,
     },
     typesystem::{
-        get_negated_type, integer_bits_hold, DataType, DataTypeInformation, StringEncoding, BOOL_TYPE,
-        VOID_TYPE,
+        get_negated_type, integer_bits_hold, temporal_value_from_nanos, DataType, DataTypeInformation,
+        StringEncoding, BOOL_TYPE, CHAR_TYPE, VOID_TYPE, WCHAR_TYPE,
     },
 };
 
@@ -57,7 +58,7 @@ impl UnresolvableConstant {
     }
 }
 
-/// The types of an arithmetic operation on two integers
+/// The types of an arithmetic or bitwise operation on two integers
 struct IntegerOperation<'i> {
     operation_type: &'i DataTypeInformation,
     has_unsigned_operands: bool,
@@ -209,7 +210,7 @@ pub fn evaluate_constants(mut index: Index) -> (Index, Vec<UnresolvableConstant>
                         let literal = convert_to_type(literal, target_type, &index);
                         do_resolve_candidate(&mut index, candidate, literal);
                         if let Some((reason, location)) = overflow {
-                            index.get_mut_const_expressions().add_overflow(reason, location);
+                            index.get_mut_const_expressions().add_overflow(candidate, reason, location);
                         }
                         failed_tries = 0;
                     }
@@ -313,6 +314,7 @@ fn get_default_initializer(
                 location.clone(),
                 id,
             )),
+            DataTypeInformation::SubRange { .. } if index.is_recursive_subrange(dt) => None,
             DataTypeInformation::SubRange { referenced_type, .. }
             | DataTypeInformation::Alias { referenced_type, .. } => {
                 return get_default_initializer(id, referenced_type, index, location)
@@ -465,7 +467,7 @@ pub fn find_operation_without_constant_value(
     Some((reason, operation.get_location()))
 }
 
-/// Returns the types of `operation` if it is an arithmetic operation on two integers
+/// Returns the types of `operation` if it is an arithmetic or bitwise operation on two integers
 fn find_integer_operation<'i>(
     operation: &AstNode,
     scope: Option<&str>,
@@ -475,11 +477,18 @@ fn find_integer_operation<'i>(
     else {
         return None;
     };
-    let is_arithmetic = matches!(
+    let has_integer_result = matches!(
         operator,
-        Operator::Plus | Operator::Minus | Operator::Multiplication | Operator::Division | Operator::Modulo
+        Operator::Plus
+            | Operator::Minus
+            | Operator::Multiplication
+            | Operator::Division
+            | Operator::Modulo
+            | Operator::And
+            | Operator::Or
+            | Operator::Xor
     );
-    if !is_arithmetic {
+    if !has_integer_result {
         return None;
     }
 
@@ -522,12 +531,15 @@ fn find_integer_negation<'i>(
 }
 
 /// An integer literal without a type is a value of a signed or of an unsigned type, so it is no signed operand,
-/// and neither is an operation on such literals
+/// and neither is an operation on such literals. The negation of a typed operand has a signed type, also for an
+/// unsigned operand.
 fn is_signed_operand(operand: &AstNode, scope: Option<&str>, index: &Index) -> bool {
     match operand.get_stmt() {
         AstStatement::Literal(AstLiteral::Integer(_)) => false,
-        AstStatement::ParenExpression(inner)
-        | AstStatement::UnaryExpression(UnaryExpression { value: inner, .. }) => {
+        AstStatement::ParenExpression(inner) => is_signed_operand(inner, scope, index),
+        AstStatement::UnaryExpression(UnaryExpression { operator, value: inner })
+            if *operator != Operator::Minus || is_untyped_literal(inner) =>
+        {
             is_signed_operand(inner, scope, index)
         }
         AstStatement::BinaryExpression(BinaryExpression { left, right, .. }) => {
@@ -536,6 +548,19 @@ fn is_signed_operand(operand: &AstNode, scope: Option<&str>, index: &Index) -> b
         _ => find_integer_type(operand, scope, index).is_some_and(|it| {
             index.get_intrinsic_type_by_name(it.get_name()).get_type_information().is_signed_int()
         }),
+    }
+}
+
+/// An integer literal without a type, or an operation on such literals
+fn is_untyped_literal(operand: &AstNode) -> bool {
+    match operand.get_stmt() {
+        AstStatement::Literal(AstLiteral::Integer(_)) => true,
+        AstStatement::ParenExpression(inner)
+        | AstStatement::UnaryExpression(UnaryExpression { value: inner, .. }) => is_untyped_literal(inner),
+        AstStatement::BinaryExpression(BinaryExpression { left, right, .. }) => {
+            is_untyped_literal(left) && is_untyped_literal(right)
+        }
+        _ => false,
     }
 }
 
@@ -974,6 +999,45 @@ fn evaluate_direct_access(
     Ok(Some(literal))
 }
 
+/// Returns the value that a `CASE` selector of the type `selector_type` is compared with for `literal`, the
+/// constant value of a label or of a bound of a range: the part of the value that the type of the selector holds.
+/// A date or time literal counts in the unit of its type, a character literal as its code for a `CHAR` or `WCHAR`
+/// selector. Returns `None` if the literal is no such value.
+pub fn get_case_label_value<T: AnnotationMap>(
+    literal: &AstNode,
+    selector_type: Option<&DataTypeInformation>,
+    annotations: &T,
+    index: &Index,
+) -> Option<i128> {
+    let in_selector_type = |value: i128| selector_type.map_or(value, |it| it.kept_integer_value(value));
+
+    let AstStatement::Literal(literal_value) = literal.get_stmt() else { return None };
+    let nanos = match literal_value {
+        AstLiteral::Integer(value) => return Some(in_selector_type(*value)),
+        AstLiteral::Bool(value) => return Some(i128::from(*value)),
+        // a character counts as the generated code stores it
+        AstLiteral::String(StringValue { value, .. }) => {
+            return match selector_type?.get_name() {
+                CHAR_TYPE => value.bytes().next().map(i128::from),
+                WCHAR_TYPE => value.encode_utf16().next().map(i128::from),
+                _ => None,
+            }
+        }
+        AstLiteral::Date(date) => date.value(),
+        AstLiteral::DateAndTime(date_time) => date_time.value(),
+        AstLiteral::TimeOfDay(time_of_day) => time_of_day.value(),
+        AstLiteral::Time(time) => time.value(),
+        _ => return None,
+    };
+
+    // a date or time literal counts in the unit of its type
+    let literal_type =
+        annotations.get_type_hint(literal, index).or_else(|| annotations.get_type(literal, index))?;
+    let value = temporal_value_from_nanos(literal_type.get_name(), nanos.ok()?);
+
+    Some(in_selector_type(value.into()))
+}
+
 /// Evaluates an operand of an operation. An operand keeps its mathematical value, only the last operation of an
 /// expression is cut.
 fn evaluate_operand(
@@ -1088,48 +1152,88 @@ fn restore_element_parens(raw: &AstNode, folded: AstNode) -> AstNode {
     folded
 }
 
-/// Finds the variable `name`, accessed through the optional `base`. The base is either `THIS^`, a POU or
-/// type name (`fb.x`) or a chain of instance members (`__parent.x`, which is how `SUPER^.x` is lowered).
-/// Only constants are resolved through an instance chain.
+/// Finds the variable `name`, accessed through the optional `base`. The base is `THIS^`, an instance (`instance.x`,
+/// or `__parent.x`, which is how `SUPER^.x` is lowered) or a POU or type name (`fb.x`). An instance hides a POU or
+/// type of the same name. Only constants are resolved through an instance.
 fn find_member_variable<'idx>(
     base: Option<&AstNode>,
     name: &str,
     scope: Option<&str>,
     index: &'idx Index,
 ) -> Option<&'idx VariableIndexEntry> {
-    // Without a base and with `THIS^`, the scope holds the variable
-    let Some(base) = base.filter(|it| !it.is_this_deref()) else {
+    // Without a base, the scope holds the variable
+    let Some(base) = base else {
         return index.find_variable(scope, &[name]);
     };
 
-    // A POU or type name qualifies the variable, every other base is an instance
-    let qualifier = base
-        .get_flat_reference_name()
-        .filter(|it| index.find_pou(it).is_some() || index.find_type(it).is_some());
-    if qualifier.is_some() {
-        return index.find_variable(qualifier, &[name]);
+    // `THIS^` is the instance of the POU that owns the scope, also in a method or an action
+    if base.is_this_deref() {
+        let owner = index.find_pou(scope?).map_or(scope?, PouIndexEntry::get_container);
+        return index.find_member(owner, name);
     }
 
-    let mut segments = get_member_segments(base)?;
-    segments.push(name);
-    index.find_variable(scope, &segments).filter(|it| it.is_constant())
-}
+    // An instance
+    if let Some(instance_type) = find_instance_type(base, scope, index) {
+        return index.find_member(instance_type.get_name(), name).filter(|it| it.is_constant());
+    }
 
-/// Returns the names of a member chain such as `__grandparent.__parent`, or `None` if the chain
-/// contains anything other than plain member accesses.
-fn get_member_segments(node: &AstNode) -> Option<Vec<&str>> {
-    let AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(member), base }) =
-        node.get_stmt()
+    // A POU or type name qualifies the variable
+    let AstStatement::ReferenceExpr(ReferenceExpr { access: ReferenceAccess::Member(qualifier), base: None }) =
+        base.get_stmt()
     else {
         return None;
     };
+    let qualifier = qualifier
+        .get_flat_reference_name()
+        .filter(|it| index.find_pou(it).is_some() || index.find_type(it).is_some())?;
+    index.find_member(qualifier, name)
+}
 
-    let mut segments = match base {
-        Some(base) => get_member_segments(base)?,
-        None => vec![],
+/// Returns the type of the instance that `expression` names: a variable (`x`, or `.x` for a global variable), a
+/// member, an element of an array or the target of a pointer. An enum variant is no instance: `Error.Timeout`
+/// names the type `Error`, also when another enum has a variant `Error`.
+fn find_instance_type<'idx>(
+    expression: &AstNode,
+    scope: Option<&str>,
+    index: &'idx Index,
+) -> Option<&'idx DataTypeInformation> {
+    let AstStatement::ReferenceExpr(ReferenceExpr { access, base }) = expression.get_stmt() else {
+        return None;
     };
-    segments.push(member.get_flat_reference_name()?);
-    Some(segments)
+    let is_enum_variant = |variable: &VariableIndexEntry| {
+        let container = variable.get_qualified_name().rsplit_once('.').map(|(container, _)| container);
+        container.and_then(|it| index.find_type(it)).is_some_and(DataType::is_enum)
+    };
+
+    let type_name = match (access, base.as_deref()) {
+        (ReferenceAccess::Global(name), _) => {
+            let variable = index.find_global_variable(name.get_flat_reference_name()?)?;
+            (!is_enum_variant(variable)).then_some(variable.get_type_name())?
+        }
+        (ReferenceAccess::Member(name), None) => {
+            let variable = index.find_variable(scope, &[name.get_flat_reference_name()?])?;
+            (!is_enum_variant(variable)).then_some(variable.get_type_name())?
+        }
+        (ReferenceAccess::Member(name), Some(base)) => {
+            let container = find_instance_type(base, scope, index)?;
+            index.find_member(container.get_name(), name.get_flat_reference_name()?)?.get_type_name()
+        }
+        (ReferenceAccess::Index(_), Some(base)) => {
+            find_instance_type(base, scope, index)?.get_inner_array_type_name()?
+        }
+        (ReferenceAccess::Deref, Some(base)) => {
+            find_instance_type(base, scope, index)?.get_inner_pointer_type_name()?
+        }
+        _ => return None,
+    };
+
+    // a variable that is dereferenced automatically, such as a `VAR_IN_OUT`, is the instance that it points to
+    match index.find_effective_type_info(type_name)? {
+        DataTypeInformation::Pointer { inner_type_name, auto_deref: Some(_), .. } => {
+            index.find_effective_type_info(inner_type_name)
+        }
+        information => Some(information),
+    }
 }
 
 /// attempts to resolve the inital value of this reference's target

@@ -1049,3 +1049,68 @@ fn nested_struct_array_initializers_without_parens_are_reported_after_lowering()
        │                                                        ^^^^^^^^^^^^^ Struct initializers within arrays have to be wrapped by `()`
     ");
 }
+
+#[test]
+fn array_bound_outside_of_dint_is_reported() {
+    // GIVEN arrays with a bound that a DINT does not hold, as a literal and as a constant
+    // WHEN they are validated
+    let diagnostics = parse_and_validate_buffered(
+        r"
+        VAR_GLOBAL CONSTANT
+            big : LINT := 4294967300;
+        END_VAR
+
+        VAR_GLOBAL
+            above : ARRAY[2147483647..2147483648] OF BYTE;
+            far_above : ARRAY[4294967296..4294967300] OF BYTE;
+            by_constant : ARRAY[0..1, 0..big] OF BYTE;
+            lowest : ARRAY[-2147483648..-2147483647] OF BYTE;
+        END_VAR
+        ",
+    );
+
+    // THEN each such array is an error, the bounds of `lowest` are values of a DINT
+    assert_snapshot!(diagnostics, @"
+    warning[E039]: This will overflow for type DINT
+      ┌─ <internal>:7:39
+      │
+    7 │             above : ARRAY[2147483647..2147483648] OF BYTE;
+      │                                       ^^^^^^^^^^ This will overflow for type DINT
+
+    warning[E039]: This will overflow for type DINT
+      ┌─ <internal>:8:31
+      │
+    8 │             far_above : ARRAY[4294967296..4294967300] OF BYTE;
+      │                               ^^^^^^^^^^ This will overflow for type DINT
+
+    warning[E039]: This will overflow for type DINT
+      ┌─ <internal>:8:43
+      │
+    8 │             far_above : ARRAY[4294967296..4294967300] OF BYTE;
+      │                                           ^^^^^^^^^^ This will overflow for type DINT
+
+    warning[E039]: This will overflow for type DINT
+      ┌─ <internal>:9:42
+      │
+    9 │             by_constant : ARRAY[0..1, 0..big] OF BYTE;
+      │                                          ^^^ This will overflow for type DINT
+
+    error[E097]: Invalid range, a bound of an array must be a value of the type DINT
+      ┌─ <internal>:7:13
+      │
+    7 │             above : ARRAY[2147483647..2147483648] OF BYTE;
+      │             ^^^^^ Invalid range, a bound of an array must be a value of the type DINT
+
+    error[E097]: Invalid range, a bound of an array must be a value of the type DINT
+      ┌─ <internal>:8:13
+      │
+    8 │             far_above : ARRAY[4294967296..4294967300] OF BYTE;
+      │             ^^^^^^^^^ Invalid range, a bound of an array must be a value of the type DINT
+
+    error[E097]: Invalid range, a bound of an array must be a value of the type DINT
+      ┌─ <internal>:9:13
+      │
+    9 │             by_constant : ARRAY[0..1, 0..big] OF BYTE;
+      │             ^^^^^^^^^^^ Invalid range, a bound of an array must be a value of the type DINT
+    ");
+}

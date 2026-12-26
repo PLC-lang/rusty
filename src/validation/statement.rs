@@ -1,5 +1,7 @@
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
+use std::fmt::{self, Display, Formatter};
 use std::mem::discriminant;
+use std::ops::RangeInclusive;
 
 use plc_ast::ast::Assignment;
 use plc_ast::control_statements::ForLoopStatement;
@@ -2711,6 +2713,47 @@ fn is_action_call_in_qualified_context<T: AnnotationMap>(
     })
 }
 
+/// The values of the selector that a case label matches
+#[derive(PartialEq)]
+struct CaseLabelValues(RangeInclusive<i128>);
+
+impl CaseLabelValues {
+    /// Returns the values that a label matches, as values of the type of the selector. `evaluated` is the constant
+    /// value of the label. Returns `None` if the values are unknown.
+    fn of<T: AnnotationMap>(
+        evaluated: &AstNode,
+        selector_type: Option<&DataTypeInformation>,
+        context: &ValidationContext<T>,
+    ) -> Option<Self> {
+        let bound = |node: &AstNode| {
+            const_evaluator::get_case_label_value(node, selector_type, context.annotations, context.index)
+        };
+        match evaluated.get_stmt() {
+            AstStatement::RangeStatement(range) => Some(Self(bound(&range.start)?..=bound(&range.end)?)),
+            _ => bound(evaluated).map(|value| Self(value..=value)),
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    fn overlaps(&self, other: &Self) -> bool {
+        self.0.start() <= other.0.end() && other.0.start() <= self.0.end()
+    }
+}
+
+impl Display for CaseLabelValues {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let (start, end) = (self.0.start(), self.0.end());
+        if start == end {
+            write!(f, "{start}")
+        } else {
+            write!(f, "{start}..{end}")
+        }
+    }
+}
+
 // selector, case_blocks, else_block
 fn validate_case_statement<T: AnnotationMap>(
     validator: &mut Validator,
@@ -2721,52 +2764,111 @@ fn validate_case_statement<T: AnnotationMap>(
 ) {
     visit_statement(validator, selector, context);
 
-    let mut cases = FxHashSet::default();
-    case_blocks.iter().for_each(|b| {
-        let condition = b.condition.as_ref();
-
-        // invalid case conditions
-        if matches!(condition.get_stmt(), AstStatement::Assignment(_) | AstStatement::CallStatement(_)) {
-            validator.push_diagnostic(
-                Diagnostic::new("Invalid case condition!").with_error_code("E079").with_location(condition),
-            );
+    let selector_type = context
+        .annotations
+        .get_type(selector, context.index)
+        .map(|it| context.index.get_intrinsic_type_information(it.get_type_information()));
+    let mut earlier_labels = Vec::new();
+    for block in case_blocks {
+        for label in case_labels(&block.condition) {
+            validate_case_label(validator, label, selector_type, &mut earlier_labels, context);
         }
 
-        // validate for duplicate conditions
-        // first try to evaluate the conditions value
-        const_evaluator::evaluate(condition, context.qualifier, context.index, None)
-            .map_err(|err| {
-                // value evaluation and validation not possible with non constants
-                validator.push_diagnostic(
-                    Diagnostic::new(format!(
-                        "{}. Non constant variables are not supported in case conditions",
-                        err.get_reason()
-                    ))
-                    .with_error_code("E080")
-                    .with_location(condition),
-                )
-            })
-            .map(|v| {
-                // check for duplicates if we got a value
-                if let Some(AstNode { stmt: AstStatement::Literal(AstLiteral::Integer(value)), .. }) = v {
-                    if !cases.insert(value) {
-                        validator.push_diagnostic(
-                            Diagnostic::new(format!(
-                                "Duplicate condition value: {value}. Occurred more than once!"
-                            ))
-                            .with_error_code("E078")
-                            .with_location(condition),
-                        );
-                    }
-                };
-            })
-            .ok(); // no need to worry about the result
-
-        visit_statement(validator, condition, context);
-        b.body.iter().for_each(|s| visit_statement(validator, s, context));
-    });
+        visit_statement(validator, &block.condition, context);
+        block.body.iter().for_each(|s| visit_statement(validator, s, context));
+    }
 
     else_block.iter().for_each(|s| visit_statement(validator, s, context));
+}
+
+/// Returns the labels of a case condition. A multiplied statement is one label, its element is not repeated.
+fn case_labels(condition: &AstNode) -> Vec<&AstNode> {
+    match condition.get_stmt() {
+        AstStatement::ExpressionList(expressions) => expressions.iter().flat_map(case_labels).collect(),
+        AstStatement::ParenExpression(expression) => case_labels(expression),
+        _ => vec![condition],
+    }
+}
+
+/// Checks that a case label is a constant value or range, that it matches a value, and that it shares no value
+/// with one of the `earlier_labels`
+fn validate_case_label<T: AnnotationMap>(
+    validator: &mut Validator,
+    label: &AstNode,
+    selector_type: Option<&DataTypeInformation>,
+    earlier_labels: &mut Vec<CaseLabelValues>,
+    context: &ValidationContext<T>,
+) {
+    // a value or a range
+    let is_value_or_range = !matches!(
+        label.get_stmt(),
+        AstStatement::Assignment(_) | AstStatement::CallStatement(_) | AstStatement::MultipliedStatement(_)
+    );
+    if !is_value_or_range {
+        validator.push_diagnostic(
+            Diagnostic::new("Invalid case condition").with_error_code("E079").with_location(label),
+        );
+    }
+
+    // constant
+    let evaluated = match const_evaluator::evaluate(label, context.qualifier, context.index, None) {
+        Ok(evaluated) => evaluated,
+        Err(err) => {
+            validator.push_diagnostic(
+                Diagnostic::new(format!(
+                    "{}. Non constant variables are not supported in case conditions",
+                    err.get_reason()
+                ))
+                .with_error_code("E080")
+                .with_location(label),
+            );
+            return;
+        }
+    };
+    let Some(evaluated) = evaluated.filter(is_constant_case_label) else {
+        if is_value_or_range {
+            validator.push_diagnostic(
+                Diagnostic::new("Case condition has no constant value")
+                    .with_error_code("E080")
+                    .with_location(label),
+            );
+        }
+        return;
+    };
+    let Some(values) = CaseLabelValues::of(&evaluated, selector_type, context) else {
+        return;
+    };
+
+    // matches a value
+    if values.is_empty() {
+        validator.push_diagnostic(
+            Diagnostic::new(format!(
+                "Case condition {values} matches no value, its start is greater than its end"
+            ))
+            .with_error_code("E080")
+            .with_location(label),
+        );
+        return;
+    }
+
+    // shares no value with an earlier label
+    if let Some(earlier) = earlier_labels.iter().find(|earlier| earlier.overlaps(&values)) {
+        let message = if values == *earlier {
+            format!("Case condition {values} occurs more than once")
+        } else {
+            format!("Case condition {values} overlaps with case condition {earlier}")
+        };
+        validator.push_diagnostic(Diagnostic::new(message).with_error_code("E078").with_location(label));
+    }
+    earlier_labels.push(values);
+}
+
+/// An evaluated label is constant if the evaluation left a literal, or a range of two literals
+fn is_constant_case_label(evaluated: &AstNode) -> bool {
+    match evaluated.get_stmt() {
+        AstStatement::RangeStatement(range) => range.start.is_literal() && range.end.is_literal(),
+        _ => evaluated.is_literal(),
+    }
 }
 
 /// Checks that the counter, start, end and step of a `FOR` loop are integers that fit in a `LINT`, the

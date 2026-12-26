@@ -2698,3 +2698,81 @@ fn negation_out_of_the_64_bit_range_is_no_constant_value() {
       │                                                              ^^^^ Implicit conversion from 'SINT' to 'ULINT' may change the sign.
     ");
 }
+
+#[test]
+fn last_bitwise_operation_is_checked_for_a_constant_value() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        VAR_GLOBAL CONSTANT
+            above_ulint : ULINT := (ULINT#18446744073709551615 + ULINT#1) OR ULINT#1;
+            negative_unsigned : ULINT := (UDINT#0 - UDINT#1) OR UDINT#1;
+            in_range : ULINT := ULINT#18446744073709551615 OR ULINT#1;
+            cut_operand : BYTE := (BYTE#0 - BYTE#1) AND BYTE#255;
+            bit_strings : WORD := WORD#16#FF00 XOR WORD#16#0FF0;
+            booleans : BOOL := TRUE XOR FALSE;
+        END_VAR
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    warning[E039]: This will overflow for type ULINT
+      ┌─ <internal>:3:36
+      │
+    3 │             above_ulint : ULINT := (ULINT#18446744073709551615 + ULINT#1) OR ULINT#1;
+      │                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type ULINT
+
+    error[E033]: Unresolved constant `above_ulint` variable: A result out of the 64-bit range of its type is no constant value
+      ┌─ <internal>:3:36
+      │
+    3 │             above_ulint : ULINT := (ULINT#18446744073709551615 + ULINT#1) OR ULINT#1;
+      │                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Unresolved constant `above_ulint` variable: A result out of the 64-bit range of its type is no constant value
+
+    error[E033]: Unresolved constant `negative_unsigned` variable: A negative result of unsigned operands is no constant value
+      ┌─ <internal>:4:42
+      │
+    4 │             negative_unsigned : ULINT := (UDINT#0 - UDINT#1) OR UDINT#1;
+      │                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Unresolved constant `negative_unsigned` variable: A negative result of unsigned operands is no constant value
+    ");
+}
+
+#[test]
+fn negation_of_a_typed_operand_is_a_signed_operand() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        VAR_GLOBAL CONSTANT
+            five : UDINT := 5;
+            negated_unsigned : LINT := 9223372036854775807 - (-UDINT#1);
+            negated_constant : LINT := 9223372036854775807 - (-five);
+            negated_literal : LINT := 9223372036854775806 - -(1);
+            in_range : LINT := 5 - (-(UDINT#1 + 2));
+            bitwise : LINT := 9223372036854775807 OR (-UDINT#1);
+        END_VAR
+        ",
+    );
+
+    assert_snapshot!(diagnostics, @"
+    warning[E039]: This will overflow for type LINT
+      ┌─ <internal>:4:40
+      │
+    4 │             negated_unsigned : LINT := 9223372036854775807 - (-UDINT#1);
+      │                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type LINT
+
+    warning[E039]: This will overflow for type LINT
+      ┌─ <internal>:5:40
+      │
+    5 │             negated_constant : LINT := 9223372036854775807 - (-five);
+      │                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ This will overflow for type LINT
+
+    error[E033]: Unresolved constant `negated_unsigned` variable: A result out of the 64-bit range of its type is no constant value
+      ┌─ <internal>:4:40
+      │
+    4 │             negated_unsigned : LINT := 9223372036854775807 - (-UDINT#1);
+      │                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Unresolved constant `negated_unsigned` variable: A result out of the 64-bit range of its type is no constant value
+
+    error[E033]: Unresolved constant `negated_constant` variable: A result out of the 64-bit range of its type is no constant value
+      ┌─ <internal>:5:40
+      │
+    5 │             negated_constant : LINT := 9223372036854775807 - (-five);
+      │                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Unresolved constant `negated_constant` variable: A result out of the 64-bit range of its type is no constant value
+    ");
+}

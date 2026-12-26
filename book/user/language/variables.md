@@ -106,7 +106,7 @@ VAR_GLOBAL CONSTANT
 END_VAR
 ```
 
-Two results are no constant values, and a constant whose last operation has such a result is rejected: a negative result of two unsigned operands, and a result that the 64-bit range of the type of the operation does not hold. The negation of a signed value is such an operation too. An integer literal without a type prefix has no sign, so `9223372036854775807 + 1` is a constant value for a `ULINT`. An operation that is an operand of another operation is not judged, it keeps its full value. A variable that is not a constant accepts both results, with the value that the operation has in the body:
+Two results are no constant values, and a constant whose last operation has such a result is rejected: a negative result of two unsigned operands, and a result that the 64-bit range of the type of the operation does not hold. The negation of a signed value is such an operation too. An integer literal without a type prefix has no sign, so `9223372036854775807 + 1` is a constant value for a `ULINT`. The negation of a value with a type is a signed operand, also when the value is unsigned, so `9223372036854775807 - (-UDINT#1)` is rejected. The operators `AND`, `OR` and `XOR` on integers are judged like the arithmetic operators. An operation that is an operand of another operation is not judged, it keeps its full value. A variable that is not a constant accepts both results, with the value that the operation has in the body:
 
 ```iecst
 VAR_GLOBAL CONSTANT
