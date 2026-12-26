@@ -1,6 +1,6 @@
 [package]
 name = "plc-compiler"
-version = "1.1.0-dev"
+version = "2.0.0"
 authors = [
     "Ghaith Hachem <ghaith.hachem@gmail.com>",
     "Mathias Rieder <mathias.rieder@gmail.com>",
@@ -87,25 +87,25 @@ members = [
 default-members = [".", "compiler/plc_driver"]
 
 [workspace.dependencies]
-ast = { path = "compiler/plc_ast", package = "plc_ast", version = "1.1.0-dev" }
-driver = { path = "compiler/plc_driver", package = "plc_driver", version = "1.1.0-dev" }
-plc = { path = ".", package = "plc-compiler", version = "1.1.0-dev" }
-plc_ast = { path = "compiler/plc_ast", version = "1.1.0-dev" }
-plc_cfc = { path = "compiler/plc_cfc", version = "1.1.0-dev" }
-plc_derive = { path = "compiler/plc_derive", version = "1.1.0-dev" }
-plc_diagnostics = { path = "compiler/plc_diagnostics", version = "1.1.0-dev" }
-plc_driver = { path = "compiler/plc_driver", version = "1.1.0-dev" }
-plc_header_generator = { path = "compiler/plc_header_generator", version = "1.1.0-dev" }
-plc_index = { path = "compiler/plc_index", version = "1.1.0-dev" }
-plc_lexer = { path = "compiler/plc_lexer", version = "1.1.0-dev" }
-plc_literals = { path = "compiler/plc_literals", version = "1.1.0-dev" }
-plc_llvm = { path = "compiler/plc_llvm", version = "1.1.0-dev" }
-plc_lowering = { path = "compiler/plc_lowering", version = "1.1.0-dev" }
-plc_parser = { path = "compiler/plc_parser", version = "1.1.0-dev" }
-plc_source = { path = "compiler/plc_source", version = "1.1.0-dev" }
-plc_util = { path = "compiler/plc_util", version = "1.1.0-dev" }
-project = { path = "compiler/plc_project", package = "plc_project", version = "1.1.0-dev" }
-source_code = { path = "compiler/plc_source", package = "plc_source", version = "1.1.0-dev" }
+ast = { path = "compiler/plc_ast", package = "plc_ast", version = "2.0.0" }
+driver = { path = "compiler/plc_driver", package = "plc_driver", version = "2.0.0" }
+plc = { path = ".", package = "plc-compiler", version = "2.0.0" }
+plc_ast = { path = "compiler/plc_ast", version = "2.0.0" }
+plc_cfc = { path = "compiler/plc_cfc", version = "2.0.0" }
+plc_derive = { path = "compiler/plc_derive", version = "2.0.0" }
+plc_diagnostics = { path = "compiler/plc_diagnostics", version = "2.0.0" }
+plc_driver = { path = "compiler/plc_driver", version = "2.0.0" }
+plc_header_generator = { path = "compiler/plc_header_generator", version = "2.0.0" }
+plc_index = { path = "compiler/plc_index", version = "2.0.0" }
+plc_lexer = { path = "compiler/plc_lexer", version = "2.0.0" }
+plc_literals = { path = "compiler/plc_literals", version = "2.0.0" }
+plc_llvm = { path = "compiler/plc_llvm", version = "2.0.0" }
+plc_lowering = { path = "compiler/plc_lowering", version = "2.0.0" }
+plc_parser = { path = "compiler/plc_parser", version = "2.0.0" }
+plc_source = { path = "compiler/plc_source", version = "2.0.0" }
+plc_util = { path = "compiler/plc_util", version = "2.0.0" }
+project = { path = "compiler/plc_project", package = "plc_project", version = "2.0.0" }
+source_code = { path = "compiler/plc_source", package = "plc_source", version = "2.0.0" }
 test_utils = { path = "tests/test_utils" }
 
 annotate-snippets = "0.12"
