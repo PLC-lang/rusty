@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-96970725.js";
+            window.path_to_searchindex_js = "searchindex-3c531b80.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-6f78859b.js"></script>
@@ -546,7 +546,7 @@ END_VAR
     narrow: DINT := UDINT#4294967295 + UDINT#1; (* 0, warning[E039]: This will overflow for type DINT *)
 END_VAR
 </code></pre>
-<p>Two results are no constant values, and a constant whose last operation has such a result is rejected: a negative result of two unsigned operands, and a result that the 64-bit range of the type of the operation does not hold. The negation of a signed value is such an operation too. An integer literal without a type prefix has no sign, so <code>9223372036854775807 + 1</code> is a constant value for a <code>ULINT</code>. An operation that is an operand of another operation is not judged, it keeps its full value. A variable that is not a constant accepts both results, with the value that the operation has in the body:</p>
+<p>Two results are no constant values, and a constant whose last operation has such a result is rejected: a negative result of two unsigned operands, and a result that the 64-bit range of the type of the operation does not hold. The negation of a signed value is such an operation too. An integer literal without a type prefix has no sign, so <code>9223372036854775807 + 1</code> is a constant value for a <code>ULINT</code>. The negation of a value with a type is a signed operand, also when the value is unsigned, so <code>9223372036854775807 - (-UDINT#1)</code> is rejected. The operators <code>AND</code>, <code>OR</code> and <code>XOR</code> on integers are judged like the arithmetic operators. An operation that is an operand of another operation is not judged, it keeps its full value. A variable that is not a constant accepts both results, with the value that the operation has in the body:</p>
 <pre><code class="language-iecst">VAR_GLOBAL CONSTANT
     below: LINT := UDINT#0 - UDINT#1;           (* error[E033]: Unresolved constant `below` variable: A negative result of unsigned operands is no constant value *)
     above: LINT := LINT#9223372036854775807 + 1; (* error[E033]: Unresolved constant `above` variable: A result out of the 64-bit range of its type is no constant value *)
@@ -1127,7 +1127,7 @@ PROGRAM Machine
     END_CASE
 END_PROGRAM
 </code></pre>
-<p>Only the matching branch runs. There is no fall-through between branches.</p>
+<p>Only the matching branch runs. There is no fall-through between branches. A condition must be a constant: a literal, a constant, an enumeration value, or an expression of these (E080). An expression is computed like the <a href="#initial-values">initial value</a> of a constant, with the full value of each operation. A value can select one branch only: a condition that names an earlier value again, or whose range overlaps an earlier value or range, is an error (E078). Conditions are compared as values of the type of the selector, so <code>0</code> and <code>256</code> are the same value for a <code>USINT</code> selector, and <code>T#1s</code> and <code>T#1000ms</code> are the same value for a <code>TIME</code> selector. Ranges that share no value, such as <code>1..4</code> and <code>5..9</code>, are valid. A range must match a value: a range whose start is greater than its end, such as <code>9..1</code>, is an error (E080).</p>
 <h2 id="for"><a class="header" href="#for">FOR</a></h2>
 <p><code>IF</code> and <code>CASE</code> choose once. The next three statements repeat. <code>FOR</code> counts a variable from one value to another, and <code>BY</code> sets the step, which can be negative:</p>
 <pre><code class="language-iecst">FOR i := 1 TO 10 DO
@@ -3532,7 +3532,7 @@ passed or not.</p>
 <li>the initializer references non-constant values,</li>
 <li>the initializer contains non-constant operations/calls,</li>
 <li>a referenced constant is itself unresolved,</li>
-<li>the last integer operation of the initializer has no constant value: the result of two unsigned operands is negative, or the 64-bit range of the type of the operation does not hold the result (an operation without a signed operand is judged by the unsigned range, and a literal without a type is no signed operand),</li>
+<li>the last integer operation of the initializer has no constant value: the result of two unsigned operands is negative, or the 64-bit range of the type of the operation does not hold the result (an operation without a signed operand is judged by the unsigned range, a literal without a type is no signed operand, and the negation of a typed operand is a signed operand),</li>
 <li>a <code>CONSTANT</code> has no explicit initializer and no usable default can be derived from its type.</li>
 </ul>
 <h2 id="example-2"><a class="header" href="#example-2">Example</a></h2>
@@ -3729,10 +3729,60 @@ END_FUNCTION
 <h1 id="generic-linker-error"><a class="header" href="#generic-linker-error">Generic linker error</a></h1>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="duplicate-case-condition"><a class="header" href="#duplicate-case-condition">Duplicate case condition</a></h1>
+<p>A value can select only one branch of a <code>CASE</code> statement. A condition that names a value again, or whose range
+overlaps a value or a range of an earlier condition, is this error. The conditions of one list are checked against each
+other too.</p>
+<pre><code class="language-iecst">CASE x OF
+    0:          y := 1;
+    1..9:       y := 2;
+    5, 10, 20:  y := 3; // 5 overlaps with 1..9
+    8..12:      y := 4; // 8..12 overlaps with 1..9
+    20:         y := 5; // 20 occurs more than once
+END_CASE
+</code></pre>
+<p>Ranges that do not share a value are valid, for example <code>1..4</code> and <code>5..9</code>.</p>
+<p>Conditions are compared as values of the type of the selector. The message shows these values. A character is
+compared by its code, so the message shows <code>65</code> for <code>'A'</code>.</p>
+<pre><code class="language-iecst">CASE small OF       // small is a USINT
+    0:          y := 1;
+    256:        y := 2; // 256 is 0 in a USINT
+END_CASE
+
+CASE duration OF    // duration is a TIME
+    T#1s:       y := 1;
+    T#1000ms:   y := 2; // the same value as T#1s
+END_CASE
+</code></pre>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="case-condition-outside-of-a-case-statement"><a class="header" href="#case-condition-outside-of-a-case-statement">Case condition outside of a case statement</a></h1>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="invalid-case-condition"><a class="header" href="#invalid-case-condition">Invalid case condition</a></h1>
+<p>The compiler must know the value of each condition of a <code>CASE</code> statement. A condition, or a bound of a range, that
+reads a variable which is not a constant is this error. Each condition of a list is checked.</p>
+<pre><code class="language-iecst">VAR_GLOBAL CONSTANT
+    LIMIT : DINT := 10;
+END_VAR
+
+FUNCTION main : DINT
+    VAR
+        x, y, threshold : DINT;
+    END_VAR
+
+    CASE x OF
+        threshold:      y := 1; // threshold is a variable
+        LIMIT + y:      y := 2; // y is a variable
+        1..threshold:   y := 3; // threshold is a variable
+    END_CASE
+END_FUNCTION
+</code></pre>
+<p>Literals, constants, enumeration values and expressions of these are valid, for example <code>LIMIT</code>, <code>LIMIT + 1</code> and
+<code>20..(LIMIT * 3)</code>. To select on the value of a variable, use an <code>IF</code> statement.</p>
+<p>A range must match a value. A range whose start is greater than its end is this error too. The bounds are compared as
+values of the type of the selector.</p>
+<pre><code class="language-iecst">CASE x OF
+    9..1:       y := 1; // matches no value, 1..9 is valid
+END_CASE
+</code></pre>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="duplicate-cfc-connector"><a class="header" href="#duplicate-cfc-connector">Duplicate CFC connector</a></h1>
 <p>Two connectors in a CFC network share the same label. A connector is the single
@@ -3840,6 +3890,8 @@ END_FOR
 <h1 id="invalid-array-range"><a class="header" href="#invalid-array-range">Invalid Array Range</a></h1>
 <p>Ranges such as <code>ARRAY [0..-1]</code> are invalid in ST because end values of ranges must be greater than their start values.
 A valid range for the given statement would have been <code>ARRAY[-1..0]</code>.</p>
+<p>A bound of an array is a value of the type <code>DINT</code>. A bound outside the range of <code>DINT</code>, such as
+<code>ARRAY [0..4294967296]</code>, is this error too.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="invalid-ref-assignment"><a class="header" href="#invalid-ref-assignment">Invalid REF= assignment</a></h1>
 <p><code>REF=</code> assignments are considered valid if the left-hand side of the assignment is a pointer variable
@@ -4334,6 +4386,10 @@ TYPE type2 : type1; END_TYPE
 <pre><code class="language-st">TYPE self_type : self_type; END_TYPE
 </code></pre>
 <p>This shows a type alias that directly references itself.</p>
+<h2 id="subranges-1"><a class="header" href="#subranges-1">Subranges</a></h2>
+<p>A subrange that is its own base type, directly or through other subranges, is this error too.</p>
+<pre><code class="language-st">TYPE level : level(0..10); END_TYPE
+</code></pre>
 <h2 id="how-to-fix-3"><a class="header" href="#how-to-fix-3">How to fix</a></h2>
 <p><strong>Break the chain by resolving to concrete types</strong></p>
 <p>Break the circular dependency by ensuring that type aliases eventually resolve to concrete types:</p>
@@ -6075,7 +6131,8 @@ END_VAR
 <p>Validation turns the stored notes and reasons into diagnostics: <code>TOO_BIG</code> becomes a warning (E039), and <code>C</code> an error that aborts the compilation, because codegen has no value to write for it.</p>
 <p>A resolved value is a value of its target type: an integer is cut to the size of an integer type and becomes a real for a float type. A subrange and an enum cut it to the size of their base type. The evaluator computes integers in 128 bits and cuts only this last value, so <code>UDINT#4294967295 + UDINT#1</code> is <code>4294967296</code> for an <code>LINT</code> and <code>0</code> for a <code>DINT</code>. The store notes each value that the cut changes, also when the value comes from another constant, as in <code>s: SINT := limit</code> with an <code>INT</code> constant of <code>300</code>. In an array literal, only the first literal or operation that its type does not hold has a note, and an element that is a constant has none. Two cases have no note: the result of a plain <code>NOT</code>, which is a pattern of bits, and the value of another constant for a <code>BOOL</code>, which validation judges. The operand of a <code>NOT</code> is checked against the target type on its own, so <code>y: UINT := NOT -1234</code> has a note for <code>-1234</code>. An operation whose value 128 bits cannot hold, such as <code>9223372036854775807 * 9223372036854775807 * 4</code>, is unresolvable, “This will overflow in a constant expression”. Validation reports it as a warning (E039) too.</p>
 <p>The evaluator runs before the <a href="#resolver">resolver</a>, so its expressions have no type annotations. The value of <code>NOT</code> depends on the type of its operand, so the evaluator derives that type from the literals, the constants, the direct accesses and the operators of the operand, by the rules that the resolver uses later. An unsigned operand inverts the bits of its own type only: <code>NOT BYTE#0</code> is <code>255</code>. A signed operand and an untyped literal invert all bits: <code>NOT 0</code> is <code>-1</code>. The check of a direct access such as <code>(A OR B).%W1</code> uses the same derived type for its base.</p>
-<p>The derived type also decides two results of the last operation of an initializer that are no constant values: a negative result of two unsigned operands, such as <code>UDINT#0 - UDINT#1</code>, and a result that the 64-bit range of the type of the operation does not hold, such as <code>LINT#9223372036854775807 + 1</code>. An integer literal without a type has no sign, so an operation without a signed operand is judged by the unsigned range: <code>9223372036854775807 + 1</code> is a constant value. Validation judges the last operation in the initializer of a constant and rejects such a result (E033). A variable that is not a constant accepts it, so the evaluator goes on: it cuts the negative result of the last operation to the type of the operation, which is the value that the same operation has in a body. An operation that is an operand of another operation is not judged and not cut, it keeps its full value: <code>UDINT#5 - UDINT#10 + 20</code> is <code>15</code>. The elements of an array literal are evaluated in the same way and are never rejected. This includes the array of a variable that is not a constant: its elements are static data and keep the folded values, while a scalar variable gets the value that its constructor computes.</p>
+<p>For the same reason the evaluator finds the variable of a reference in the index itself. A plain name is looked up in the scope of the expression. <code>THIS^.x</code> is a member of the POU that owns the scope, also in a method that has a variable <code>x</code> of its own. In <code>a.x</code>, <code>a</code> is an instance when a variable of that name is in scope, and only a constant member is read through an instance. A global reference (<code>.a.x</code>), an element of an array (<code>a[0].x</code>) and the target of a pointer (<code>a^.x</code>) name an instance too. Otherwise <code>a</code> is the name of a POU or type, and <code>x</code> must be one of its members. An enum variant is no instance, so <code>Error.Timeout</code> names the enum <code>Error</code> also when another enum has a variant <code>Error</code>.</p>
+<p>The derived type also decides two results of the last operation of an initializer that are no constant values: a negative result of two unsigned operands, such as <code>UDINT#0 - UDINT#1</code>, and a result that the 64-bit range of the type of the operation does not hold, such as <code>LINT#9223372036854775807 + 1</code>. An integer literal without a type has no sign, so an operation without a signed operand is judged by the unsigned range: <code>9223372036854775807 + 1</code> is a constant value. The negation of a typed operand has a signed type, also for an unsigned operand, so <code>9223372036854775807 - (-UDINT#1)</code> is judged by the signed range. The last operation is an arithmetic operation or an <code>AND</code>, <code>OR</code> or <code>XOR</code> on integers. Validation judges the last operation in the initializer of a constant and rejects such a result (E033). A variable that is not a constant accepts it, so the evaluator goes on: it cuts the negative result of the last operation to the type of the operation, which is the value that the same operation has in a body. An operation that is an operand of another operation is not judged and not cut, it keeps its full value: <code>UDINT#5 - UDINT#10 + 20</code> is <code>15</code>. The elements of an array literal are evaluated in the same way and are never rejected. This includes the array of a variable that is not a constant: its elements are static data and keep the folded values, while a scalar variable gets the value that its constructor computes.</p>
 <p>As a last step, every enum without an explicit default gets one: the variant that evaluates to zero, or the first variant if none does.</p>
 <h2 id="where-it-lives-2"><a class="header" href="#where-it-lives-2">Where it lives</a></h2>
 <div class="table-wrapper">
@@ -6332,7 +6389,7 @@ END_FUNCTION
 <p>neither file is wrong on its own; the conflict only exists in the merged index. Global validation therefore runs once, before any unit is walked, and reads only the index. It checks that:</p>
 <ul>
 <li><strong>Names are unique</strong> within their group: callables, types, and global variables. Every declaration of a duplicate is reported, with the others as secondary locations. Only generic functions can share a name, as overloads; a cluster is reported when it holds a non-generic declaration. Built-in names such as <code>ADD</code> count too. A built-in declaration has no source to show, so such a collision is reported only at the user’s declaration, as the name of a built-in function.</li>
-<li><strong>Data structures are finite.</strong> A struct that contains itself by value, an alias chain that loops, or interfaces that extend each other are reported.</li>
+<li><strong>Data structures are finite.</strong> A struct that contains itself by value, an alias chain that loops, a subrange that is its own base type, or interfaces that extend each other are reported.</li>
 <li><strong>Template variables</strong> (<code>AT %I*</code>) are configured exactly once in a <code>VAR_CONFIG</code> block.</li>
 <li><strong>Overflowing constants</strong>, such as <code>TOO_BIG: SINT := 300</code>, are reported as a warning, with the reason the index stored.</li>
 </ul>
@@ -6697,7 +6754,7 @@ continue:
   ret void
 </code></pre>
 <h3 id="case-1"><a class="header" href="#case-1"><code>CASE</code></a></h3>
-<p><code>CASE</code> becomes a <code>switch</code> for literal labels and a chain of comparisons for range labels. A range label compares the selector with its bounds by the signedness of the selector’s type, so <code>11..254</code> on a <code>USINT</code> uses <code>icmp uge</code> and <code>icmp ule</code>. The enum variants are constants, so both labels end up in the switch:</p>
+<p><code>CASE</code> becomes a <code>switch</code> for single labels and a chain of comparisons for range labels. A label is a constant expression: codegen folds it with the constant evaluator and emits the folded value in the type of the selector, the value that the validator compares, and not the value of the same expression in a statement. A range label compares the selector with its bounds by the signedness of the selector’s type, so <code>11..254</code> on a <code>USINT</code> uses <code>icmp uge</code> and <code>icmp ule</code>. The enum variants are constants, so both labels end up in the switch:</p>
 <pre><code class="language-llvm">  switch i32 %load_speed, label %else [   ; no label matched: ELSE (empty here)
     i32 0, label %case                    ; Slow
     i32 1, label %case3                   ; Fast
@@ -9510,7 +9567,7 @@ entry:
 <p>The caller passes the addresses of its own variables in both cases, <code>call i32 @sum(ptr %rep, ptr %pair)</code>. The copy in the callee uses the parameter’s size, which is also the argument’s size, because the validator requires an argument of the same total size. A function block keeps its parameters in the instance, so the copy moves to the caller: a by-value array is copied into the member before the call, and a <code>VAR_IN_OUT</code> member holds the address of the argument.</p>
 <p><code>LOWER_BOUND</code> and <code>UPPER_BOUND</code> accept <a href="#variable-length-arrays">variable-length arrays</a>, which carry bounds at run time. A fixed array call produces E037, for example <code>cannot assign 'ARRAY[-2..2] OF INT' to 'VARIABLE LENGTH ARRAY'</code>.</p>
 <h2 id="validation-8"><a class="header" href="#validation-8">Validation</a></h2>
-<p>The declaration is checked for bounds that are constant (E117), integer (E008), and in ascending order (E097, <code>Invalid range `5..0`, did you mean `0..5`?</code>). An initializer with more elements than the array holds is rejected (E043); one with fewer elements is a warning (E127). An access is checked for the number of dimensions (E045) and, for a constant index, against the declared range (E058, <code>Array access must be in the range 0..2</code>). Two arrays are assignable only when the element type is the same and both types have the same total size. The bounds and the number of dimensions are not compared, so an <code>ARRAY[0..1, 0..2] OF DINT</code> is assignable to an <code>ARRAY[0..5] OF DINT</code>. Anything else is an invalid assignment (E037), and the same comparison applies to an array argument.</p>
+<p>The declaration is checked for bounds that are constant (E117), integer (E008), in the range of <code>DINT</code> and in ascending order (E097, <code>Invalid range `5..0`, did you mean `0..5`?</code>). An initializer with more elements than the array holds is rejected (E043); one with fewer elements is a warning (E127). An access is checked for the number of dimensions (E045) and, for a constant index, against the declared range (E058, <code>Array access must be in the range 0..2</code>). Two arrays are assignable only when the element type is the same and both types have the same total size. The bounds and the number of dimensions are not compared, so an <code>ARRAY[0..1, 0..2] OF DINT</code> is assignable to an <code>ARRAY[0..5] OF DINT</code>. Anything else is an invalid assignment (E037), and the same comparison applies to an array argument.</p>
 <h2 id="at-a-glance-2"><a class="header" href="#at-a-glance-2">At a glance</a></h2>
 <div class="table-wrapper">
 <table>

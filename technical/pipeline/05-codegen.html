@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-96970725.js";
+            window.path_to_searchindex_js = "../../searchindex-3c531b80.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -456,7 +456,7 @@ continue:
   ret void
 </code></pre>
 <h3 id="case"><a class="header" href="#case"><code>CASE</code></a></h3>
-<p><code>CASE</code> becomes a <code>switch</code> for literal labels and a chain of comparisons for range labels. A range label compares the selector with its bounds by the signedness of the selector’s type, so <code>11..254</code> on a <code>USINT</code> uses <code>icmp uge</code> and <code>icmp ule</code>. The enum variants are constants, so both labels end up in the switch:</p>
+<p><code>CASE</code> becomes a <code>switch</code> for single labels and a chain of comparisons for range labels. A label is a constant expression: codegen folds it with the constant evaluator and emits the folded value in the type of the selector, the value that the validator compares, and not the value of the same expression in a statement. A range label compares the selector with its bounds by the signedness of the selector’s type, so <code>11..254</code> on a <code>USINT</code> uses <code>icmp uge</code> and <code>icmp ule</code>. The enum variants are constants, so both labels end up in the switch:</p>
 <pre><code class="language-llvm">  switch i32 %load_speed, label %else [   ; no label matched: ELSE (empty here)
     i32 0, label %case                    ; Slow
     i32 1, label %case3                   ; Fast

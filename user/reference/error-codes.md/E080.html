@@ -36,7 +36,7 @@
             const path_to_root = "../../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../../searchindex-96970725.js";
+            window.path_to_searchindex_js = "../../../searchindex-3c531b80.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../../toc-6f78859b.js"></script>
@@ -182,6 +182,32 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="invalid-case-condition"><a class="header" href="#invalid-case-condition">Invalid case condition</a></h1>
+<p>The compiler must know the value of each condition of a <code>CASE</code> statement. A condition, or a bound of a range, that
+reads a variable which is not a constant is this error. Each condition of a list is checked.</p>
+<pre><code class="language-iecst">VAR_GLOBAL CONSTANT
+    LIMIT : DINT := 10;
+END_VAR
+
+FUNCTION main : DINT
+    VAR
+        x, y, threshold : DINT;
+    END_VAR
+
+    CASE x OF
+        threshold:      y := 1; // threshold is a variable
+        LIMIT + y:      y := 2; // y is a variable
+        1..threshold:   y := 3; // threshold is a variable
+    END_CASE
+END_FUNCTION
+</code></pre>
+<p>Literals, constants, enumeration values and expressions of these are valid, for example <code>LIMIT</code>, <code>LIMIT + 1</code> and
+<code>20..(LIMIT * 3)</code>. To select on the value of a variable, use an <code>IF</code> statement.</p>
+<p>A range must match a value. A range whose start is greater than its end is this error too. The bounds are compared as
+values of the type of the selector.</p>
+<pre><code class="language-iecst">CASE x OF
+    9..1:       y := 1; // matches no value, 1..9 is valid
+END_CASE
+</code></pre>
 
                     </main>
 

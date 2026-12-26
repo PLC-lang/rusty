@@ -36,7 +36,7 @@
             const path_to_root = "../../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../../searchindex-96970725.js";
+            window.path_to_searchindex_js = "../../../searchindex-3c531b80.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../../toc-6f78859b.js"></script>
@@ -188,7 +188,7 @@
 <li>the initializer references non-constant values,</li>
 <li>the initializer contains non-constant operations/calls,</li>
 <li>a referenced constant is itself unresolved,</li>
-<li>the last integer operation of the initializer has no constant value: the result of two unsigned operands is negative, or the 64-bit range of the type of the operation does not hold the result (an operation without a signed operand is judged by the unsigned range, and a literal without a type is no signed operand),</li>
+<li>the last integer operation of the initializer has no constant value: the result of two unsigned operands is negative, or the 64-bit range of the type of the operation does not hold the result (an operation without a signed operand is judged by the unsigned range, a literal without a type is no signed operand, and the negation of a typed operand is a signed operand),</li>
 <li>a <code>CONSTANT</code> has no explicit initializer and no usable default can be derived from its type.</li>
 </ul>
 <h2 id="example"><a class="header" href="#example">Example</a></h2>

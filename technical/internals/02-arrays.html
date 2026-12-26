@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-96970725.js";
+            window.path_to_searchindex_js = "../../searchindex-3c531b80.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-6f78859b.js"></script>
@@ -375,7 +375,7 @@ entry:
 <p>The caller passes the addresses of its own variables in both cases, <code>call i32 @sum(ptr %rep, ptr %pair)</code>. The copy in the callee uses the parameter’s size, which is also the argument’s size, because the validator requires an argument of the same total size. A function block keeps its parameters in the instance, so the copy moves to the caller: a by-value array is copied into the member before the call, and a <code>VAR_IN_OUT</code> member holds the address of the argument.</p>
 <p><code>LOWER_BOUND</code> and <code>UPPER_BOUND</code> accept <a href="05-variable-length-arrays.html">variable-length arrays</a>, which carry bounds at run time. A fixed array call produces E037, for example <code>cannot assign 'ARRAY[-2..2] OF INT' to 'VARIABLE LENGTH ARRAY'</code>.</p>
 <h2 id="validation"><a class="header" href="#validation">Validation</a></h2>
-<p>The declaration is checked for bounds that are constant (E117), integer (E008), and in ascending order (E097, <code>Invalid range `5..0`, did you mean `0..5`?</code>). An initializer with more elements than the array holds is rejected (E043); one with fewer elements is a warning (E127). An access is checked for the number of dimensions (E045) and, for a constant index, against the declared range (E058, <code>Array access must be in the range 0..2</code>). Two arrays are assignable only when the element type is the same and both types have the same total size. The bounds and the number of dimensions are not compared, so an <code>ARRAY[0..1, 0..2] OF DINT</code> is assignable to an <code>ARRAY[0..5] OF DINT</code>. Anything else is an invalid assignment (E037), and the same comparison applies to an array argument.</p>
+<p>The declaration is checked for bounds that are constant (E117), integer (E008), in the range of <code>DINT</code> and in ascending order (E097, <code>Invalid range `5..0`, did you mean `0..5`?</code>). An initializer with more elements than the array holds is rejected (E043); one with fewer elements is a warning (E127). An access is checked for the number of dimensions (E045) and, for a constant index, against the declared range (E058, <code>Array access must be in the range 0..2</code>). Two arrays are assignable only when the element type is the same and both types have the same total size. The bounds and the number of dimensions are not compared, so an <code>ARRAY[0..1, 0..2] OF DINT</code> is assignable to an <code>ARRAY[0..5] OF DINT</code>. Anything else is an invalid assignment (E037), and the same comparison applies to an array argument.</p>
 <h2 id="at-a-glance"><a class="header" href="#at-a-glance">At a glance</a></h2>
 <div class="table-wrapper">
 <table>

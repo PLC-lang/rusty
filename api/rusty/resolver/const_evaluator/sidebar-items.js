@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["evaluate","evaluate_constants","find_operation_without_constant_value"],"struct":["UnresolvableConstant"]};
+window.SIDEBAR_ITEMS = {"fn":["evaluate","evaluate_constants","find_operation_without_constant_value","get_case_label_value"],"struct":["UnresolvableConstant"]};

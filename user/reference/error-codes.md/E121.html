@@ -36,7 +36,7 @@
             const path_to_root = "../../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../../searchindex-96970725.js";
+            window.path_to_searchindex_js = "../../../searchindex-3c531b80.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../../toc-6f78859b.js"></script>
@@ -192,6 +192,10 @@ TYPE type2 : type1; END_TYPE
 <pre><code class="language-st">TYPE self_type : self_type; END_TYPE
 </code></pre>
 <p>This shows a type alias that directly references itself.</p>
+<h2 id="subranges"><a class="header" href="#subranges">Subranges</a></h2>
+<p>A subrange that is its own base type, directly or through other subranges, is this error too.</p>
+<pre><code class="language-st">TYPE level : level(0..10); END_TYPE
+</code></pre>
 <h2 id="how-to-fix"><a class="header" href="#how-to-fix">How to fix</a></h2>
 <p><strong>Break the chain by resolving to concrete types</strong></p>
 <p>Break the circular dependency by ensuring that type aliases eventually resolve to concrete types:</p>

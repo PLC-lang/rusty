@@ -36,7 +36,7 @@
             const path_to_root = "../../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../../searchindex-96970725.js";
+            window.path_to_searchindex_js = "../../../searchindex-3c531b80.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../../toc-6f78859b.js"></script>
@@ -182,6 +182,30 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="duplicate-case-condition"><a class="header" href="#duplicate-case-condition">Duplicate case condition</a></h1>
+<p>A value can select only one branch of a <code>CASE</code> statement. A condition that names a value again, or whose range
+overlaps a value or a range of an earlier condition, is this error. The conditions of one list are checked against each
+other too.</p>
+<pre><code class="language-iecst">CASE x OF
+    0:          y := 1;
+    1..9:       y := 2;
+    5, 10, 20:  y := 3; // 5 overlaps with 1..9
+    8..12:      y := 4; // 8..12 overlaps with 1..9
+    20:         y := 5; // 20 occurs more than once
+END_CASE
+</code></pre>
+<p>Ranges that do not share a value are valid, for example <code>1..4</code> and <code>5..9</code>.</p>
+<p>Conditions are compared as values of the type of the selector. The message shows these values. A character is
+compared by its code, so the message shows <code>65</code> for <code>'A'</code>.</p>
+<pre><code class="language-iecst">CASE small OF       // small is a USINT
+    0:          y := 1;
+    256:        y := 2; // 256 is 0 in a USINT
+END_CASE
+
+CASE duration OF    // duration is a TIME
+    T#1s:       y := 1;
+    T#1000ms:   y := 2; // the same value as T#1s
+END_CASE
+</code></pre>
 
                     </main>
 

@@ -36,7 +36,7 @@
             const path_to_root = "../../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../../searchindex-96970725.js";
+            window.path_to_searchindex_js = "../../../searchindex-3c531b80.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../../toc-6f78859b.js"></script>
@@ -184,6 +184,8 @@
                         <h1 id="invalid-array-range"><a class="header" href="#invalid-array-range">Invalid Array Range</a></h1>
 <p>Ranges such as <code>ARRAY [0..-1]</code> are invalid in ST because end values of ranges must be greater than their start values.
 A valid range for the given statement would have been <code>ARRAY[-1..0]</code>.</p>
+<p>A bound of an array is a value of the type <code>DINT</code>. A bound outside the range of <code>DINT</code>, such as
+<code>ARRAY [0..4294967296]</code>, is this error too.</p>
 
                     </main>
 
