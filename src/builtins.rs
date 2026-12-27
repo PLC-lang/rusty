@@ -1101,8 +1101,18 @@ fn annotate_comparison_function(
 /// Returns true if the argument value has one of the given natures. An argument without a type, such as
 /// an unresolved reference, has none.
 fn has_any_nature(annotator: &TypeAnnotator, argument: &AstNode, natures: &[TypeNature]) -> bool {
-    let data_type = annotator.annotation_map.get_type_or_void(argument, annotator.index);
-    !data_type.is_void() && natures.iter().any(|nature| data_type.has_nature(*nature, annotator.index))
+    let index = annotator.index;
+    let data_type = annotator.annotation_map.get_type_or_void(argument, index);
+    // a type the annotator created, e.g. for a string literal, is not in the index and has its own nature
+    let is_indexed = index.find_type(data_type.get_name()).is_some();
+    let has_nature = |nature: &TypeNature| {
+        if is_indexed {
+            data_type.has_nature(*nature, index)
+        } else {
+            data_type.get_nature().derives_from(*nature)
+        }
+    };
+    !data_type.is_void() && natures.iter().any(has_nature)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1166,9 +1176,19 @@ fn annotate_arithmetic_function(
     let result_type = bigger_type.unwrap_or_else(|| {
         annotator.annotation_map.get_type_or_void(&new_statement, annotator.index).get_name().to_owned()
     });
-    annotator.update_expected_types(annotator.index.get_type_or_panic(&result_type), &new_statement);
+    update_expected_types_by_name(annotator, &result_type, &new_statement);
     annotator.annotate(statement, StatementAnnotation::ReplacementAst { statement: new_statement });
-    annotator.update_expected_types(annotator.index.get_type_or_panic(&result_type), statement);
+    update_expected_types_by_name(annotator, &result_type, statement);
+}
+
+/// Updates the expected types of the statement with the named type. The type is in the index, or the
+/// annotator created it, e.g. the pointer type of `REF(x)`. A name that is neither changes nothing.
+fn update_expected_types_by_name(annotator: &mut TypeAnnotator, type_name: &str, statement: &AstNode) {
+    let created_type = || annotator.annotation_map.new_index.find_type(type_name).cloned();
+    let Some(expected_type) = annotator.index.find_type(type_name).cloned().or_else(created_type) else {
+        return;
+    };
+    annotator.update_expected_types(&expected_type, statement);
 }
 
 /// Annotates a call with an argument the operator is not defined for: the validator reports the call,
@@ -1227,9 +1247,9 @@ fn annotate_not_function(
     );
 
     annotator.visit_statement(&ctx, &new_statement);
-    annotator.update_expected_types(annotator.index.get_type_or_panic(&type_name), &new_statement);
+    update_expected_types_by_name(annotator, &type_name, &new_statement);
     annotator.annotate(statement, StatementAnnotation::ReplacementAst { statement: new_statement });
-    annotator.update_expected_types(annotator.index.get_type_or_panic(&type_name), statement);
+    update_expected_types_by_name(annotator, &type_name, statement);
 }
 
 fn annotate_variable_length_array_bound_function(
