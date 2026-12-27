@@ -153,8 +153,8 @@ struct LoweredResult {
 
 /// Walks every implementation in the compilation unit and rewrites assignments whose
 /// right-hand side is an array literal (`LiteralArray`) into indexed assignments
-/// and/or canonical `WHILE TRUE` loops.
-pub fn lower_literal_arrays(unit: &mut CompilationUnit, index: &Index, id_provider: &mut IdProvider) {
+/// and/or canonical `WHILE TRUE` loops. Returns whether it rewrote an assignment.
+pub fn lower_literal_arrays(unit: &mut CompilationUnit, index: &Index, id_provider: &mut IdProvider) -> bool {
     // Track which POUs need which counter variables for generated loops.
     let mut pou_counters: HashMap<String, BTreeSet<String>> = HashMap::new();
 
@@ -166,6 +166,7 @@ pub fn lower_literal_arrays(unit: &mut CompilationUnit, index: &Index, id_provid
     // constant and emit the correct AST.
     rewrite_const_multiplied_initializers(unit, index);
 
+    let mut lowered_any = false;
     for implementation in &mut unit.implementations {
         let mut new_statements = Vec::new();
         let mut counters: BTreeSet<String> = BTreeSet::new();
@@ -174,6 +175,7 @@ pub fn lower_literal_arrays(unit: &mut CompilationUnit, index: &Index, id_provid
             if let Some(lowered) =
                 try_lower_array_assignment(&stmt, index, &implementation.type_name, id_provider)
             {
+                lowered_any = true;
                 counters.extend(lowered.counter_names);
                 new_statements.extend(lowered.statements);
             } else {
@@ -192,6 +194,8 @@ pub fn lower_literal_arrays(unit: &mut CompilationUnit, index: &Index, id_provid
     if !pou_counters.is_empty() {
         add_counter_variables(unit, &pou_counters);
     }
+
+    lowered_any
 }
 
 // ── Constant-multiplier rewriting ───────────────────────────────────────────

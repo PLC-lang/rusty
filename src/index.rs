@@ -1602,13 +1602,14 @@ impl Index {
         container_name: &str,
         variable_name: &str,
     ) -> Option<&VariableIndexEntry> {
-        self.find_local_member_recursive(container_name, variable_name, &mut FxHashSet::default())
+        self.find_local_member_recursive(container_name, variable_name, true, &mut FxHashSet::default())
     }
 
     fn find_local_member_recursive(
         &self,
         container_name: &str,
         variable_name: &str,
+        include_enum_variants: bool,
         seen: &mut FxHashSet<String>,
     ) -> Option<&VariableIndexEntry> {
         // METHODs have their own stack frame, so VAR_TEMP declared on the enclosing
@@ -1619,22 +1620,33 @@ impl Index {
         self.type_index
             .find_type(container_name)
             .and_then(|it| it.find_member(variable_name))
-            .or(self.find_enum_variant_in_pou(container_name, variable_name))
+            .or(include_enum_variants
+                .then(|| self.find_enum_variant_in_pou(container_name, variable_name))
+                .flatten())
             // underlying type of an `ACTION` or `METHOD`
             .or(container_name.rfind('.').map(|p| &container_name[..p]).and_then(|qualifier| {
-                self.find_member_recursive(qualifier, variable_name, seen)
+                self.find_member_recursive(qualifier, variable_name, include_enum_variants, seen)
                     .filter(|it| !(is_method && it.is_temp()))
             }))
             // 'self' instance of a POUs init function
-            .or(container_name
-                .rfind("__init_")
-                .map(|p| &container_name[p + 1..])
-                .and_then(|qualifier| self.find_member_recursive(qualifier, variable_name, seen)))
+            .or(container_name.rfind("__init_").map(|p| &container_name[p + 1..]).and_then(|qualifier| {
+                self.find_member_recursive(qualifier, variable_name, include_enum_variants, seen)
+            }))
     }
 
     /// Searches for variable name in the given container, if not found, attempts to search for it in super classes
     pub fn find_member(&self, container_name: &str, variable_name: &str) -> Option<&VariableIndexEntry> {
-        self.find_member_recursive(container_name, variable_name, &mut FxHashSet::default())
+        self.find_member_recursive(container_name, variable_name, true, &mut FxHashSet::default())
+    }
+
+    /// Like [`Index::find_member`], but the members of the enum types that the POU's variables use
+    /// do not count as members of the POU. Only variables are found.
+    pub fn find_member_without_enum_variants(
+        &self,
+        container_name: &str,
+        variable_name: &str,
+    ) -> Option<&VariableIndexEntry> {
+        self.find_member_recursive(container_name, variable_name, false, &mut FxHashSet::default())
     }
 
     /// Updates the declared type of a container's local member in place, e.g. after a lowering
@@ -1657,16 +1669,18 @@ impl Index {
         &'b self,
         container_name: &str,
         variable_name: &str,
+        include_enum_variants: bool,
         seen: &mut FxHashSet<String>,
     ) -> Option<&'b VariableIndexEntry> {
         // Find pou in index
-        self.find_local_member_recursive(container_name, variable_name, seen)
+        self.find_local_member_recursive(container_name, variable_name, include_enum_variants, seen)
             .or_else(|| {
                 if let Some(class) = self.find_pou(container_name).and_then(|it| it.get_super_class()) {
                     if !seen.insert(class.into()) {
                         return None;
                     }
-                    self.find_member_recursive(class, variable_name, seen).filter(|it| !(it.is_temp()))
+                    self.find_member_recursive(class, variable_name, include_enum_variants, seen)
+                        .filter(|it| !(it.is_temp()))
                 } else {
                     None
                 }

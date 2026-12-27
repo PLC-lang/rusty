@@ -92,7 +92,22 @@ END_PROGRAM
 
 A variable without an initial value starts with the name whose value is zero, or with the first name if no value is zero. A type can set a different start value, as in `TYPE Level: (Low := 1, High := 2) := High; END_TYPE`.
 
-The names are visible without the type in front of them. A name that two enumerations declare resolves to the enumeration that was declared first, and the compiler does not warn you. Give every variant a name of its own, and write the type in front of a name where you want to be explicit:
+The names are visible without the type in front of them. When you assign a name to a variable or give it to an input, the compiler finds what the name refers to in this order:
+
+1. A variable of that name in the POU, in the POU that a method or action belongs to, or in a base function block or base class.
+2. For a variable or input of an enumeration, the member of that enumeration. This is also true if another enumeration or a global variable of another type has the same name. A global variable of that name that has the type of the enumeration wins if no variable of the POU has an enumeration that declares that name. Write the type in front of the name in that case.
+3. For a variable or input of another type, such as `DINT`, the global variable of that name, if there is one.
+
+The compiler does not use this order for:
+
+- A `{ref}` or `REFERENCE TO` input, an in-out or output parameter, and an input of a generic function such as `MAX`, `LIMIT`, or `MUX`.
+- The default value of an input, and the initial value of a constant.
+- The initial value of a variable of a program, a function block, a class, or a global variable list, and of a member of a structure type. The initial value of a local variable or output of a function or method, and of a `VAR_TEMP` variable, uses the order. If the order finds a variable that is not a constant there, the compiler reports an error, because an initial value must be a constant.
+- An initial value that is an array literal of only constants, such as `[Idle, Running]`.
+- A name in a structure literal, such as `(a := Idle)`. But when a structure literal is the full initial value of a local variable of a function or method, or of a `VAR_TEMP` variable, the compiler assigns it member by member, and each member uses the order.
+- A name in an array literal that you do not assign directly in the body, for example inside an `IF` or inside another array literal.
+
+In these places, and in other places such as a comparison, the compiler looks for a name that two enumerations declare first in the POU: a variable of that name, else the enumeration of a variable of the POU. Then it looks in the same way in the POU that a method or action belongs to, and then in a base function block or base class. So in a method, the enumeration of a local variable wins over a variable of the function block. If variables of the POU have two such enumerations, the compiler can take either one. If none of these POUs has the name, a global variable of that name wins, else the enumeration that was declared first. In some initial values, for example a structure literal in the initial value of a variable of a program or a function block, the compiler does not use the enumerations of the variables of the POU. The compiler does not warn you. Give every variant a name of its own, and write the type in front of a name where you want to be explicit:
 
 ```iecst
 current := State#Stopped;

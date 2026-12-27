@@ -4,8 +4,8 @@ use insta::{assert_debug_snapshot, assert_snapshot};
 use plc_ast::{
     ast::{
         flatten_expression_list, Allocation, Assignment, AstNode, AstStatement, BinaryExpression,
-        CallStatement, DataType, DirectAccess, MultipliedStatement, Pou, RangeStatement, ReferenceAccess,
-        ReferenceExpr, UnaryExpression, UserTypeDeclaration,
+        CallStatement, CompilationUnit, DataType, DirectAccess, MultipliedStatement, Pou, RangeStatement,
+        ReferenceAccess, ReferenceExpr, UnaryExpression, UserTypeDeclaration,
     },
     control_statements::{AstControlStatement, CaseStatement, IfStatement},
     literals::{Array, AstLiteral},
@@ -7486,4 +7486,269 @@ fn enum_with_names_that_collide_with_pous_resolves_correctly() {
     } else {
         unreachable!()
     }
+}
+
+/// Lists the qualified name each argument and assignment value of the given unit binds to.
+fn bound_values(unit: &CompilationUnit, annotations: &AnnotationMapImpl) -> String {
+    let mut lines = vec![];
+    for implementation in &unit.implementations {
+        for statement in &implementation.statements {
+            let values = match statement.get_stmt() {
+                AstStatement::CallStatement(CallStatement { parameters: Some(parameters), .. }) => {
+                    flatten_expression_list(parameters)
+                        .into_iter()
+                        .map(|argument| match argument.get_stmt() {
+                            AstStatement::Assignment(Assignment { right, .. }) => right.as_ref(),
+                            _ => argument,
+                        })
+                        .collect()
+                }
+                AstStatement::Assignment(Assignment { right, .. }) => vec![right.as_ref()],
+                _ => vec![],
+            };
+
+            for value in values {
+                let binding = match annotations.get(value) {
+                    Some(StatementAnnotation::Variable { qualified_name, .. }) => qualified_name.clone(),
+                    other => format!("{other:?}"),
+                };
+                lines.push(format!("{}: {binding}", implementation.name));
+            }
+        }
+    }
+    lines.join("\n")
+}
+
+#[test]
+fn bare_name_in_argument_or_assignment_binds_by_target_type() {
+    let id_provider = IdProvider::default();
+    let (unit, mut index) = index_with_ids(
+        "
+        TYPE FanMode : (Off, Idle, Full); END_TYPE
+        TYPE PumpMode : (Stop, Run, Idle := 7); END_TYPE
+
+        VAR_GLOBAL
+            Idle : DINT := 300;
+            gm : FanMode;
+        END_VAR
+
+        FUNCTION setM : DINT VAR_INPUT m : FanMode; END_VAR END_FUNCTION
+        FUNCTION setD : DINT VAR_INPUT d : DINT; END_VAR END_FUNCTION
+        FUNCTION setP : DINT VAR_INPUT p : PumpMode; END_VAR END_FUNCTION
+        FUNCTION setDM : DINT VAR_INPUT d : DINT; m : FanMode; END_VAR END_FUNCTION
+        FUNCTION setIO : DINT VAR_IN_OUT m : FanMode; END_VAR END_FUNCTION
+        FUNCTION setRef : DINT VAR_INPUT r : REFERENCE TO FanMode; END_VAR END_FUNCTION
+        FUNCTION setVar : DINT VAR_INPUT d : DINT; rest : DINT...; END_VAR END_FUNCTION
+        FUNCTION_BLOCK fb VAR_INPUT m : FanMode; END_VAR END_FUNCTION_BLOCK
+        FUNCTION_BLOCK fb_out VAR_OUTPUT q : DINT; END_VAR END_FUNCTION_BLOCK
+
+        PROGRAM positional
+            setM(Idle);
+            setM((Idle));
+        END_PROGRAM
+
+        PROGRAM named
+            setM(m := Idle);
+        END_PROGRAM
+
+        PROGRAM fb_input
+        VAR inst : fb; END_VAR
+            inst(Idle);
+            inst(m := Idle);
+        END_PROGRAM
+
+        PROGRAM assignment
+            gm := Idle;
+        END_PROGRAM
+
+        PROGRAM other_enum
+            setP(Idle);
+        END_PROGRAM
+
+        PROGRAM two_parameters
+            setDM(Idle, Idle);
+            setDM(d := Idle, Idle);
+        END_PROGRAM
+
+        PROGRAM dint_parameter
+        VAR lm : FanMode; END_VAR
+            setD(Idle);
+            lm := Idle;
+        END_PROGRAM
+
+        PROGRAM variable_of_target_type
+        VAR Idle : FanMode; END_VAR
+            setM(Idle);
+        END_PROGRAM
+
+        PROGRAM local_dint
+        VAR Idle : DINT; END_VAR
+            setM(Idle);
+        END_PROGRAM
+
+        PROGRAM local_value
+        VAR v : DINT; END_VAR
+            Idle := v;
+        END_PROGRAM
+
+        PROGRAM in_out
+            setIO(Idle);
+            setIO(m := Idle);
+        END_PROGRAM
+
+        PROGRAM multiplied
+            setDM(2(Idle));
+        END_PROGRAM
+
+        PROGRAM variadic
+        VAR lm : FanMode; END_VAR
+            setVar(Idle, Idle);
+            setVar(Idle, Idle, d := Idle);
+        END_PROGRAM
+
+        PROGRAM reference_input
+        VAR lm : FanMode; END_VAR
+            setRef(Idle);
+            setRef(r := Idle);
+        END_PROGRAM
+
+        PROGRAM fb_output
+        VAR inst : fb_out; lm : FanMode; END_VAR
+            inst(q := Idle);
+        END_PROGRAM
+
+        FUNCTION by_reference_variables : DINT
+        VAR_IN_OUT io : DINT; END_VAR
+        VAR_OUTPUT o : DINT; END_VAR
+        VAR lm : FanMode; END_VAR
+            io := Idle;
+            o := Idle;
+        END_FUNCTION
+        ",
+        id_provider.clone(),
+    );
+    let annotations = annotate_with_ids(&unit, &mut index, id_provider);
+
+    assert_snapshot!(bound_values(&unit, &annotations), @"
+    positional: FanMode.Idle
+    positional: FanMode.Idle
+    named: FanMode.Idle
+    fb_input: FanMode.Idle
+    fb_input: FanMode.Idle
+    assignment: FanMode.Idle
+    other_enum: PumpMode.Idle
+    two_parameters: Idle
+    two_parameters: FanMode.Idle
+    two_parameters: Idle
+    two_parameters: FanMode.Idle
+    dint_parameter: Idle
+    dint_parameter: FanMode.Idle
+    variable_of_target_type: variable_of_target_type.Idle
+    local_dint: local_dint.Idle
+    local_value: local_value.v
+    in_out: Idle
+    in_out: Idle
+    multiplied: Idle
+    multiplied: Idle
+    variadic: Idle
+    variadic: Idle
+    variadic: Idle
+    variadic: Idle
+    variadic: Idle
+    reference_input: FanMode.Idle
+    reference_input: FanMode.Idle
+    fb_output: FanMode.Idle
+    by_reference_variables: Idle
+    by_reference_variables: Idle
+    ");
+}
+
+#[test]
+fn bare_name_in_a_structure_literal_of_a_type_initializer_keeps_the_default_binding() {
+    let id_provider = IdProvider::default();
+    let (unit, mut index) = index_with_ids(
+        "
+        TYPE FanMode : (Off, Idle, Full); END_TYPE
+        TYPE S : STRUCT b : FanMode; END_STRUCT END_TYPE
+        TYPE MyS : S := (b := Idle); END_TYPE
+
+        VAR_GLOBAL
+            Idle : DINT := 300;
+            b : FanMode;
+        END_VAR
+        ",
+        id_provider.clone(),
+    );
+    let annotations = annotate_with_ids(&unit, &mut index, id_provider);
+
+    let my_s = unit.user_types.iter().find(|it| it.data_type.get_name() == Some("MyS")).unwrap();
+    let initializer = my_s.initializer.as_ref().unwrap();
+    let AstStatement::ParenExpression(member) = initializer.get_stmt() else { unreachable!() };
+    let AstStatement::Assignment(Assignment { right, .. }) = member.get_stmt() else { unreachable!() };
+    let binding = match annotations.get(right) {
+        Some(StatementAnnotation::Variable { qualified_name, .. }) => qualified_name.clone(),
+        other => format!("{other:?}"),
+    };
+    assert_snapshot!(binding, @"Idle");
+}
+
+#[test]
+fn bare_name_binds_to_the_variable_of_the_enclosing_pou_before_an_enum_member() {
+    let id_provider = IdProvider::default();
+    let (unit, mut index) = index_with_ids(
+        "
+        TYPE FanMode : (Off, Idle, Full); END_TYPE
+        TYPE PumpMode : (Stop, Run, Idle := 7); END_TYPE
+
+        VAR_GLOBAL
+            Idle : DINT := 300;
+        END_VAR
+
+        FUNCTION setM : DINT VAR_INPUT m : FanMode; END_VAR END_FUNCTION
+        FUNCTION setD : DINT VAR_INPUT d : DINT; END_VAR END_FUNCTION
+
+        FUNCTION_BLOCK owner
+        VAR Idle : DINT := 42; END_VAR
+            METHOD field_in_method
+            VAR lm : FanMode; d : DINT; END_VAR
+                setD(Idle);
+                d := Idle;
+                setM(Idle);
+            END_METHOD
+        END_FUNCTION_BLOCK
+
+        FUNCTION_BLOCK child EXTENDS owner
+            METHOD base_field_in_method
+            VAR lm : FanMode; END_VAR
+                setD(Idle);
+            END_METHOD
+        END_FUNCTION_BLOCK
+
+        FUNCTION_BLOCK typed_field
+        VAR Idle : FanMode := Full; END_VAR
+            METHOD field_of_target_type
+            VAR lp : PumpMode; END_VAR
+                setM(Idle);
+            END_METHOD
+        END_FUNCTION_BLOCK
+
+        FUNCTION_BLOCK no_field
+            METHOD global_in_method
+            VAR lm : FanMode; END_VAR
+                setD(Idle);
+            END_METHOD
+        END_FUNCTION_BLOCK
+        ",
+        id_provider.clone(),
+    );
+    let annotations = annotate_with_ids(&unit, &mut index, id_provider);
+
+    assert_snapshot!(bound_values(&unit, &annotations), @"
+    owner.field_in_method: owner.Idle
+    owner.field_in_method: owner.Idle
+    owner.field_in_method: owner.Idle
+    child.base_field_in_method: owner.Idle
+    typed_field.field_of_target_type: typed_field.Idle
+    no_field.global_in_method: Idle
+    ");
 }
