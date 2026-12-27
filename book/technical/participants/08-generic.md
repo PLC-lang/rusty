@@ -61,7 +61,7 @@ Later index runs keep the new declaration. Codegen emits `declare i32 @times_two
 This is how library generics work. The standard library header declares `{external} FUNCTION LEN<T: ANY_STRING>: DINT` and nothing else. A call `LEN('abc')` becomes `LEN__STRING`, the participant declares it, and the linker resolves it against the library. A template marked `{external}` itself changes nothing: its implementations are external whether a hand or this participant declared them. Where the header provides a Structured Text implementation, such as `LEFT__STRING`, that one is used and nothing is declared.
 
 > [!NOTE]
-> The rewritten operator keeps the location of the original call, so diagnostics and debug information still point at `times_two(DINT#7)` in the source. The declared implementation takes the location of the template.
+> The rewritten operator keeps the location of the original call, so diagnostics and debug information still point at `times_two(DINT#7)` in the source. It also keeps the original operator as metadata, so the validator can check the name as written, `times_two`. The declared implementation takes the location of the template.
 
 ### Nested calls
 

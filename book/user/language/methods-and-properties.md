@@ -49,6 +49,8 @@ METHOD SetLevel
 END_METHOD
 ```
 
+You also need it to call a method that has the name of a global function, such as a method `add` next to the built-in `ADD`: a call by the [plain name](source-files.md#where-a-name-is-visible) reaches the function, and `THIS^.add(...)` reaches the method.
+
 `THIS` works in a function block, in its methods, and in its actions. A `CLASS` does not have it, and a use of `THIS` there is rejected.
 
 
