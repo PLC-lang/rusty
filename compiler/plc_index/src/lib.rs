@@ -43,6 +43,16 @@ pub enum ErrorFormat {
     Null,
 }
 
+impl From<plc_options::ErrorFormat> for ErrorFormat {
+    fn from(value: plc_options::ErrorFormat) -> Self {
+        match value {
+            plc_options::ErrorFormat::Rich => ErrorFormat::Rich,
+            plc_options::ErrorFormat::Clang => ErrorFormat::Clang,
+            plc_options::ErrorFormat::None => ErrorFormat::Null,
+        }
+    }
+}
+
 impl GlobalContext {
     pub fn new() -> GlobalContext {
         GlobalContext::default()

@@ -1151,7 +1151,6 @@ name = "plc-compiler"
 version = "1.1.0-dev"
 dependencies = [
  "anyhow",
- "clap",
  "generational-arena",
  "indexmap",
  "inkwell",
@@ -1165,8 +1164,10 @@ dependencies = [
  "plc_diagnostics",
  "plc_index",
  "plc_lexer",
+ "plc_linker",
  "plc_llvm",
  "plc_lowering",
+ "plc_options",
  "plc_parser",
  "plc_source",
  "plc_util",
@@ -1174,12 +1175,9 @@ dependencies = [
  "rustc-hash",
  "serde",
  "serde_json",
- "serial_test",
- "shell-words",
  "tabled",
  "tempfile",
  "toml",
- "which",
 ]
 
 [[package]]
@@ -1293,6 +1291,7 @@ dependencies = [
  "insta",
  "plc_ast",
  "plc_diagnostics",
+ "plc_options",
  "plc_source",
  "rustc-hash",
  "serde",
@@ -1307,6 +1306,18 @@ dependencies = [
  "plc_diagnostics",
  "plc_source",
  "pretty_assertions",
+]
+
+[[package]]
+name = "plc_linker"
+version = "1.1.0-dev"
+dependencies = [
+ "insta",
+ "log",
+ "plc_diagnostics",
+ "serial_test",
+ "tempfile",
+ "which",
 ]
 
 [[package]]
@@ -1333,6 +1344,14 @@ dependencies = [
  "plc_ast",
  "plc_diagnostics",
  "plc_source",
+]
+
+[[package]]
+name = "plc_options"
+version = "1.1.0-dev"
+dependencies = [
+ "clap",
+ "serde",
 ]
 
 [[package]]
@@ -1705,12 +1724,6 @@ dependencies = [
  "is_debug",
  "jiff 0.2.46",
 ]
-
-[[package]]
-name = "shell-words"
-version = "1.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc6fe69c597f9c37bfeeeeeb33da3530379845f10be461a66d16d03eca2ded77"
 
 [[package]]
 name = "shlex"

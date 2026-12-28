@@ -859,7 +859,7 @@ fn quote_response_file_arg(arg: &str, style: ResponseFileStyle) -> String {
 mod test {
     use std::sync::{Arc, Mutex};
 
-    use crate::linker::{
+    use crate::{
         probe_args, resolve_external_linker, CcLinker, Linker, LinkerInterface, LinkerType, MockLinker,
     };
 
@@ -1072,7 +1072,7 @@ mod test {
         assert!(linker.command_args().contains(&format!("--target={target}")));
     }
 
-    use crate::linker::{diagnose_spawn_error, LinkerError};
+    use crate::{diagnose_spawn_error, LinkerError};
     use insta::assert_snapshot;
     use std::path::Path;
 
@@ -1135,13 +1135,13 @@ mod test {
     }
 
     #[cfg(windows)]
-    use crate::linker::RESPONSE_FILE_THRESHOLD;
-    use crate::linker::{
+    use crate::RESPONSE_FILE_THRESHOLD;
+    use crate::{
         approximate_cmdline_len, quote_response_file_arg, should_use_response_file, write_response_file,
     };
     use serial_test::serial;
 
-    use crate::linker::ResponseFileStyle;
+    use crate::ResponseFileStyle;
 
     const LITERAL: ResponseFileStyle = ResponseFileStyle::LiteralBackslash;
     const ESCAPED: ResponseFileStyle = ResponseFileStyle::EscapedBackslash;

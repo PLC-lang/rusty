@@ -16,6 +16,7 @@ use self::{
         variable_generator::VariableGenerator,
     },
     llvm_index::LlvmTypedIndex,
+    options::{get_codegen_level, get_opt_params, get_target_triple},
 };
 use crate::{
     output::{FormatOption, RelocationPreference},
@@ -47,6 +48,7 @@ mod debug;
 pub(crate) mod generators;
 mod llvm_index;
 mod llvm_typesystem;
+pub mod options;
 #[cfg(test)]
 mod tests;
 
@@ -108,7 +110,7 @@ impl<'ink> CodeGen<'ink> {
         // Initialize all targets
         let initialization_config = &InitializationConfig::default();
         inkwell::targets::Target::initialize_all(initialization_config);
-        let triple = target.get_target_triple();
+        let triple = get_target_triple(target);
 
         // Create target from triple
         let target_obj =
@@ -120,7 +122,7 @@ impl<'ink> CodeGen<'ink> {
                 &triple,
                 "generic", // CPU features - generic for portability
                 "",        // CPU features - empty string for default
-                optimization_level.codegen_level(),
+                get_codegen_level(optimization_level),
                 inkwell::targets::RelocMode::Default,
                 inkwell::targets::CodeModel::Default,
             )
@@ -463,7 +465,7 @@ impl<'ink> GeneratedModule<'ink> {
         let initialization_config = &InitializationConfig::default();
         inkwell::targets::Target::initialize_all(initialization_config);
 
-        let triple = target.get_target_triple();
+        let triple = get_target_triple(target);
 
         let target = inkwell::targets::Target::from_triple(&triple)?;
         let mut machine = target
@@ -472,7 +474,7 @@ impl<'ink> GeneratedModule<'ink> {
                 //TODO : Add cpu features as optionals
                 "generic", //TargetMachine::get_host_cpu_name().to_string().as_str(),
                 "",        //TargetMachine::get_host_cpu_features().to_string().as_str(),
-                optimization_level.codegen_level(),
+                get_codegen_level(optimization_level),
                 reloc,
                 CodeModel::Default,
             )
@@ -486,7 +488,7 @@ impl<'ink> GeneratedModule<'ink> {
         }
         ////Run the passes
         self.module
-            .run_passes(optimization_level.opt_params(), &machine, PassBuilderOptions::create())
+            .run_passes(get_opt_params(optimization_level), &machine, PassBuilderOptions::create())
             .and_then(|_| machine.write_to_file(&self.module, FileType::Object, output.as_path()))?;
         Ok(output)
     }
