@@ -15,6 +15,7 @@ The parameter names in the second column are the names a call can use.
 |---|---|---|---|
 | `ADR(IN)` | `IN: ANY` | `LWORD` | The address of a variable, as a number |
 | `REF(IN)` | `IN: ANY` | `REF_TO` the type of `IN` | A reference to a variable |
+| `__ISVALIDREF(IN)` | `IN`: a `REFERENCE TO` variable | `BOOL` | `TRUE` if the reference is bound to a target |
 | `SIZEOF(IN)` | `IN: ANY` | `ULINT` | The size of the argument's type, in bytes |
 | `MOVE(IN)` | `IN: ANY` | The type of `IN` | The value of `IN` |
 

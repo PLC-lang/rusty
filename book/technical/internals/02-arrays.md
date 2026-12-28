@@ -256,7 +256,7 @@ The caller passes the addresses of its own variables in both cases, `call i32 @s
 
 ## Validation
 
-The declaration is checked for bounds that are constant (E117), integer (E008), and in ascending order (E097, ``Invalid range `5..0`, did you mean `0..5`?``). An initializer with more elements than the array holds is rejected (E043); one with fewer elements is a warning (E127). An access is checked for the number of dimensions (E045) and, for a constant index, against the declared range (E058, `Array access must be in the range 0..2`). Two arrays are assignable only when the element type is the same and both types have the same total size. The bounds and the number of dimensions are not compared, so an `ARRAY[0..1, 0..2] OF DINT` is assignable to an `ARRAY[0..5] OF DINT`. Anything else is an invalid assignment (E037), and the same comparison applies to an array argument.
+The declaration is checked for bounds that are constant (E117), integer (E008), in the range of `DINT` and in ascending order (E097, ``Invalid range `5..0`, did you mean `0..5`?``). An initializer with more elements than the array holds is rejected (E043); one with fewer elements is a warning (E127). An access is checked for the number of dimensions (E045) and, for a constant index, against the declared range (E058, `Array access must be in the range 0..2`). Two arrays are assignable only when the element type is the same and both types have the same total size. The bounds and the number of dimensions are not compared, so an `ARRAY[0..1, 0..2] OF DINT` is assignable to an `ARRAY[0..5] OF DINT`. Anything else is an invalid assignment (E037), and the same comparison applies to an array argument.
 
 
 ## At a glance

@@ -465,7 +465,7 @@ impl<'ink> DataTypeGenerator<'ink, '_> {
             };
 
             generator
-                .generate_expression(initializer)
+                .generate_initial_value(initializer, data_type_name)
                 .map(Some)
                 .map_err(|_| Diagnostic::cannot_generate_initializer(qualified_name, initializer).into())
         } else {

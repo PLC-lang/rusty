@@ -146,10 +146,15 @@ impl<'ctx, 'b> VariableGenerator<'ctx, 'b> {
                 );
 
                 //see if this value was compile-time evaluated ...
-                let value = expr_generator.generate_expression(initializer)?;
-                let target_type = self.global_index.get_effective_type_or_void_by_name(type_name);
-                let value_type = self.annotations.get_type_or_void(initializer, self.global_index);
-                Some(cast_if_needed!(expr_generator, target_type, value_type, value, None)?)
+                match expr_generator.generate_numeric_constant(initializer, type_name)? {
+                    Some(value) => Some(value),
+                    None => {
+                        let value = expr_generator.generate_expression(initializer)?;
+                        let target_type = self.global_index.get_effective_type_or_void_by_name(type_name);
+                        let value_type = self.annotations.get_type_or_void(initializer, self.global_index);
+                        Some(cast_if_needed!(expr_generator, target_type, value_type, value, None)?)
+                    }
+                }
             } else {
                 None
             };

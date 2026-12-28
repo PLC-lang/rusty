@@ -960,6 +960,66 @@ mod type_aliases {
     }
 
     #[test]
+    fn recursive_subranges() {
+        // GIVEN a subrange that is its own base type, and two subranges that are the base type of each other
+        // WHEN they are validated with variables, a constant and an assignment of these types
+        let diagnostics = parse_and_validate_buffered(
+            "
+            TYPE level : level(0..1 + 1); END_TYPE
+            TYPE first : second(0..10); END_TYPE
+            TYPE second : first(0..5); END_TYPE
+            TYPE valid : DINT(0..10); END_TYPE
+
+            VAR_GLOBAL CONSTANT
+                lowest : level;
+            END_VAR
+
+            FUNCTION main : DINT
+            VAR
+                a : level;
+                b : first;
+                c : valid;
+            END_VAR
+                a := 1;
+                b := a + lowest;
+                c := 1;
+            END_FUNCTION
+            ",
+        );
+
+        // THEN each recursive subrange is reported, and the constant has no default value
+        insta::assert_snapshot!(diagnostics, @"
+        error[E033]: Unresolved constant `lowest` variable: no explicit initializer and no default value could be resolved for type `level`
+          ┌─ <internal>:8:17
+          │
+        8 │                 lowest : level;
+          │                 ^^^^^^ Unresolved constant `lowest` variable: no explicit initializer and no default value could be resolved for type `level`
+
+        error[E121]: Recursive subrange `level -> level`
+          ┌─ <internal>:2:18
+          │
+        2 │             TYPE level : level(0..1 + 1); END_TYPE
+          │                  ^^^^^ Recursive subrange `level -> level`
+
+        error[E121]: Recursive subrange `first -> second -> first`
+          ┌─ <internal>:3:18
+          │
+        3 │             TYPE first : second(0..10); END_TYPE
+          │                  ^^^^^ Recursive subrange `first -> second -> first`
+        4 │             TYPE second : first(0..5); END_TYPE
+          │                  ------ see also
+
+        error[E121]: Recursive subrange `second -> first -> second`
+          ┌─ <internal>:4:18
+          │
+        3 │             TYPE first : second(0..10); END_TYPE
+          │                  ----- see also
+        4 │             TYPE second : first(0..5); END_TYPE
+          │                  ^^^^^^ Recursive subrange `second -> first -> second`
+        ");
+    }
+
+    #[test]
     fn recursive_type_alias_self() {
         let diagnostics = parse_and_validate_buffered(
             "

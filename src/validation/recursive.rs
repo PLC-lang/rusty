@@ -54,6 +54,26 @@ impl RecursiveValidator {
 
         // Check for recursive array type aliases
         self.validate_array_type_cycles(index);
+
+        // Check for subranges that are their own base type
+        self.validate_subranges(index);
+    }
+
+    /// Validates that a subrange is not its own base type
+    fn validate_subranges(&mut self, index: &Index) {
+        for data_type in index.get_types().values() {
+            let Some(cycle) = find_subrange_cycle(index, data_type) else { continue };
+
+            let path = cycle.iter().map(|it| it.get_name()).join(" -> ");
+            let diagnostic = Diagnostic::new(format!("Recursive subrange `{path}`"))
+                .with_error_code("E121")
+                .with_location(&data_type.location);
+            let diagnostic = cycle[1..cycle.len() - 1]
+                .iter()
+                .fold(diagnostic, |diagnostic, it| diagnostic.with_secondary_location(&it.location));
+
+            self.diagnostics.push(diagnostic);
+        }
     }
 
     /// Validates that type aliases are not recursive
@@ -203,6 +223,28 @@ impl RecursiveValidator {
 
                 current = inner_type;
             }
+        }
+    }
+}
+
+/// Returns the subranges from `start` back to `start` if it is its own base type, directly or through other
+/// subranges
+fn find_subrange_cycle<'a>(index: &'a Index, start: &'a DataType) -> Option<Vec<&'a DataType>> {
+    let mut path = vec![start];
+    loop {
+        let DataTypeInformation::SubRange { referenced_type, .. } = path.last()?.get_type_information()
+        else {
+            return None;
+        };
+        let base_type = index.find_effective_type_by_name(referenced_type)?;
+        let is_start = base_type.get_name() == start.get_name();
+        if !is_start && path.iter().any(|it| it.get_name() == base_type.get_name()) {
+            return None;
+        }
+
+        path.push(base_type);
+        if is_start {
+            return Some(path);
         }
     }
 }
