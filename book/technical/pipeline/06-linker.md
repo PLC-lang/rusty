@@ -80,7 +80,7 @@ The command is written to the debug log before it runs, and `--log-level debug` 
 
 | What | Where |
 |---|---|
-| Linker | `src/linker.rs`, `src/output.rs` |
+| Linker | `compiler/plc_linker/src/lib.rs`, `compiler/plc_options/src/output.rs` |
 | Link step | `compiler/plc_driver` |
 
 

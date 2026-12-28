@@ -9,8 +9,7 @@ use inkwell::{
     context::Context,
     debug_info::{
         AsDIScope, DIBasicType, DICompileUnit, DICompositeType, DIDerivedType, DIEnumerator, DIFile, DIFlags,
-        DIFlagsConstants, DILocalVariable, DIScope, DISubprogram, DISubroutineType, DIType,
-        DWARFEmissionKind, DebugInfoBuilder,
+        DIFlagsConstants, DILocalVariable, DIScope, DISubprogram, DISubroutineType, DIType, DebugInfoBuilder,
     },
     module::Module,
     targets::TargetData,
@@ -40,6 +39,7 @@ use crate::{
 use super::{
     generators::{llvm::Llvm, statement_generator::FunctionContext, ADDRESS_SPACE_GLOBAL},
     llvm_index::LlvmTypedIndex,
+    options::get_emission_kind,
 };
 
 #[derive(PartialEq, Eq)]
@@ -52,15 +52,6 @@ enum DebugEncoding {
     DW_ATE_signed = 0x05,
     DW_ATE_unsigned = 0x07,
     DW_ATE_UTF = 0x10,
-}
-
-impl From<DebugLevel> for DWARFEmissionKind {
-    fn from(level: DebugLevel) -> Self {
-        match level {
-            DebugLevel::Full(_) | DebugLevel::VariablesOnly(_) => DWARFEmissionKind::Full,
-            _ => DWARFEmissionKind::None,
-        }
-    }
 }
 
 /// A trait that represents a Debug builder
@@ -406,7 +397,7 @@ impl<'ink> DebugBuilderEnum<'ink> {
                     "",
                     0,
                     "",
-                    debug_level.into(),
+                    get_emission_kind(debug_level),
                     0,
                     false,
                     false,

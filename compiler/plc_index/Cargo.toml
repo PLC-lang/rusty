@@ -9,6 +9,7 @@ description = "Symbol index and type system for the PLC Structured Text compiler
 plc_ast.workspace = true
 plc_source.workspace = true
 plc_diagnostics.workspace = true
+plc_options.workspace = true
 #plc_project = { path = "../plc_project" } # TODO: This will create a circular dependency
 rustc-hash.workspace = true
 encoding_rs.workspace = true

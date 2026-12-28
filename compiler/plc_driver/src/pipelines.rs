@@ -19,7 +19,7 @@ use ast::{
 use itertools::Itertools;
 use participant::{PipelineParticipant, PipelineParticipantMut};
 use plc::{
-    codegen::{CodegenContext, GeneratedModule},
+    codegen::{options::get_target_triple, CodegenContext, GeneratedModule},
     index::{indexer, FxIndexSet, Index},
     linker::LinkerType,
     lowering::{
@@ -1085,7 +1085,7 @@ impl GeneratedProject {
             }
             _ => {
                 // Only initialize a linker if we need to use it
-                let target_triple = self.target.get_target_triple();
+                let target_triple = get_target_triple(&self.target);
                 let mut linker = plc::linker::Linker::new(
                     &target_triple.as_str().to_string_lossy(),
                     self.target.get_sysroot(),
