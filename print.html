@@ -37,10 +37,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-53714c55.js";
+            window.path_to_searchindex_js = "searchindex-317372e4.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-6f78859b.js"></script>
+        <script src="toc-c6274ff5.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -1726,6 +1726,12 @@ alias REF= target;
 alias := alias + 1;   (* target is now 6 *)
 </code></pre>
 <p><code>REF=</code> also works in the declaration, as <code>REF</code> does for a pointer: <code>alias: REFERENCE TO DINT REF= target;</code>. <code>AT</code> binds a name to another variable in the same way, and the <a href="#direct-and-hardware-access">hardware access</a> chapter shows it.</p>
+<p>A reference that was never bound, or that was unbound with <code>alias REF= 0</code>, points to nothing, and using it reads or writes address 0. <code>__ISVALIDREF</code> tells whether it is bound, without using it:</p>
+<pre><code class="language-iecst">IF __ISVALIDREF(alias) THEN
+    alias := alias + 1;
+END_IF
+</code></pre>
+<p>The argument must be a variable declared as <code>REFERENCE TO</code>; for any other variable the result would always be <code>TRUE</code>, so the compiler rejects it.</p>
 <p>Use a reference where the code reads better without <code>^</code>, and a pointer where the address itself is the subject.</p>
 <h2 id="passing-data-without-copying"><a class="header" href="#passing-data-without-copying">Passing data without copying</a></h2>
 <p>Both are needed less often than you may expect, because the parameter blocks already say how data travels: <code>VAR_IN_OUT</code> passes the caller’s variable, and <code>VAR_INPUT {ref}</code> passes a large value without a copy. Reach for a pointer when neither fits, for example in a structure that refers to another structure, or at the border to C.</p>
@@ -3160,6 +3166,7 @@ plc build src/plc.json    # reads the given file
 <tbody>
 <tr><td><code>ADR(IN)</code></td><td><code>IN: ANY</code></td><td><code>LWORD</code></td><td>The address of a variable, as a number</td></tr>
 <tr><td><code>REF(IN)</code></td><td><code>IN: ANY</code></td><td><code>REF_TO</code> the type of <code>IN</code></td><td>A reference to a variable</td></tr>
+<tr><td><code>__ISVALIDREF(IN)</code></td><td><code>IN</code>: a <code>REFERENCE TO</code> variable</td><td><code>BOOL</code></td><td><code>TRUE</code> if the reference is bound to a target</td></tr>
 <tr><td><code>SIZEOF(IN)</code></td><td><code>IN: ANY</code></td><td><code>ULINT</code></td><td>The size of the argument’s type, in bytes</td></tr>
 <tr><td><code>MOVE(IN)</code></td><td><code>IN: ANY</code></td><td>The type of <code>IN</code></td><td>The value of <code>IN</code></td></tr>
 </tbody>
@@ -5572,6 +5579,26 @@ END_FUNCTION_BLOCK
 END_FUNCTION_BLOCK
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="e167---__isvalidref-argument-is-not-a-reference-to-variable"><a class="header" href="#e167---__isvalidref-argument-is-not-a-reference-to-variable">E167 - <code>__ISVALIDREF</code> argument is not a <code>REFERENCE TO</code> variable</a></h1>
+<p><code>__ISVALIDREF</code> checks whether a variable declared as <code>REFERENCE TO</code> is bound to a target. Any other
+argument has an address, so the result would always be TRUE.</p>
+<p>Code example:</p>
+<pre><code class="language-iecst">FUNCTION main
+    VAR
+        value : INT;
+        ref : REFERENCE TO INT;
+    END_VAR
+
+    IF __ISVALIDREF(ref) THEN    // ok
+        ref := 1;
+    END_IF
+
+    IF __ISVALIDREF(value) THEN  // error: value is not a REFERENCE TO
+        value := 1;
+    END_IF
+END_FUNCTION
+</code></pre>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="overview"><a class="header" href="#overview">Overview</a></h1>
 <p>RuSTy compiles IEC 61131-3 Structured Text into machine code, with LLVM as its back end. This book explains how the compiler works, from source text to linked binary.</p>
 <p>The compiler is a pipeline of stages. Each stage takes the result of the previous one and adds to it.</p>
@@ -6447,7 +6474,7 @@ END_PROGRAM
     bufferInstance.reset;
                    ^^^^^          E095  annotation: the reference resolves to the action Buffer.reset, but the statement is not a call
 </code></pre>
-<p>Declarations with external or include linkage belong to another compilation and are skipped. Generated nodes with internal locations are trusted. Built-ins use placeholder parameter types, so general argument checks do not always apply. Built-ins such as <code>ADR</code>, <code>REF</code>, and <code>SEL</code> provide their own validation rules. <code>MOD</code>, <code>AND</code>, <code>OR</code>, <code>XOR</code>, and <code>NOT</code> check the natures of their arguments themselves: an argument that is neither a number nor a duration for <code>MOD</code>, or neither a bit value nor an integer for the other four, is E062. <code>MOD</code> reports E156 as well for a duration paired with a number or with a duration of the other type.</p>
+<p>Declarations with external or include linkage belong to another compilation and are skipped. Generated nodes with internal locations are trusted. Built-ins use placeholder parameter types, so general argument checks do not always apply. Built-ins such as <code>ADR</code>, <code>REF</code>, and <code>SEL</code> provide their own validation rules; <code>__ISVALIDREF</code> accepts only a variable declared as <code>REFERENCE TO</code> and reports E167 for any other argument. <code>MOD</code>, <code>AND</code>, <code>OR</code>, <code>XOR</code>, and <code>NOT</code> check the natures of their arguments themselves: an argument that is neither a number nor a duration for <code>MOD</code>, or neither a bit value nor an integer for the other four, is E062. <code>MOD</code> reports E156 as well for a duration paired with a number or with a duration of the other type.</p>
 <h2 id="severity-and-reporting"><a class="header" href="#severity-and-reporting">Severity and reporting</a></h2>
 <p>Every diagnostic carries an error code, and the code decides how serious it is. A registry maps each code to a default severity: <code>E048</code> (unresolved reference) is an error, <code>E067</code> (implicit downcast) is a warning, <code>E060</code> (a hint to use direct access) is informational, and a few codes are ignored by default. <code>plc explain E067</code> prints the description behind a code. The defaults can be overridden per project with a JSON file passed as <code>--error-config</code>:</p>
 <pre><code class="language-json">{ "error": ["E067"], "ignore": ["E048"] }
@@ -10259,7 +10286,7 @@ __auto_pointer_to_DINT  { inner_type_name: "DINT",  auto_deref: Some(Default),  
 </code></pre>
 <p>The left and right side of <code>rDint := rDint + 1</code> each load the pointer once. A <code>REF=</code> assignment is the one place where an auto-deref variable is not dereferenced: <code>rDint REF= i</code> stores the address of <code>i</code> into the slot, <code>store ptr %i, ptr %rDint</code>. <code>rDint REF= 0</code> stores a null pointer, <code>store ptr null, ptr %rDint</code>, whatever the referenced type is.</p>
 <h3 id="address"><a class="header" href="#address">Address</a></h3>
-<p><code>ADR(x)</code> and <code>REF(x)</code> generate the address of their argument and stop there, so <code>pShape := ADR(shape)</code> is one store of the member pointer: <code>store ptr %shape, ptr %pShape</code>. When the argument names a function or a method, the address of that function is taken instead. Passing <code>count</code> to the <code>VAR_IN_OUT</code> parameter of <code>bump</code> works the same way without a call to <code>ADR</code>: the argument hint names a pointer type, so codegen passes the address, <code>call i32 @bump(ptr %count, i16 2)</code>.</p>
+<p><code>ADR(x)</code> and <code>REF(x)</code> generate the address of their argument and stop there, so <code>pShape := ADR(shape)</code> is one store of the member pointer: <code>store ptr %shape, ptr %pShape</code>. When the argument names a function or a method, the address of that function is taken instead. <code>__ISVALIDREF(r)</code> takes the same address of a <code>REFERENCE TO</code> variable and compares it with null without loading through it: <code>icmp ne ptr %deref, null</code>. Passing <code>count</code> to the <code>VAR_IN_OUT</code> parameter of <code>bump</code> works the same way without a call to <code>ADR</code>: the argument hint names a pointer type, so codegen passes the address, <code>call i32 @bump(ptr %count, i16 2)</code>.</p>
 <h3 id="cast"><a class="header" href="#cast">Cast</a></h3>
 <p>A typed literal is created in the named type, then converted as required by its hint. Thus <code>i := INT#5</code> produces <code>store i32 5</code>. An enum variant can be folded into a constant, so <code>paint := Color#Red</code> produces <code>store i32 0</code>. A cast of a non-literal, non-identifier expression uses a bit cast.</p>
 <h3 id="direct-access"><a class="header" href="#direct-access">Direct access</a></h3>

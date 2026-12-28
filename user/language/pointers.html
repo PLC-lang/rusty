@@ -36,10 +36,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-53714c55.js";
+            window.path_to_searchindex_js = "../../searchindex-317372e4.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-6f78859b.js"></script>
+        <script src="../../toc-c6274ff5.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -229,6 +229,12 @@ alias REF= target;
 alias := alias + 1;   (* target is now 6 *)
 </code></pre>
 <p><code>REF=</code> also works in the declaration, as <code>REF</code> does for a pointer: <code>alias: REFERENCE TO DINT REF= target;</code>. <code>AT</code> binds a name to another variable in the same way, and the <a href="hardware-access.html">hardware access</a> chapter shows it.</p>
+<p>A reference that was never bound, or that was unbound with <code>alias REF= 0</code>, points to nothing, and using it reads or writes address 0. <code>__ISVALIDREF</code> tells whether it is bound, without using it:</p>
+<pre><code class="language-iecst">IF __ISVALIDREF(alias) THEN
+    alias := alias + 1;
+END_IF
+</code></pre>
+<p>The argument must be a variable declared as <code>REFERENCE TO</code>; for any other variable the result would always be <code>TRUE</code>, so the compiler rejects it.</p>
 <p>Use a reference where the code reads better without <code>^</code>, and a pointer where the address itself is the subject.</p>
 <h2 id="passing-data-without-copying"><a class="header" href="#passing-data-without-copying">Passing data without copying</a></h2>
 <p>Both are needed less often than you may expect, because the parameter blocks already say how data travels: <code>VAR_IN_OUT</code> passes the caller’s variable, and <code>VAR_INPUT {ref}</code> passes a large value without a copy. Reach for a pointer when neither fits, for example in a structure that refers to another structure, or at the border to C.</p>

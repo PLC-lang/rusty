@@ -36,10 +36,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-53714c55.js";
+            window.path_to_searchindex_js = "../../searchindex-317372e4.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-6f78859b.js"></script>
+        <script src="../../toc-c6274ff5.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -374,7 +374,7 @@ __auto_pointer_to_DINT  { inner_type_name: "DINT",  auto_deref: Some(Default),  
 </code></pre>
 <p>The left and right side of <code>rDint := rDint + 1</code> each load the pointer once. A <code>REF=</code> assignment is the one place where an auto-deref variable is not dereferenced: <code>rDint REF= i</code> stores the address of <code>i</code> into the slot, <code>store ptr %i, ptr %rDint</code>. <code>rDint REF= 0</code> stores a null pointer, <code>store ptr null, ptr %rDint</code>, whatever the referenced type is.</p>
 <h3 id="address"><a class="header" href="#address">Address</a></h3>
-<p><code>ADR(x)</code> and <code>REF(x)</code> generate the address of their argument and stop there, so <code>pShape := ADR(shape)</code> is one store of the member pointer: <code>store ptr %shape, ptr %pShape</code>. When the argument names a function or a method, the address of that function is taken instead. Passing <code>count</code> to the <code>VAR_IN_OUT</code> parameter of <code>bump</code> works the same way without a call to <code>ADR</code>: the argument hint names a pointer type, so codegen passes the address, <code>call i32 @bump(ptr %count, i16 2)</code>.</p>
+<p><code>ADR(x)</code> and <code>REF(x)</code> generate the address of their argument and stop there, so <code>pShape := ADR(shape)</code> is one store of the member pointer: <code>store ptr %shape, ptr %pShape</code>. When the argument names a function or a method, the address of that function is taken instead. <code>__ISVALIDREF(r)</code> takes the same address of a <code>REFERENCE TO</code> variable and compares it with null without loading through it: <code>icmp ne ptr %deref, null</code>. Passing <code>count</code> to the <code>VAR_IN_OUT</code> parameter of <code>bump</code> works the same way without a call to <code>ADR</code>: the argument hint names a pointer type, so codegen passes the address, <code>call i32 @bump(ptr %count, i16 2)</code>.</p>
 <h3 id="cast"><a class="header" href="#cast">Cast</a></h3>
 <p>A typed literal is created in the named type, then converted as required by its hint. Thus <code>i := INT#5</code> produces <code>store i32 5</code>. An enum variant can be folded into a constant, so <code>paint := Color#Red</code> produces <code>store i32 0</code>. A cast of a non-literal, non-identifier expression uses a bit cast.</p>
 <h3 id="direct-access"><a class="header" href="#direct-access">Direct access</a></h3>
