@@ -1150,29 +1150,23 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 name = "plc-compiler"
 version = "1.1.0-dev"
 dependencies = [
- "anyhow",
- "inkwell",
  "insta",
- "itertools",
- "log",
  "plc_ast",
- "plc_derive",
+ "plc_codegen",
  "plc_diagnostics",
  "plc_index",
  "plc_lexer",
  "plc_linker",
- "plc_llvm",
  "plc_lowering",
  "plc_options",
  "plc_parser",
  "plc_resolver",
  "plc_source",
- "plc_util",
+ "plc_validation",
  "pretty_assertions",
  "rustc-hash",
  "serde",
  "serde_json",
- "tempfile",
  "toml",
 ]
 
@@ -1201,6 +1195,30 @@ dependencies = [
  "plc_source",
  "quick-xml",
  "serde",
+]
+
+[[package]]
+name = "plc_codegen"
+version = "1.1.0-dev"
+dependencies = [
+ "anyhow",
+ "inkwell",
+ "insta",
+ "itertools",
+ "log",
+ "plc_ast",
+ "plc_diagnostics",
+ "plc_index",
+ "plc_llvm",
+ "plc_lowering",
+ "plc_options",
+ "plc_parser",
+ "plc_resolver",
+ "plc_source",
+ "plc_util",
+ "pretty_assertions",
+ "rustc-hash",
+ "tempfile",
 ]
 
 [[package]]
@@ -1344,10 +1362,16 @@ dependencies = [
  "insta",
  "itertools",
  "log",
- "plc-compiler",
  "plc_ast",
  "plc_diagnostics",
+ "plc_index",
+ "plc_lexer",
+ "plc_parser",
+ "plc_resolver",
  "plc_source",
+ "plc_util",
+ "pretty_assertions",
+ "rustc-hash",
 ]
 
 [[package]]
@@ -1449,6 +1473,28 @@ dependencies = [
  "indexmap",
  "rustc-hash",
  "siphasher",
+]
+
+[[package]]
+name = "plc_validation"
+version = "1.1.0-dev"
+dependencies = [
+ "anyhow",
+ "insta",
+ "itertools",
+ "log",
+ "plc_ast",
+ "plc_derive",
+ "plc_diagnostics",
+ "plc_index",
+ "plc_lexer",
+ "plc_lowering",
+ "plc_parser",
+ "plc_resolver",
+ "plc_source",
+ "plc_util",
+ "pretty_assertions",
+ "rustc-hash",
 ]
 
 [[package]]

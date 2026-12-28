@@ -16,38 +16,33 @@ autotests = false
 
 [features]
 default = []
-verify = []
+verify = ["plc_codegen/verify"]
 
 [dependencies]
 plc_source.workspace = true
 plc_ast.workspace = true
 plc_lexer.workspace = true
-plc_util.workspace = true
+plc_codegen.workspace = true
+plc_validation.workspace = true
+plc_lowering.workspace = true
 plc_resolver.workspace = true
 plc_parser.workspace = true
 plc_diagnostics.workspace = true
 plc_index.workspace = true
 plc_linker.workspace = true
-plc_llvm.workspace = true
 plc_options.workspace = true
-plc_derive.workspace = true
-log.workspace = true
-inkwell.workspace = true
-itertools.workspace = true
-anyhow.workspace = true
 serde_json.workspace = true
 serde.workspace = true
 toml.workspace = true
 rustc-hash.workspace = true
 
 [dev-dependencies]
+plc_lowering = { workspace = true, features = ["test-utils"] }
 plc_resolver = { workspace = true, features = ["test-utils"] }
 plc_parser = { workspace = true, features = ["test-utils"] }
 plc_index = { workspace = true, features = ["test-utils"] }
 insta.workspace = true
 pretty_assertions.workspace = true
-plc_lowering.workspace = true
-tempfile.workspace = true
 
 [lib]
 name = "rusty"
@@ -77,6 +72,8 @@ members = [
     "tests/test_utils",
     "compiler/plc_parser",
     "compiler/plc_resolver",
+    "compiler/plc_validation",
+    "compiler/plc_codegen",
 ]
 default-members = [".", "compiler/plc_driver", "tests"]
 
@@ -86,6 +83,7 @@ driver = { path = "compiler/plc_driver", package = "plc_driver", version = "1.1.
 plc = { path = ".", package = "plc-compiler", version = "1.1.0-dev" }
 plc_ast = { path = "compiler/plc_ast", version = "1.1.0-dev" }
 plc_cfc = { path = "compiler/plc_cfc", version = "1.1.0-dev" }
+plc_codegen = { path = "compiler/plc_codegen", version = "1.1.0-dev" }
 plc_derive = { path = "compiler/plc_derive", version = "1.1.0-dev" }
 plc_diagnostics = { path = "compiler/plc_diagnostics", version = "1.1.0-dev" }
 plc_driver = { path = "compiler/plc_driver", version = "1.1.0-dev" }
@@ -101,6 +99,7 @@ plc_parser = { path = "compiler/plc_parser", version = "1.1.0-dev" }
 plc_resolver = { path = "compiler/plc_resolver", version = "1.1.0-dev" }
 plc_source = { path = "compiler/plc_source", version = "1.1.0-dev" }
 plc_util = { path = "compiler/plc_util", version = "1.1.0-dev" }
+plc_validation = { path = "compiler/plc_validation", version = "1.1.0-dev" }
 project = { path = "compiler/plc_project", package = "plc_project", version = "1.1.0-dev" }
 source_code = { path = "compiler/plc_source", package = "plc_source", version = "1.1.0-dev" }
 test_utils = { path = "tests/test_utils" }

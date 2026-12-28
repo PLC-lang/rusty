@@ -1,7 +1,7 @@
 //! Shared helpers that classify the expressions of an initializer: compile-time constants and
 //! reads of the instance of a POU.
 
-use plc::index::Index;
+use crate::index::Index;
 use plc_ast::{
     ast::{
         Assignment, AstNode, AstStatement, BinaryExpression, CallStatement, MultipliedStatement,

@@ -39,15 +39,16 @@
 
 use std::rc::Rc;
 
-use crate::{expressions::find_instance_reads, loops::helper as loop_helper};
-use plc::{
-    index::{const_expressions::ConstId, FxIndexMap, Index},
-    lowering::helper::{
+use crate::{
+    expressions::find_instance_reads,
+    helper::{
         create_assignment, create_assignment_with_index, create_assignments_from_initializer_with_index,
         create_call_statement, create_member_reference, create_ref_assignment,
         create_ref_assignment_with_index, extract_ref_call_argument, get_unit_name, new_constructor,
         new_unit_constructor,
     },
+    index::{const_expressions::ConstId, FxIndexMap, Index},
+    loops::helper as loop_helper,
     resolver::AnnotationMap,
     typesystem::DataTypeInformation,
 };

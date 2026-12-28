@@ -55,7 +55,7 @@ impl RetainParticipant {
         Self { ids }
     }
 
-    pub fn lower_retain(&mut self, units: &mut [CompilationUnit], index: plc::index::Index) {
+    pub fn lower_retain(&mut self, units: &mut [CompilationUnit], index: crate::index::Index) {
         let mut lowerer = RetainLowerer { ids: self.ids.clone(), index, context: Context::default() };
         for unit in units {
             lowerer.visit_compilation_unit(unit);
@@ -65,7 +65,7 @@ impl RetainParticipant {
 
 struct RetainLowerer {
     ids: IdProvider,
-    index: plc::index::Index,
+    index: crate::index::Index,
     context: Context,
 }
 
