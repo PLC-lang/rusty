@@ -1,4 +1,4 @@
-use plc_driver::parse_and_annotate;
+use driver::parse_and_annotate;
 use plc_source::SourceCode;
 
 #[test]

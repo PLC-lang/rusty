@@ -1,4 +1,4 @@
-use rusty::codegen::CodegenContext;
+use plc::codegen::CodegenContext;
 
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
 use crate::*;

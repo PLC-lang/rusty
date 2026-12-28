@@ -36,6 +36,9 @@ jobs:
       - name: Cargo test (Unit)
         run: cargo test --workspace --exclude iec61131std --lib -- --nocapture
 
+      - name: Cargo test (Pipeline)
+        run: cargo test -p plc_tests --test pipeline -- --nocapture
+
       - name: Cargo test (Correctness)
         run: cargo test correctness -- --nocapture --test-threads=1
 

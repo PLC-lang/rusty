@@ -12,6 +12,7 @@ repository = "https://github.com/PLC-lang/rusty"
 license = "LGPL-3.0"
 keywords = ["iec61131", "st", "Structued_Text"]
 categories = ["development-tools::build-utils"]
+autotests = false
 
 [features]
 default = []
@@ -45,18 +46,11 @@ rustc-hash.workspace = true
 tempfile.workspace = true
 
 [dev-dependencies]
-chrono.workspace = true
-num.workspace = true
 insta.workspace = true
 pretty_assertions.workspace = true
-driver.workspace = true
-project = { workspace = true, features = ["integration"] }
-test_utils.workspace = true
 plc_lowering.workspace = true
 serial_test.workspace = true
 tempfile.workspace = true
-encoding_rs.workspace = true
-encoding_rs_io.workspace = true
 tabled.workspace = true
 
 [lib]
@@ -82,9 +76,10 @@ members = [
     "compiler/plc_llvm",
     "compiler/plc_header_generator",
     "compiler/plc_cfc",
+    "tests",
     "tests/test_utils",
 ]
-default-members = [".", "compiler/plc_driver"]
+default-members = [".", "compiler/plc_driver", "tests"]
 
 [workspace.dependencies]
 ast = { path = "compiler/plc_ast", package = "plc_ast", version = "1.1.0-dev" }

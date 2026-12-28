@@ -14,9 +14,6 @@ pub mod loops;
 pub mod reference_to_return;
 pub mod retain;
 
-#[cfg(test)]
-mod tests;
-
 // TODO: implement `AnnotationMap` trait or create a new one for lowering
 pub(crate) struct LoweringResolver<'rslv> {
     index: &'rslv Index,

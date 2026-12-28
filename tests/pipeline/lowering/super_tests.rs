@@ -1,5 +1,5 @@
+use driver::parse_and_annotate;
 use insta::assert_debug_snapshot;
-use plc_driver::parse_and_annotate;
 use plc_source::SourceCode;
 
 #[test]

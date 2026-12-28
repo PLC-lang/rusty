@@ -860,3 +860,45 @@ fn make_member_reference(name: &str, id_provider: &mut IdProvider) -> AstNode {
         id_provider.next_id(),
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{ArrayInfo, DimInfo};
+
+    #[test]
+    fn flat_to_indices_2d_zero_based() {
+        let info = ArrayInfo { dims: vec![DimInfo { start: 0, size: 3 }, DimInfo { start: 0, size: 3 }] };
+        assert_eq!(info.flat_to_indices(0), vec![0, 0]);
+        assert_eq!(info.flat_to_indices(1), vec![0, 1]);
+        assert_eq!(info.flat_to_indices(2), vec![0, 2]);
+        assert_eq!(info.flat_to_indices(3), vec![1, 0]);
+        assert_eq!(info.flat_to_indices(5), vec![1, 2]);
+        assert_eq!(info.flat_to_indices(8), vec![2, 2]);
+    }
+
+    #[test]
+    fn flat_to_indices_2d_nonzero_start() {
+        let info = ArrayInfo { dims: vec![DimInfo { start: 1, size: 3 }, DimInfo { start: 5, size: 3 }] };
+        assert_eq!(info.flat_to_indices(0), vec![1, 5]);
+        assert_eq!(info.flat_to_indices(1), vec![1, 6]);
+        assert_eq!(info.flat_to_indices(3), vec![2, 5]);
+        assert_eq!(info.flat_to_indices(8), vec![3, 7]);
+    }
+
+    #[test]
+    fn flat_to_indices_3d() {
+        let info = ArrayInfo {
+            dims: vec![
+                DimInfo { start: 0, size: 3 },
+                DimInfo { start: 0, size: 3 },
+                DimInfo { start: 0, size: 3 },
+            ],
+        };
+        assert_eq!(info.flat_to_indices(0), vec![0, 0, 0]);
+        assert_eq!(info.flat_to_indices(1), vec![0, 0, 1]);
+        assert_eq!(info.flat_to_indices(2), vec![0, 0, 2]);
+        assert_eq!(info.flat_to_indices(3), vec![0, 1, 0]);
+        assert_eq!(info.flat_to_indices(9), vec![1, 0, 0]);
+        assert_eq!(info.flat_to_indices(26), vec![2, 2, 2]);
+    }
+}

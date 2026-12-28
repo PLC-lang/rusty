@@ -1,9 +1,9 @@
+use driver::parse_and_annotate;
 use plc_ast::{ast::AstStatement, control_statements::AstControlStatement};
-use plc_driver::parse_and_annotate;
 use plc_source::SourceCode;
 
 /// Helper: parse + annotate (runs the full pipeline including array lowering)
-fn lower(src: &str) -> plc_driver::pipelines::AnnotatedProject {
+fn lower(src: &str) -> driver::pipelines::AnnotatedProject {
     let src: SourceCode = src.into();
     let (_, project) = parse_and_annotate("test", vec![src]).unwrap();
     project
@@ -11,7 +11,7 @@ fn lower(src: &str) -> plc_driver::pipelines::AnnotatedProject {
 
 /// Finds an implementation by name in the project's annotated units.
 fn find_impl_stmts<'a>(
-    project: &'a plc_driver::pipelines::AnnotatedProject,
+    project: &'a driver::pipelines::AnnotatedProject,
     name: &str,
 ) -> &'a [plc_ast::ast::AstNode] {
     for unit in &project.units {
@@ -643,50 +643,6 @@ fn type_level_struct_array_is_lowered_in_ctor() {
     assert!(!has_literal_array(stmts), "Type-level struct array should be lowered");
     // 3 indexed assignments + the element construction loop's counter initialization
     assert_eq!(count_assignments(stmts), 4);
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// flat_to_indices unit tests
-// ═══════════════════════════════════════════════════════════════════════════
-
-#[test]
-fn flat_to_indices_2d_zero_based() {
-    use crate::array_lowering::{ArrayInfo, DimInfo};
-    let info = ArrayInfo { dims: vec![DimInfo { start: 0, size: 3 }, DimInfo { start: 0, size: 3 }] };
-    assert_eq!(info.flat_to_indices(0), vec![0, 0]);
-    assert_eq!(info.flat_to_indices(1), vec![0, 1]);
-    assert_eq!(info.flat_to_indices(2), vec![0, 2]);
-    assert_eq!(info.flat_to_indices(3), vec![1, 0]);
-    assert_eq!(info.flat_to_indices(5), vec![1, 2]);
-    assert_eq!(info.flat_to_indices(8), vec![2, 2]);
-}
-
-#[test]
-fn flat_to_indices_2d_nonzero_start() {
-    use crate::array_lowering::{ArrayInfo, DimInfo};
-    let info = ArrayInfo { dims: vec![DimInfo { start: 1, size: 3 }, DimInfo { start: 5, size: 3 }] };
-    assert_eq!(info.flat_to_indices(0), vec![1, 5]);
-    assert_eq!(info.flat_to_indices(1), vec![1, 6]);
-    assert_eq!(info.flat_to_indices(3), vec![2, 5]);
-    assert_eq!(info.flat_to_indices(8), vec![3, 7]);
-}
-
-#[test]
-fn flat_to_indices_3d() {
-    use crate::array_lowering::{ArrayInfo, DimInfo};
-    let info = ArrayInfo {
-        dims: vec![
-            DimInfo { start: 0, size: 3 },
-            DimInfo { start: 0, size: 3 },
-            DimInfo { start: 0, size: 3 },
-        ],
-    };
-    assert_eq!(info.flat_to_indices(0), vec![0, 0, 0]);
-    assert_eq!(info.flat_to_indices(1), vec![0, 0, 1]);
-    assert_eq!(info.flat_to_indices(2), vec![0, 0, 2]);
-    assert_eq!(info.flat_to_indices(3), vec![0, 1, 0]);
-    assert_eq!(info.flat_to_indices(9), vec![1, 0, 0]);
-    assert_eq!(info.flat_to_indices(26), vec![2, 2, 2]);
 }
 
 /// `LOOP_THRESHOLD` (32) is checked per `MultipliedStatement` segment, not

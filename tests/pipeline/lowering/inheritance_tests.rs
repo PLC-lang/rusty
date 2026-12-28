@@ -1,6 +1,6 @@
 mod units_tests {
+    use driver::parse_and_annotate;
     use insta::assert_debug_snapshot;
-    use plc_driver::parse_and_annotate;
     use plc_source::SourceCode;
 
     #[test]
@@ -2046,13 +2046,13 @@ mod units_tests {
 mod resolve_bases_tests {
     use std::ops::Deref;
 
+    use driver::{parse_and_annotate, pipelines::AnnotatedProject};
     use insta::assert_debug_snapshot;
     use plc::resolver::AnnotationMap;
     use plc_ast::{
         ast::{Assignment, ReferenceExpr},
         try_from,
     };
-    use plc_driver::{parse_and_annotate, pipelines::AnnotatedProject};
     use plc_source::SourceCode;
 
     #[test]
@@ -2147,8 +2147,8 @@ mod resolve_bases_tests {
 }
 
 mod inherited_properties {
+    use driver::{parse_and_annotate, pipelines::AnnotatedProject};
     use insta::assert_debug_snapshot;
-    use plc_driver::{parse_and_annotate, pipelines::AnnotatedProject};
     use plc_source::SourceCode;
 
     #[test]

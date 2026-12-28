@@ -1,9 +1,7 @@
-use crate::{
-    index::const_expressions::UnresolvableKind, resolver::const_evaluator::evaluate_constants,
-    test_utils::tests::index,
-};
+use crate::index;
 use driver::{generate_to_string, parse_and_annotate, pipelines::AnnotatedProject};
 use insta::assert_debug_snapshot;
+use plc::{index::const_expressions::UnresolvableKind, resolver::const_evaluator::evaluate_constants};
 use plc_source::SourceCode;
 use plc_util::filtered_assert_snapshot;
 
@@ -13,7 +11,7 @@ use plc_util::filtered_assert_snapshot;
 /// rusty will mark this const-expression for a retry during later stages in the compilation pipeline.
 #[test]
 fn ref_initializer_is_marked_for_later_resolution() {
-    let (_, index) = index(
+    let index = index(
         r#"
         FUNCTION_BLOCK foo
         VAR

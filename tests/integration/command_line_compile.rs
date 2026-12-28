@@ -135,6 +135,7 @@ fn hardware_conf_full_pass_toml() {
 #[test]
 fn stdlib_string_function_headers_compile_to_ir() {
     let mut path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    path.push("..");
     path.push("libs");
     path.push("stdlib");
     path.push("iec61131-st");
