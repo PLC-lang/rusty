@@ -150,6 +150,7 @@ impl VirtualTableGenerator {
                     initializer: None,
                     address: None,
                     location: location.clone(),
+                    is_synthetic_return_ref: false,
                 }],
                 linkage: LinkageType::Internal,
                 access: AccessModifier::Protected,
@@ -183,6 +184,7 @@ impl VirtualTableGenerator {
                 initializer: Some(self.generate_initalizer(pou.name.as_str())),
                 address: None,
                 location: location.clone(),
+                is_synthetic_return_ref: false,
             };
 
             members.push(member);
@@ -203,6 +205,7 @@ impl VirtualTableGenerator {
                 initializer: Some(self.generate_initalizer(method.get_name())),
                 address: None,
                 location: location.clone(),
+                is_synthetic_return_ref: false,
             };
 
             members.push(member);
@@ -228,6 +231,7 @@ impl VirtualTableGenerator {
             initializer: None,
             address: None,
             location: SourceLocation::internal_in_unit(pou.location.get_file_name()),
+            is_synthetic_return_ref: false,
         }
     }
 

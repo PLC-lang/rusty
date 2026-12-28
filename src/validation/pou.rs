@@ -374,8 +374,8 @@ pub(super) mod signature_validation {
     use plc_source::source_location::SourceLocation;
 
     use crate::{
-        index::{Index, PouIndexEntry},
-        typesystem::{DataType, DataTypeInformation},
+        index::{Index, PouIndexEntry, VariableIndexEntry},
+        typesystem::{DataType, DataTypeInformation, VOID_TYPE},
     };
 
     pub fn validate_method_signature(
@@ -417,6 +417,32 @@ pub(super) mod signature_validation {
 
             (return_type_ref, return_type_impl)
         }
+
+        /// After the reference-to-return lowering, this parameter holds the return type of `pou`
+        fn get_synthetic_return_ref(&self, pou: &PouIndexEntry) -> Option<&'idx VariableIndexEntry> {
+            self.index
+                .get_available_parameters(pou.get_name())
+                .first()
+                .copied()
+                .filter(|parameter| parameter.is_synthetic_return_ref())
+        }
+
+        fn get_declared_return_type_name(&self, pou: &PouIndexEntry) -> String {
+            let Some(parameter) = self.get_synthetic_return_ref(pou) else {
+                return pou.get_return_type().unwrap_or(VOID_TYPE).to_string();
+            };
+
+            match self
+                .index
+                .get_effective_type_or_void_by_name(parameter.get_type_name())
+                .get_type_information()
+            {
+                DataTypeInformation::Pointer { inner_type_name, .. } => {
+                    format!("REFERENCE TO {inner_type_name}")
+                }
+                other => other.get_name().to_string(),
+            }
+        }
     }
 
     struct SignatureValidator<'b, 'idx> {
@@ -438,8 +464,31 @@ pub(super) mod signature_validation {
         }
 
         fn validate_return_types(&mut self) {
-            let (return_type_ref, return_type_impl) = self.context.get_return_types();
-            if let Some(sub_diagnostics) = self.validate_types(return_type_impl, return_type_ref) {
+            let context = self.context;
+            let synthetic_ref = context.get_synthetic_return_ref(context.method_ref);
+            let synthetic_impl = context.get_synthetic_return_ref(context.method_impl);
+
+            let sub_diagnostics = match (synthetic_ref, synthetic_impl) {
+                // Neither returns `REFERENCE TO`
+                (None, None) => {
+                    let (return_type_ref, return_type_impl) = context.get_return_types();
+                    self.validate_types(return_type_impl, return_type_ref)
+                }
+
+                // Both return `REFERENCE TO`
+                (Some(parameter_ref), Some(parameter_impl)) => self.validate_types(
+                    context.index.get_effective_type_or_void_by_name(parameter_impl.get_type_name()),
+                    context.index.get_effective_type_or_void_by_name(parameter_ref.get_type_name()),
+                ),
+
+                // Only one of them returns `REFERENCE TO`
+                _ => Some(vec![self.create_diagnostic(
+                    &context.get_declared_return_type_name(context.method_impl),
+                    &context.get_declared_return_type_name(context.method_ref),
+                )]),
+            };
+
+            if let Some(sub_diagnostics) = sub_diagnostics {
                 self.diagnostics.push(
                     Diagnostic::new(
                         "Derived methods with conflicting signatures, return types do not match:",
@@ -460,14 +509,18 @@ pub(super) mod signature_validation {
             let parameters_impl = context.index.get_available_parameters(method_impl.get_name());
             let mut diagnostics = vec![];
 
-            // Conditionally skip the first parameter if the return type is aggregate.
+            // Conditionally skip the first parameter if the return type is aggregate or `REFERENCE TO`.
             // Return types have already been validated and we don't want to show errors
             // for internally modified code.
             let (return_type_ref, return_type_impl) = context.get_return_types();
+            let skip_ref = return_type_ref.get_type_information().is_aggregate()
+                || context.get_synthetic_return_ref(method_ref).is_some();
+            let skip_impl = return_type_impl.get_type_information().is_aggregate()
+                || context.get_synthetic_return_ref(method_impl).is_some();
             parameters_ref
                 .iter()
-                .skip(return_type_ref.get_type_information().is_aggregate() as usize)
-                .zip_longest(parameters_impl.iter().skip(return_type_impl.get_type_information().is_aggregate() as usize))
+                .skip(skip_ref as usize)
+                .zip_longest(parameters_impl.iter().skip(skip_impl as usize))
                 .for_each(|pair|
             {
                 match pair {

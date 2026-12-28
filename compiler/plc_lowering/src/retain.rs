@@ -165,6 +165,7 @@ impl RetainLowerer {
             initializer: variable.initializer.take(),
             location: variable.location.clone(),
             address: None,
+            is_synthetic_return_ref: false,
         };
 
         // Register the auto-deref pointer type under its own name. An inline definition would be

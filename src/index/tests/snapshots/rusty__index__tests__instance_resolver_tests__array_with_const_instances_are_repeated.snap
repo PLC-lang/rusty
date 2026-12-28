@@ -1,5 +1,6 @@
 ---
 source: src/index/tests/instance_resolver_tests.rs
+assertion_line: 170
 expression: "index.find_instances().collect::<Vec<Instance<'_>>>()"
 ---
 [
@@ -32,6 +33,7 @@ expression: "index.find_instances().collect::<Vec<Instance<'_>>>()"
                 ),
             },
             varargs: None,
+            is_synthetic_return_ref: false,
         },
     ),
     (
@@ -71,6 +73,7 @@ expression: "index.find_instances().collect::<Vec<Instance<'_>>>()"
                 ),
             },
             varargs: None,
+            is_synthetic_return_ref: false,
         },
     ),
     (
@@ -105,6 +108,7 @@ expression: "index.find_instances().collect::<Vec<Instance<'_>>>()"
                 ),
             },
             varargs: None,
+            is_synthetic_return_ref: false,
         },
     ),
     (
@@ -160,6 +164,7 @@ expression: "index.find_instances().collect::<Vec<Instance<'_>>>()"
                 ),
             },
             varargs: None,
+            is_synthetic_return_ref: false,
         },
     ),
     (
@@ -215,6 +220,7 @@ expression: "index.find_instances().collect::<Vec<Instance<'_>>>()"
                 ),
             },
             varargs: None,
+            is_synthetic_return_ref: false,
         },
     ),
 ]

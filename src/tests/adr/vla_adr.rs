@@ -53,6 +53,7 @@ fn representation() {
                         span: None,
                     },
                     varargs: None,
+                    is_synthetic_return_ref: false,
                 },
                 VariableIndexEntry {
                     name: "dimensions",
@@ -72,6 +73,7 @@ fn representation() {
                         span: None,
                     },
                     varargs: None,
+                    is_synthetic_return_ref: false,
                 },
             ],
             source: Internal(
@@ -283,6 +285,7 @@ fn pass() {
                     span: None,
                 },
                 varargs: None,
+                is_synthetic_return_ref: false,
             },
             VariableIndexEntry {
                 name: "dimensions",
@@ -302,6 +305,7 @@ fn pass() {
                     span: None,
                 },
                 varargs: None,
+                is_synthetic_return_ref: false,
             },
         ],
         source: Internal(

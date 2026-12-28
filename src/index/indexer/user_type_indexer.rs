@@ -211,6 +211,7 @@ impl UserTypeIndexer<'_, '_> {
                 initializer: None,
                 address: None,
                 location: SourceLocation::internal(),
+                is_synthetic_return_ref: false,
             },
             // Dimensions Array
             Variable {
@@ -219,6 +220,7 @@ impl UserTypeIndexer<'_, '_> {
                 initializer: None,
                 address: None,
                 location: SourceLocation::internal(),
+                is_synthetic_return_ref: false,
             },
         ];
 
@@ -508,6 +510,7 @@ impl UserTypeIndexer<'_, '_> {
                         is_retain: false, // struct members cannot be retain (although they can be part of a struct that is in a retain block)
                         binding,
                         varargs: None,
+                        is_synthetic_return_ref: false,
                     },
                     init,
                     var.location.clone(),

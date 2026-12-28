@@ -445,6 +445,7 @@ pub fn new_variable(name: &str, data_type_name: &str) -> Variable {
         initializer: None,
         address: None,
         location: SourceLocation::internal(),
+        is_synthetic_return_ref: false,
     }
 }
 

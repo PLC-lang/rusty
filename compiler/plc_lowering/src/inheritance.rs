@@ -201,6 +201,7 @@ impl AstVisitorMut for InheritanceLowerer {
             location: SourceLocation::internal(),
             initializer: None,
             address: None,
+            is_synthetic_return_ref: false,
         };
 
         let block = VariableBlock {
