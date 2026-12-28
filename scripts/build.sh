@@ -326,6 +326,12 @@ function get_project_version() {
     grep '^version' "$project_location/Cargo.toml" | head -1 | sed 's/.*"\(.*\)".*/\1/'
 }
 
+# The project version in the Debian form: `~` starts the pre-release part, so
+# the package sorts below its release, e.g. 2.0.0-dev.1 gives 2.0.0~dev.1
+function get_deb_version() {
+    get_project_version | sed 's/-/~/'
+}
+
 function target_to_deb_arch() {
     local t=$1
     case "$t" in
@@ -448,7 +454,7 @@ function build_lib_deb() {
 }
 
 function run_package_deb() {
-    local version="${deb_version:-$(get_project_version)}"
+    local version="${deb_version:-$(get_deb_version)}"
     local deb_rev="$deb_revision"
     local deb_output_dir="$project_location/target/debian"
     local stdlib_pkg_name="${deb_stdlib_name:-plc-stdlib}"

@@ -97,6 +97,8 @@ Every build of the `master` branch is published as the [`snapshot` pre-release](
 
 The version of such a build is the next version with a `-dev.<time>` suffix, where `<time>` is the UTC time of the commit, for example `2.0.0-dev.20261228094710`. Some builds are also published under a tag of their own, such as `v2.0.0-dev.20261228094710`. These pre-releases stay, so a script can depend on them.
 
+The Debian packages of such a build have the version `2.0.0~dev.<time>-1`. This version is lower than `2.0.0-1`, so the release replaces the pre-release on an upgrade.
+
 
 ## Build
 
