@@ -1,3 +1,5 @@
+//! The symbol index and the type system of the compiler.
+
 use annotate_snippets::Renderer;
 use encoding_rs::Encoding;
 use plc_ast::provider::IdProvider;
@@ -6,6 +8,15 @@ use plc_source::source_location::SourceLocation;
 use plc_source::{SourceCode, SourceContainer, SourceType};
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
+
+use plc_lexer as lexer;
+use plc_parser as parser;
+
+pub mod builtins;
+mod datalayout;
+pub mod expression_path;
+pub mod index;
+pub mod typesystem;
 
 // TODO: The clone is super expensive here, eventually we should have a inner type wrapped around Arc, e.g.
 //       `struct GlobalContext { inner: Arc<GlobalContextInner> }`

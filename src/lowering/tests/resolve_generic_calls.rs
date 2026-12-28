@@ -3,9 +3,9 @@ use plc_ast::{
     ast::{flatten_expression_list, Assignment, AstNode, AstStatement, CallStatement},
     provider::IdProvider,
 };
+use plc_resolver::assert_type_and_hint;
 
 use crate::{
-    assert_type_and_hint,
     index::test_utils::index_with_ids,
     lowering::test_utils::{annotate_and_lower_in_place, annotate_and_lower_with_ids, index_and_lower},
     resolver::{test_utils::annotate_with_ids, AnnotationMap, StatementAnnotation},

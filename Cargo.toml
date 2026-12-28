@@ -22,33 +22,32 @@ verify = []
 plc_source.workspace = true
 plc_ast.workspace = true
 plc_lexer.workspace = true
-plc_literals.workspace = true
 plc_util.workspace = true
+plc_resolver.workspace = true
+plc_parser.workspace = true
 plc_diagnostics.workspace = true
 plc_index.workspace = true
 plc_linker.workspace = true
 plc_llvm.workspace = true
 plc_options.workspace = true
-logos.workspace = true
-indexmap = { workspace = true, features = ["serde"] }
-generational-arena.workspace = true
 plc_derive.workspace = true
 log.workspace = true
 inkwell.workspace = true
 itertools.workspace = true
 anyhow.workspace = true
-lazy_static.workspace = true
 serde_json.workspace = true
 serde.workspace = true
 toml.workspace = true
 rustc-hash.workspace = true
 
 [dev-dependencies]
+plc_resolver = { workspace = true, features = ["test-utils"] }
+plc_parser = { workspace = true, features = ["test-utils"] }
+plc_index = { workspace = true, features = ["test-utils"] }
 insta.workspace = true
 pretty_assertions.workspace = true
 plc_lowering.workspace = true
 tempfile.workspace = true
-tabled.workspace = true
 
 [lib]
 name = "rusty"
@@ -76,6 +75,8 @@ members = [
     "compiler/plc_cfc",
     "tests",
     "tests/test_utils",
+    "compiler/plc_parser",
+    "compiler/plc_resolver",
 ]
 default-members = [".", "compiler/plc_driver", "tests"]
 
@@ -96,6 +97,8 @@ plc_literals = { path = "compiler/plc_literals", version = "1.1.0-dev" }
 plc_llvm = { path = "compiler/plc_llvm", version = "1.1.0-dev" }
 plc_lowering = { path = "compiler/plc_lowering", version = "1.1.0-dev" }
 plc_options = { path = "compiler/plc_options", version = "1.1.0-dev" }
+plc_parser = { path = "compiler/plc_parser", version = "1.1.0-dev" }
+plc_resolver = { path = "compiler/plc_resolver", version = "1.1.0-dev" }
 plc_source = { path = "compiler/plc_source", version = "1.1.0-dev" }
 plc_util = { path = "compiler/plc_util", version = "1.1.0-dev" }
 project = { path = "compiler/plc_project", package = "plc_project", version = "1.1.0-dev" }

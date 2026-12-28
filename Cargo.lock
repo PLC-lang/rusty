@@ -1151,31 +1151,27 @@ name = "plc-compiler"
 version = "1.1.0-dev"
 dependencies = [
  "anyhow",
- "generational-arena",
- "indexmap",
  "inkwell",
  "insta",
  "itertools",
- "lazy_static",
  "log",
- "logos",
  "plc_ast",
  "plc_derive",
  "plc_diagnostics",
  "plc_index",
  "plc_lexer",
  "plc_linker",
- "plc_literals",
  "plc_llvm",
  "plc_lowering",
  "plc_options",
+ "plc_parser",
+ "plc_resolver",
  "plc_source",
  "plc_util",
  "pretty_assertions",
  "rustc-hash",
  "serde",
  "serde_json",
- "tabled",
  "tempfile",
  "toml",
 ]
@@ -1287,12 +1283,20 @@ name = "plc_index"
 version = "1.1.0-dev"
 dependencies = [
  "annotate-snippets",
+ "anyhow",
  "encoding_rs",
+ "generational-arena",
+ "indexmap",
  "insta",
+ "itertools",
  "plc_ast",
  "plc_diagnostics",
+ "plc_lexer",
  "plc_options",
+ "plc_parser",
  "plc_source",
+ "plc_util",
+ "pretty_assertions",
  "rustc-hash",
  "serde",
 ]
@@ -1355,6 +1359,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "plc_parser"
+version = "1.1.0-dev"
+dependencies = [
+ "indexmap",
+ "insta",
+ "plc_ast",
+ "plc_diagnostics",
+ "plc_lexer",
+ "plc_literals",
+ "plc_source",
+ "plc_util",
+ "pretty_assertions",
+ "rustc-hash",
+]
+
+[[package]]
 name = "plc_project"
 version = "1.1.0-dev"
 dependencies = [
@@ -1371,6 +1391,23 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "plc_resolver"
+version = "1.1.0-dev"
+dependencies = [
+ "insta",
+ "itertools",
+ "plc_ast",
+ "plc_diagnostics",
+ "plc_index",
+ "plc_source",
+ "plc_util",
+ "pretty_assertions",
+ "rustc-hash",
+ "serde",
+ "tabled",
 ]
 
 [[package]]

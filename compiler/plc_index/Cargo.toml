@@ -5,16 +5,27 @@ edition = "2021"
 license = "LGPL-3.0"
 description = "Symbol index and type system for the PLC Structured Text compiler"
 
+[features]
+test-utils = []
+
 [dependencies]
-plc_ast.workspace = true
-plc_source.workspace = true
-plc_diagnostics.workspace = true
-plc_options.workspace = true
-#plc_project = { path = "../plc_project" } # TODO: This will create a circular dependency
-rustc-hash.workspace = true
-encoding_rs.workspace = true
 annotate-snippets.workspace = true
+anyhow.workspace = true
+encoding_rs.workspace = true
+generational-arena.workspace = true
+indexmap = { workspace = true, features = ["serde"] }
+itertools.workspace = true
+plc_ast.workspace = true
+plc_diagnostics.workspace = true
+plc_lexer.workspace = true
+plc_options.workspace = true
+plc_parser.workspace = true
+plc_source.workspace = true
+plc_util.workspace = true
+rustc-hash.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
 insta.workspace = true
+plc_parser = { workspace = true, features = ["test-utils"] }
+pretty_assertions.workspace = true
