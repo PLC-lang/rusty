@@ -110,7 +110,7 @@ impl AddAssign<Bytes> for MemoryLocation {
 
 #[cfg(test)]
 mod tests {
-    use crate::test_utils::tests::index;
+    use crate::index::test_utils::index;
 
     use super::*;
 

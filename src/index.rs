@@ -33,6 +33,8 @@ mod instance_iterator;
 pub mod symbol;
 
 #[cfg(test)]
+pub mod test_utils;
+#[cfg(test)]
 mod tests;
 
 /// A label represents a possible jump point in the source.

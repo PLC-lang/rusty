@@ -1,6 +1,6 @@
 use plc_util::filtered_assert_snapshot;
 
-use crate::test_utils::tests::codegen_with_debug;
+use crate::codegen::test_utils::codegen_with_debug;
 
 #[test]
 fn implementation_added_as_subroutine() {

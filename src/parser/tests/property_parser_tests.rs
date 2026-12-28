@@ -1,4 +1,4 @@
-use crate::test_utils::tests::{parse, parse_buffered};
+use crate::parser::test_utils::{parse, parse_buffered};
 
 #[test]
 fn properties_can_be_parsed() {

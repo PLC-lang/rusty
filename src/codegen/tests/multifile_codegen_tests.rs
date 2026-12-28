@@ -1,6 +1,6 @@
 use plc_util::filtered_assert_snapshot;
 
-use crate::test_utils::tests::codegen_multi;
+use crate::codegen::test_utils::codegen_multi;
 use plc_source::SourceCodeFactory;
 
 #[test]

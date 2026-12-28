@@ -1,10 +1,12 @@
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
 mod address_tests;
+mod adr;
 mod alignment_tests;
 mod build_info_tests;
 mod code_gen_tests;
 mod codegen_error_messages_tests;
 mod compare_instructions_tests;
+mod const_evaluation_tests;
 mod constants_tests;
 mod control_statement_tests;
 mod debug_tests {

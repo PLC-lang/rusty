@@ -987,11 +987,14 @@ mod tests {
     use plc_lowering::control_statement::ControlStatementLowerer;
     use pretty_assertions::assert_eq;
 
-    use crate::index::indexer;
     use crate::lowering::calls::AggregateTypeLowerer;
-    use crate::test_utils::tests::{
-        annotate_and_lower_with_ids, annotate_with_ids, index as test_index, index_and_lower,
-        index_unit_with_id, index_with_ids,
+    use crate::{
+        index::{
+            indexer,
+            test_utils::{index as test_index, index_unit_with_id, index_with_ids},
+        },
+        lowering::test_utils::{annotate_and_lower_with_ids, index_and_lower},
+        resolver::test_utils::annotate_with_ids,
     };
 
     #[test]

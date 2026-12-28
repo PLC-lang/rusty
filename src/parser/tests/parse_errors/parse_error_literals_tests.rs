@@ -2,18 +2,7 @@ use insta::{assert_debug_snapshot, assert_snapshot};
 
 use plc_diagnostics::diagnostics::Diagnostic;
 
-use crate::test_utils::tests::{parse, parse_and_validate_buffered, parse_buffered};
-
-#[test]
-fn illegal_literal_time_missing_segments_test() {
-    let src = "
-        PROGRAM exp
-            T#;
-        END_PROGRAM
-        ";
-    let diagnostics = parse_and_validate_buffered(src);
-    assert_snapshot!(diagnostics);
-}
+use crate::parser::test_utils::{parse, parse_buffered};
 
 #[test]
 fn time_literal_problems_can_be_recovered_from_during_parsing() {
@@ -27,58 +16,6 @@ fn time_literal_problems_can_be_recovered_from_during_parsing() {
 
     let actual_statements = cu.implementations[0].statements.len();
     assert_eq!(actual_statements, 2);
-    assert_snapshot!(diagnostics);
-}
-
-#[test]
-fn illegal_literal_time_double_segments_test() {
-    let src = "
-        PROGRAM exp
-            T#1d4d2h3m;
-        END_PROGRAM
-        ";
-
-    let diagnostics = parse_and_validate_buffered(src);
-    assert_snapshot!(diagnostics);
-}
-
-#[test]
-fn illegal_literal_time_out_of_order_segments_test() {
-    let src = "
-        PROGRAM exp
-            T#1s2h3d;
-        END_PROGRAM
-        ";
-
-    let diagnostics = parse_and_validate_buffered(src);
-    assert_snapshot!(diagnostics);
-}
-
-#[test]
-fn literal_hex_number_with_double_underscores() {
-    let src = "PROGRAM exp 16#DEAD__beef; END_PROGRAM";
-    let diagnostics = parse_and_validate_buffered(src);
-    assert_snapshot!(diagnostics);
-}
-
-#[test]
-fn literal_dec_number_with_double_underscores() {
-    let src = "PROGRAM exp 43__000; END_PROGRAM";
-    let diagnostics = parse_and_validate_buffered(src);
-    assert_snapshot!(diagnostics);
-}
-
-#[test]
-fn literal_bin_number_with_double_underscores() {
-    let src = "PROGRAM exp 2#01__001_101_01; END_PROGRAM";
-    let diagnostics = parse_and_validate_buffered(src);
-    assert_snapshot!(diagnostics);
-}
-
-#[test]
-fn literal_oct_number_with_double_underscores() {
-    let src = "PROGRAM exp 8#7__7; END_PROGRAM";
-    let diagnostics = parse_and_validate_buffered(src);
     assert_snapshot!(diagnostics);
 }
 

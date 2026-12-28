@@ -1,5 +1,5 @@
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
-use crate::test_utils::tests::codegen_without_unwrap;
+use crate::codegen::test_utils::codegen_without_unwrap;
 use plc_util::filtered_assert_snapshot;
 
 #[test]

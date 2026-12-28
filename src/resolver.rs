@@ -47,6 +47,8 @@ pub mod const_evaluator;
 pub mod generics;
 
 #[cfg(test)]
+pub mod test_utils;
+#[cfg(test)]
 mod tests;
 
 use self::builtins::annotate_builtin_call;

@@ -1,4 +1,4 @@
-use crate::test_utils::tests::parse_and_validate_buffered;
+use crate::validation::test_utils::parse_and_validate_buffered;
 use insta::assert_snapshot;
 
 static SOURCE: &str = "
@@ -29,8 +29,9 @@ fn variable_length_array_defined_as_a_global_variable() {
 }
 
 mod functions {
-    use crate::test_utils::tests::parse_and_validate_buffered;
-    use crate::validation::tests::variable_length_array_test::SOURCE;
+    use crate::validation::{
+        test_utils::parse_and_validate_buffered, tests::variable_length_array_test::SOURCE,
+    };
     use insta::assert_snapshot;
 
     #[test]
@@ -49,8 +50,8 @@ mod functions {
 }
 
 mod program {
-    use crate::{
-        test_utils::tests::parse_and_validate_buffered, validation::tests::variable_length_array_test::SOURCE,
+    use crate::validation::{
+        test_utils::parse_and_validate_buffered, tests::variable_length_array_test::SOURCE,
     };
     use insta::assert_snapshot;
 
@@ -84,7 +85,7 @@ mod program {
 }
 
 mod access {
-    use crate::test_utils::tests::parse_and_validate_buffered;
+    use crate::validation::test_utils::parse_and_validate_buffered;
     use insta::assert_snapshot;
 
     #[test]
@@ -144,7 +145,7 @@ mod access {
 }
 
 mod assignment {
-    use crate::test_utils::tests::parse_and_validate_buffered;
+    use crate::validation::test_utils::parse_and_validate_buffered;
     use insta::assert_snapshot;
 
     #[test]
@@ -181,7 +182,7 @@ mod assignment {
 }
 
 mod naming {
-    use crate::test_utils::tests::parse_and_validate_buffered;
+    use crate::validation::test_utils::parse_and_validate_buffered;
     use insta::assert_snapshot;
 
     #[test]
@@ -228,7 +229,7 @@ mod naming {
 }
 
 mod builtins {
-    use crate::test_utils::tests::parse_and_validate_buffered;
+    use crate::validation::test_utils::parse_and_validate_buffered;
     use insta::assert_snapshot;
 
     #[test]

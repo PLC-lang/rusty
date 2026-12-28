@@ -37,6 +37,8 @@ mod types;
 mod variable;
 
 #[cfg(test)]
+pub mod test_utils;
+#[cfg(test)]
 mod tests;
 
 pub struct ValidationContext<'s, T: AnnotationMap> {

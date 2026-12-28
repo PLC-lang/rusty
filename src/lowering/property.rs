@@ -510,11 +510,11 @@ mod tests {
     use plc_source::source_location::SourceLocationFactory;
 
     use crate::{
+        index::test_utils::index_unit_with_id,
         lexer::lex_with_ids,
         lowering::property::PropertyLowerer,
         parser::parse,
-        resolver::{AnnotationMapImpl, AstAnnotations},
-        test_utils::tests::{annotate_with_ids, index_unit_with_id},
+        resolver::{test_utils::annotate_with_ids, AnnotationMapImpl, AstAnnotations},
     };
 
     fn lower_properties_to_pous(source: &str) -> (CompilationUnit, AnnotationMapImpl) {

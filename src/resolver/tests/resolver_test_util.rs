@@ -9,8 +9,10 @@ use tabled::settings::object::Columns;
 use tabled::settings::{Alignment, Style};
 use tabled::Tabled;
 
-use crate::resolver::{AnnotationMap, AnnotationMapImpl, StatementAnnotation};
-use crate::{resolver::TypeAnnotator, test_utils::tests::index_with_ids};
+use crate::{
+    index::test_utils::index_with_ids,
+    resolver::{AnnotationMap, AnnotationMapImpl, StatementAnnotation, TypeAnnotator},
+};
 
 /// Extracts marked ranges from the source code, returning the cleaned source and marker ranges.
 /// Markers are denoted by `{...}` in the source.

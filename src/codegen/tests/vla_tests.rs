@@ -1,4 +1,4 @@
-use crate::test_utils::tests::codegen;
+use crate::codegen::test_utils::codegen;
 use plc_util::filtered_assert_snapshot;
 #[test]
 fn internal_vla_struct_is_generated_for_call_statements() {

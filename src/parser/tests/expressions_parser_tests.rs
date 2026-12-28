@@ -1,6 +1,5 @@
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
-use crate::parser::tests::ref_to;
-use crate::test_utils::tests::{parse, parse_buffered};
+use crate::parser::test_utils::{parse, parse_buffered, ref_to};
 use insta::{assert_debug_snapshot, assert_snapshot};
 use plc_ast::ast::{Assignment, AstFactory, AstNode, AstStatement, Operator};
 use plc_ast::literals::AstLiteral;

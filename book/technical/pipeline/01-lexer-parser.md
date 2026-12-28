@@ -276,7 +276,7 @@ Every file is parsed and its diagnostics go to the diagnostician. If one of them
 | What | Where |
 |---|---|
 | Lexer | `compiler/plc_lexer` |
-| Parser | `src/parser.rs`, `src/parser/`, `compiler/plc_parser` |
+| Parser | `src/parser.rs`, `src/parser/` |
 | AST | `compiler/plc_ast` |
 | CFC | `compiler/plc_cfc` |
 

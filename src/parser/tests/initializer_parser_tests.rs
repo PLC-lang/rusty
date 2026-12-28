@@ -1,6 +1,6 @@
 use insta::assert_debug_snapshot;
 
-use crate::test_utils::tests::parse;
+use crate::parser::test_utils::parse;
 
 #[test]
 fn initial_scalar_values_can_be_parsed() {

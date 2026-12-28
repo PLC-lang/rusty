@@ -8,7 +8,7 @@ use insta::assert_snapshot;
 use plc_source::SourceCode;
 use tempfile::Builder;
 
-use crate::{test_utils::tests::codegen_multi_with_options, DebugLevel, DEFAULT_DWARF_VERSION};
+use crate::{codegen::test_utils::codegen_multi_with_options, DebugLevel, DEFAULT_DWARF_VERSION};
 
 fn write_test_source(path: &Path, source: &str) {
     if let Some(parent) = path.parent() {

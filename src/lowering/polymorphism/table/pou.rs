@@ -308,7 +308,7 @@ mod tests {
     use plc_ast::{ast::DataType, provider::IdProvider};
 
     use crate::{
-        lowering::polymorphism::table::pou::VirtualTableGenerator, test_utils::tests::index_with_ids,
+        index::test_utils::index_with_ids, lowering::polymorphism::table::pou::VirtualTableGenerator,
     };
 
     #[test]

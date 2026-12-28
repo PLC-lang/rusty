@@ -38,7 +38,10 @@ use self::{
 
 mod control_parser;
 pub mod expressions_parser;
+mod literals;
 
+#[cfg(test)]
+pub mod test_utils;
 #[cfg(test)]
 pub mod tests;
 

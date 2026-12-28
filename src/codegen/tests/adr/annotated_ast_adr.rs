@@ -1,9 +1,8 @@
 use plc_ast::ast::{AstStatement, ReferenceAccess, ReferenceExpr};
 
 use crate::{
-    index::{ArgumentType, VariableType},
-    resolver::{AnnotationMap, StatementAnnotation},
-    test_utils::tests::{annotate_with_ids, index_with_ids},
+    index::{test_utils::index_with_ids, ArgumentType, VariableType},
+    resolver::{test_utils::annotate_with_ids, AnnotationMap, StatementAnnotation},
 };
 
 use super::util_macros::{

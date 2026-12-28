@@ -11,13 +11,15 @@ use plc_ast::{
     literals::AstLiteral,
 };
 use plc_diagnostics::diagnostics::Diagnostic;
-use plc_parser::{
-    parse_literal_date, parse_literal_date_and_time, parse_literal_time, parse_literal_time_of_day,
-};
 use plc_source::source_location::SourceLocation;
 use std::ops::Range;
 
-use super::parse_hardware_access;
+use super::{
+    literals::{
+        parse_literal_date, parse_literal_date_and_time, parse_literal_time, parse_literal_time_of_day,
+    },
+    parse_hardware_access,
+};
 
 macro_rules! parse_left_associative_expression {
     ($lexer: expr, $action : expr,

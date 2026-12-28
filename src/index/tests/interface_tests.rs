@@ -1,6 +1,6 @@
 use itertools::Itertools;
 
-use crate::test_utils::tests::index;
+use crate::index::test_utils::index;
 
 #[test]
 fn empty_interface() {

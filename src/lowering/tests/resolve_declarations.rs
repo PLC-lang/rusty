@@ -2,8 +2,8 @@ use insta::assert_debug_snapshot;
 use plc_ast::provider::IdProvider;
 
 use crate::{
+    lowering::test_utils::{annotate_and_lower_with_ids, index_and_lower},
     resolver::AnnotationMap,
-    test_utils::tests::{annotate_and_lower_with_ids, index_and_lower},
 };
 
 #[test]

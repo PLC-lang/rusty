@@ -1,6 +1,6 @@
 use plc_ast::ast::{LinkageType, VariableBlock};
 
-use crate::test_utils::tests::parse;
+use crate::parser::test_utils::parse;
 
 #[test]
 fn empty_global_vars_can_be_parsed() {

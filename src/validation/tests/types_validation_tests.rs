@@ -1,6 +1,6 @@
 use insta::assert_snapshot;
 
-use crate::test_utils::tests::parse_and_validate_buffered;
+use crate::validation::test_utils::parse_and_validate_buffered;
 
 #[test]
 fn typedef_of_unknown_type_is_reported_at_the_typedef_site() {
@@ -161,4 +161,50 @@ fn typedef_of_known_type_is_clean() {
     );
 
     assert!(diagnostics.is_empty(), "expected clean diagnostics, got:\n{diagnostics}");
+}
+
+#[test]
+fn partly_uninitialized_const_struct_will_not_report_errors() {
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+            TYPE MyOtherDINT : DINT := 2 ; END_TYPE
+            TYPE MyDINT      : MyOtherDINT; END_TYPE
+
+            TYPE Point: STRUCT
+              x: DINT;
+              y: MyDINT;
+              z: DINT := 3;
+            END_STRUCT
+            END_TYPE
+
+            VAR_GLOBAL CONSTANT
+                x : Point := (x := 1);
+                empty: Point;
+            END_VAR
+        "#,
+    );
+    assert!(diagnostics.is_empty())
+}
+
+#[test]
+fn enums_with_inline_initializer_do_not_report_errors() {
+    let diagnostics = parse_and_validate_buffered(
+        r#"
+        VAR_GLOBAL
+              x : (red, yellow, green) := red;
+        END_VAR
+
+        FUNCTION main : DINT
+            VAR
+                y : (redy := 1, yellowy := 2, greeny := 3) := greeny;
+            END_VAR
+            VAR
+                var1 : (x1 := 1, x2 := 2, x3 := 3) := x1;
+                // or
+                var2 : (x5, x6, x7) := x7;
+            END_VAR
+        END_FUNCTION
+        "#,
+    );
+    assert!(diagnostics.is_empty())
 }

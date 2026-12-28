@@ -39,7 +39,7 @@
 
 use std::rc::Rc;
 
-use crate::{helper::find_instance_reads, loops::helper as loop_helper};
+use crate::{expressions::find_instance_reads, loops::helper as loop_helper};
 use plc::{
     index::{const_expressions::ConstId, FxIndexMap, Index},
     lowering::helper::{
@@ -1197,7 +1197,7 @@ fn is_non_const_array_literal(node: &AstNode, index: &Index, pou_name: Option<&s
     use plc_ast::literals::{Array, AstLiteral};
 
     if let AstStatement::Literal(AstLiteral::Array(Array { elements: Some(elements) })) = node.get_stmt() {
-        !crate::helper::is_const_expression(elements, Some(index), pou_name)
+        !crate::expressions::is_const_expression(elements, Some(index), pou_name)
     } else {
         false
     }

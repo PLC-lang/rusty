@@ -1,5 +1,4 @@
-use crate::test_utils::tests::codegen_debug_without_unwrap_with_build_info;
-use crate::DebugLevel;
+use crate::{codegen::test_utils::codegen_debug_without_unwrap_with_build_info, DebugLevel};
 
 const TRIVIAL_SOURCE: &str = r"
 FUNCTION main : DINT

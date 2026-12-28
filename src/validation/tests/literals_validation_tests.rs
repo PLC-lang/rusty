@@ -1,6 +1,6 @@
 use insta::assert_snapshot;
 
-use crate::test_utils::tests::parse_and_validate_buffered;
+use crate::validation::test_utils::parse_and_validate_buffered;
 
 #[test]
 fn int_literal_casts_max_values_are_validated() {

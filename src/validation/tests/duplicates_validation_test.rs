@@ -9,10 +9,11 @@ use plc_source::source_location::SourceLocationFactory;
 use plc_source::SourceCode;
 
 use crate::{
-    index::{indexer, Index},
-    lexer, parser,
-    test_utils::tests::{annotate_and_lower_in_place, index_with_ids, parse_and_validate_buffered},
-    validation::Validator,
+    index::{indexer, test_utils::index_with_ids, Index},
+    lexer,
+    lowering::test_utils::annotate_and_lower_in_place,
+    parser,
+    validation::{test_utils::parse_and_validate_buffered, Validator},
 };
 
 #[test]

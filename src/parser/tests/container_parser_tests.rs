@@ -1,4 +1,4 @@
-use crate::test_utils::tests::parse;
+use crate::parser::test_utils::parse;
 use insta::assert_debug_snapshot;
 use pretty_assertions::assert_eq;
 

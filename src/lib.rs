@@ -18,9 +18,6 @@
 //! [`IEC61131-3`]: https://en.wikipedia.org/wiki/IEC_61131-3
 //! [`IR`]: https://llvm.org/docs/LangRef.html
 
-#[cfg(test)]
-use validation::Validator;
-
 pub mod builtins;
 pub mod codegen;
 mod datalayout;
@@ -37,7 +34,6 @@ pub use plc_options::{
 pub mod lowering;
 pub mod parser;
 pub mod resolver;
-mod test_utils;
 
 pub mod typesystem;
 pub mod validation;
@@ -45,7 +41,3 @@ pub mod validation;
 #[macro_use]
 #[cfg(test)]
 extern crate pretty_assertions;
-#[cfg(test)]
-mod tests {
-    mod adr;
-}
