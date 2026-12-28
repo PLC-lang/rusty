@@ -108,6 +108,6 @@ access_type = "Bit"
 
 | What | Where |
 |---|---|
-| Hardware map, deprecated hardware configuration, instance path expansion | `src/hw_map.rs`, `src/hardware_binding.rs`, `src/expression_path.rs` |
+| Hardware map, deprecated hardware configuration, instance path expansion | `src/hw_map.rs`, `src/hardware_binding.rs`, `compiler/plc_index/src/expression_path.rs` |
 | Name mangling and pre-processing of addresses | `compiler/plc_ast` |
 | Command line and write step | `compiler/plc_driver` |

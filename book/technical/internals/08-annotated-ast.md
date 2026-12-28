@@ -306,7 +306,7 @@ Argument {
 
 `Argument` is used only as a hint. It connects each argument to a parameter. A positional argument carries the hint on its expression; a named argument carries it on the assignment node.
 
-The built-ins that an operator expression replaces are the exception. `ADD`, `MUL`, `SUB`, `DIV`, `MOD`, `AND`, `OR`, `XOR`, `NOT`, and the comparisons build that expression from the argument values, so the declared parameter is gone by the time codegen runs. Their annotation function therefore orders the arguments, unwraps every named one to its value, and drops the hint the resolver put on it. A positional argument of such a call carries no hint at that point either, so both forms then take their hint from the replacement expression, the same way an operand of a written-out `a - b` does. For `NOT` that expression is the unary `NOT a`, for the others it is a binary expression. `src/resolver/builtins.rs` holds the rule.
+The built-ins that an operator expression replaces are the exception. `ADD`, `MUL`, `SUB`, `DIV`, `MOD`, `AND`, `OR`, `XOR`, `NOT`, and the comparisons build that expression from the argument values, so the declared parameter is gone by the time codegen runs. Their annotation function therefore orders the arguments, unwraps every named one to its value, and drops the hint the resolver put on it. A positional argument of such a call carries no hint at that point either, so both forms then take their hint from the replacement expression, the same way an operand of a written-out `a - b` does. For `NOT` that expression is the unary `NOT a`, for the others it is a binary expression. `compiler/plc_resolver/src/builtins.rs` holds the rule.
 
 ```
     counter(limit := 3, step := 2, count => i);
