@@ -185,16 +185,16 @@ function run_test() {
         rm -rf "$project_location/test_results"
         make_dir "$project_location/test_results"
         # JUnit test should run via cargo-nextest
-        log "cargo-nextest nextest run $CARGO_OPTIONS --lib --profile ci \
+        log "cargo-nextest nextest run $CARGO_OPTIONS --workspace --exclude iec61131std --lib --profile ci \
         mv "$project_location"/target/nextest/ci/junit.xml "$project_location"/test_results/unit_tests.xml"
-        cargo-nextest nextest run $CARGO_OPTIONS --lib --profile ci
+        cargo-nextest nextest run $CARGO_OPTIONS --workspace --exclude iec61131std --lib --profile ci
         mv "$project_location"/target/nextest/ci/junit.xml "$project_location"/test_results/unit_tests.xml
 
         # Run only the integration tests
         #https://stackoverflow.com/questions/62447864/how-can-i-run-only-integration-tests
-        log "cargo-nextest nextest run $CARGO_OPTIONS --profile ci --test '*' \
+        log "cargo-nextest nextest run $CARGO_OPTIONS --workspace --exclude iec61131std --profile ci --test '*' \
         mv "$project_location"/target/nextest/ci/junit.xml "$project_location"/test_results/integration_tests.xml "
-        cargo-nextest nextest run $CARGO_OPTIONS --profile ci --test '*'
+        cargo-nextest nextest run $CARGO_OPTIONS --workspace --exclude iec61131std --profile ci --test '*'
         mv "$project_location"/target/nextest/ci/junit.xml "$project_location"/test_results/integration_tests.xml
 
         # Run the std integration
