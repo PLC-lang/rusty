@@ -417,6 +417,73 @@ fn overriding_property_in_function_block_with_different_datatype_is_not_ok() {
 }
 
 #[test]
+fn overriding_property_with_same_pointer_datatype_is_ok() {
+    let source = r"
+    FUNCTION_BLOCK fb1
+        PROPERTY_GET ptr: POINTER TO STRING END_PROPERTY
+        PROPERTY_GET ref: REF_TO STRING END_PROPERTY
+    END_FUNCTION_BLOCK
+
+    FUNCTION_BLOCK fb2 EXTENDS fb1
+        PROPERTY_GET ptr: POINTER TO STRING END_PROPERTY
+        PROPERTY_GET ref: REF_TO STRING END_PROPERTY
+    END_FUNCTION_BLOCK
+    ";
+
+    insta::assert_snapshot!(test_utils::parse_and_validate_buffered(source), @"");
+}
+
+#[test]
+fn overriding_property_with_different_pointer_datatype_is_not_ok() {
+    let source = r"
+    FUNCTION_BLOCK fb1
+        PROPERTY_GET inner: POINTER TO INT END_PROPERTY
+        PROPERTY_GET kind: POINTER TO INT END_PROPERTY
+    END_FUNCTION_BLOCK
+
+    FUNCTION_BLOCK fb2 EXTENDS fb1
+        PROPERTY_GET inner: POINTER TO DINT END_PROPERTY
+        PROPERTY_GET kind: REF_TO INT END_PROPERTY
+    END_FUNCTION_BLOCK
+    ";
+
+    insta::assert_snapshot!(test_utils::parse_and_validate_buffered(source), @r"
+    error[E112]: Overridden property `inner` has different signatures in POU `fb2` and `fb1`
+      ┌─ <internal>:8:22
+      │
+    3 │         PROPERTY_GET inner: POINTER TO INT END_PROPERTY
+      │                      ----- see also
+      ·
+    8 │         PROPERTY_GET inner: POINTER TO DINT END_PROPERTY
+      │                      ^^^^^ Overridden property `inner` has different signatures in POU `fb2` and `fb1`
+
+    error[E112]: Overridden property `kind` has different signatures in POU `fb2` and `fb1`
+      ┌─ <internal>:9:22
+      │
+    4 │         PROPERTY_GET kind: POINTER TO INT END_PROPERTY
+      │                      ---- see also
+      ·
+    9 │         PROPERTY_GET kind: REF_TO INT END_PROPERTY
+      │                      ^^^^ Overridden property `kind` has different signatures in POU `fb2` and `fb1`
+
+    error[E112]: Derived methods with conflicting signatures, return types do not match:
+      ┌─ <internal>:8:22
+      │
+    8 │         PROPERTY_GET inner: POINTER TO DINT END_PROPERTY
+      │                      ^^^^^ Derived methods with conflicting signatures, return types do not match:
+
+    note[E118]: Type `INT` declared in `fb1.__get_inner` but `fb2.__get_inner` declared type `DINT`
+      ┌─ <internal>:3:22
+      │
+    3 │         PROPERTY_GET inner: POINTER TO INT END_PROPERTY
+      │                      ----- see also
+      ·
+    8 │         PROPERTY_GET inner: POINTER TO DINT END_PROPERTY
+      │                      ----- see also
+    ");
+}
+
+#[test]
 fn extending_property_in_function_block_by_accessor_with_same_datatype_is_ok() {
     let source = r"
     FUNCTION_BLOCK fb1
