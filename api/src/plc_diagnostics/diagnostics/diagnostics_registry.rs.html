@@ -80,7 +80,7 @@
 <a href=#80 id=80 data-nosnippet>80</a>
 <a href=#81 id=81 data-nosnippet>81</a>    <span class="kw">fn </span>get_diagnostic_configuration(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; String {
 <a href=#82 id=82 data-nosnippet>82</a>        <span class="kw">let </span>config: DiagnosticsConfiguration = <span class="self">self</span>.into();
-<a href=#83 id=83 data-nosnippet>83</a>        serde_json::ser::to_string(<span class="kw-2">&amp;</span>config).expect(<span class="string">"Cannot fail"</span>)
+<a href=#83 id=83 data-nosnippet>83</a>        serde_json::ser::to_string_pretty(<span class="kw-2">&amp;</span>config).expect(<span class="string">"Cannot fail"</span>)
 <a href=#84 id=84 data-nosnippet>84</a>    }
 <a href=#85 id=85 data-nosnippet>85</a>}
 <a href=#86 id=86 data-nosnippet>86</a>
@@ -88,245 +88,340 @@
 <a href=#88 id=88 data-nosnippet>88</a>#[serde(transparent)]
 <a href=#89 id=89 data-nosnippet>89</a></span><span class="kw">pub struct </span>DiagnosticsConfiguration(FxHashMap&lt;Severity, Vec&lt;String&gt;&gt;);
 <a href=#90 id=90 data-nosnippet>90</a>
-<a href=#91 id=91 data-nosnippet>91</a><span class="kw">impl </span>From&lt;<span class="kw-2">&amp;</span>DiagnosticsRegistry&gt; <span class="kw">for </span>DiagnosticsConfiguration {
-<a href=#92 id=92 data-nosnippet>92</a>    <span class="kw">fn </span>from(registry: <span class="kw-2">&amp;</span>DiagnosticsRegistry) -&gt; <span class="self">Self </span>{
-<a href=#93 id=93 data-nosnippet>93</a>        <span class="kw">let </span><span class="kw-2">mut </span>res = DiagnosticsConfiguration::default();
-<a href=#94 id=94 data-nosnippet>94</a>        <span class="kw">for </span>val <span class="kw">in </span>registry.<span class="number">0</span>.values() {
-<a href=#95 id=95 data-nosnippet>95</a>            <span class="kw">let </span>entry = res.<span class="number">0</span>.entry(val.severity).or_default();
-<a href=#96 id=96 data-nosnippet>96</a>            entry.push(val.code.into());
-<a href=#97 id=97 data-nosnippet>97</a>        }
-<a href=#98 id=98 data-nosnippet>98</a>        res
-<a href=#99 id=99 data-nosnippet>99</a>    }
-<a href=#100 id=100 data-nosnippet>100</a>}
-<a href=#101 id=101 data-nosnippet>101</a>
-<a href=#102 id=102 data-nosnippet>102</a><span class="attr">#[rustfmt::skip]
-<a href=#103 id=103 data-nosnippet>103</a></span><span class="macro">lazy_static!</span> {
-<a href=#104 id=104 data-nosnippet>104</a>    <span class="kw">pub static </span><span class="kw-2">ref </span>DIAGNOSTICS: FxHashMap&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, DiagnosticEntry&gt; = <span class="macro">add_diagnostic!</span>(
-<a href=#105 id=105 data-nosnippet>105</a>        E001,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E001.md"</span>), <span class="comment">// General Error
-<a href=#106 id=106 data-nosnippet>106</a>        </span>E002,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E002.md"</span>), <span class="comment">// General IO Error
-<a href=#107 id=107 data-nosnippet>107</a>        </span>E003,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E003.md"</span>), <span class="comment">// Parameter Error
-<a href=#108 id=108 data-nosnippet>108</a>        </span>E004,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E004.md"</span>), <span class="comment">// Duplicate Symbol
-<a href=#109 id=109 data-nosnippet>109</a>        </span>E005,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E005.md"</span>), <span class="comment">// Generic LLVM Error
-<a href=#110 id=110 data-nosnippet>110</a>        </span>E006,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E006.md"</span>), <span class="comment">// Missing Token
-<a href=#111 id=111 data-nosnippet>111</a>        </span>E007,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E007.md"</span>), <span class="comment">// Unexpected Token
-<a href=#112 id=112 data-nosnippet>112</a>        </span>E008,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E008.md"</span>), <span class="comment">// Invalid Range
-<a href=#113 id=113 data-nosnippet>113</a>        </span>E009,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E009.md"</span>), <span class="comment">// Mismatched Parantheses
-<a href=#114 id=114 data-nosnippet>114</a>        </span>E010,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E010.md"</span>), <span class="comment">// Invalid Time Literal
-<a href=#115 id=115 data-nosnippet>115</a>        </span>E011,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E011.md"</span>), <span class="comment">// Invalid Number
-<a href=#116 id=116 data-nosnippet>116</a>        </span>E012,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E012.md"</span>), <span class="comment">// Missing Case Condition
-<a href=#117 id=117 data-nosnippet>117</a>        </span>E013,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E013.md"</span>), <span class="comment">// Keywords shoud contain underscores
-<a href=#118 id=118 data-nosnippet>118</a>        </span>E014,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E014.md"</span>), <span class="comment">// Wrong parantheses type
-<a href=#119 id=119 data-nosnippet>119</a>        </span>E015,   Ignore,     <span class="macro">include_str!</span>(<span class="string">"./error_codes/E015.md"</span>), <span class="comment">// Pointer is not standard; ignored due to internal feedback it being too noisy
-<a href=#120 id=120 data-nosnippet>120</a>        </span>E016,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E016.md"</span>), <span class="comment">// Return types cannot have a default value
-<a href=#121 id=121 data-nosnippet>121</a>        </span>E017,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E017.md"</span>), <span class="comment">// Classes cannot contain implementations
-<a href=#122 id=122 data-nosnippet>122</a>        </span>E018,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E018.md"</span>), <span class="comment">// Duplicate Label
-<a href=#123 id=123 data-nosnippet>123</a>        </span>E019,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E019.md"</span>), <span class="comment">// Classes cannot contain IN_OUT variables
-<a href=#124 id=124 data-nosnippet>124</a>        </span>E020,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E020.md"</span>), <span class="comment">// Classes cannot contain a return type
-<a href=#125 id=125 data-nosnippet>125</a>        </span>E021,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E021.md"</span>), <span class="comment">// Re-declaration of variable
-<a href=#126 id=126 data-nosnippet>126</a>        </span>E022,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E022.md"</span>), <span class="comment">// Missing action container
-<a href=#127 id=127 data-nosnippet>127</a>        </span>E023,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E023.md"</span>), <span class="comment">// Statement with no effect
-<a href=#128 id=128 data-nosnippet>128</a>        </span>E024,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E024.md"</span>), <span class="comment">// Invalid pragma location
-<a href=#129 id=129 data-nosnippet>129</a>        </span>E025,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E025.md"</span>), <span class="comment">// Missing return type
-<a href=#130 id=130 data-nosnippet>130</a>        </span>E026,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E026.md"</span>),
-<a href=#131 id=131 data-nosnippet>131</a>        E027,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E027.md"</span>),
-<a href=#132 id=132 data-nosnippet>132</a>        E028,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E028.md"</span>),
-<a href=#133 id=133 data-nosnippet>133</a>        E029,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E029.md"</span>),
-<a href=#134 id=134 data-nosnippet>134</a>        E030,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E030.md"</span>),
-<a href=#135 id=135 data-nosnippet>135</a>        E031,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E031.md"</span>),
-<a href=#136 id=136 data-nosnippet>136</a>        E032,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E032.md"</span>),
-<a href=#137 id=137 data-nosnippet>137</a>        E033,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E033.md"</span>),
-<a href=#138 id=138 data-nosnippet>138</a>        E034,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E034.md"</span>),
-<a href=#139 id=139 data-nosnippet>139</a>        E035,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E035.md"</span>),
-<a href=#140 id=140 data-nosnippet>140</a>        E036,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E036.md"</span>),
-<a href=#141 id=141 data-nosnippet>141</a>        E037,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E037.md"</span>),
-<a href=#142 id=142 data-nosnippet>142</a>        E038,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E038.md"</span>), <span class="comment">// Missing type
-<a href=#143 id=143 data-nosnippet>143</a>        </span>E039,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E039.md"</span>),
-<a href=#144 id=144 data-nosnippet>144</a>        E040,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E040.md"</span>),
-<a href=#145 id=145 data-nosnippet>145</a>        E041,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E041.md"</span>),
-<a href=#146 id=146 data-nosnippet>146</a>        E042,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E042.md"</span>), <span class="comment">// TODO: Use me, I'm free
-<a href=#147 id=147 data-nosnippet>147</a>        </span>E043,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E043.md"</span>),
-<a href=#148 id=148 data-nosnippet>148</a>        E044,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E044.md"</span>),
-<a href=#149 id=149 data-nosnippet>149</a>        E045,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E045.md"</span>),
-<a href=#150 id=150 data-nosnippet>150</a>        E046,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E046.md"</span>),
-<a href=#151 id=151 data-nosnippet>151</a>        E047,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E047.md"</span>), <span class="comment">// VLAs are always by reference
-<a href=#152 id=152 data-nosnippet>152</a>        </span>E048,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E048.md"</span>),
-<a href=#153 id=153 data-nosnippet>153</a>        E049,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E049.md"</span>),
-<a href=#154 id=154 data-nosnippet>154</a>        E050,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E050.md"</span>),
-<a href=#155 id=155 data-nosnippet>155</a>        E051,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E051.md"</span>),
-<a href=#156 id=156 data-nosnippet>156</a>        E052,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E052.md"</span>),
-<a href=#157 id=157 data-nosnippet>157</a>        E053,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E053.md"</span>),
-<a href=#158 id=158 data-nosnippet>158</a>        E054,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E054.md"</span>),
-<a href=#159 id=159 data-nosnippet>159</a>        E055,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E055.md"</span>),
-<a href=#160 id=160 data-nosnippet>160</a>        E056,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E056.md"</span>),
-<a href=#161 id=161 data-nosnippet>161</a>        E057,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E057.md"</span>),
-<a href=#162 id=162 data-nosnippet>162</a>        E058,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E058.md"</span>),
-<a href=#163 id=163 data-nosnippet>163</a>        E059,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E059.md"</span>),
-<a href=#164 id=164 data-nosnippet>164</a>        E060,   Info,       <span class="macro">include_str!</span>(<span class="string">"./error_codes/E060.md"</span>), <span class="comment">// Variable direct access with %
-<a href=#165 id=165 data-nosnippet>165</a>        </span>E061,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E061.md"</span>),
-<a href=#166 id=166 data-nosnippet>166</a>        E062,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E062.md"</span>),
-<a href=#167 id=167 data-nosnippet>167</a>        E063,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E063.md"</span>),
-<a href=#168 id=168 data-nosnippet>168</a>        E064,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E064.md"</span>),
-<a href=#169 id=169 data-nosnippet>169</a>        E065,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E065.md"</span>),
-<a href=#170 id=170 data-nosnippet>170</a>        E066,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E066.md"</span>),
-<a href=#171 id=171 data-nosnippet>171</a>        E067,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E067.md"</span>), <span class="comment">// Implicit typecast
-<a href=#172 id=172 data-nosnippet>172</a>        </span>E068,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E068.md"</span>),
-<a href=#173 id=173 data-nosnippet>173</a>        E069,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E069.md"</span>),
-<a href=#174 id=174 data-nosnippet>174</a>        E070,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E070.md"</span>),
-<a href=#175 id=175 data-nosnippet>175</a>        E071,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E071.md"</span>),
-<a href=#176 id=176 data-nosnippet>176</a>        E072,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E072.md"</span>),
-<a href=#177 id=177 data-nosnippet>177</a>        E073,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E073.md"</span>),
-<a href=#178 id=178 data-nosnippet>178</a>        E074,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E074.md"</span>),
-<a href=#179 id=179 data-nosnippet>179</a>        E075,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E075.md"</span>),
-<a href=#180 id=180 data-nosnippet>180</a>        E076,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E076.md"</span>),
-<a href=#181 id=181 data-nosnippet>181</a>        E077,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E077.md"</span>),
-<a href=#182 id=182 data-nosnippet>182</a>        E078,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E078.md"</span>),
-<a href=#183 id=183 data-nosnippet>183</a>        E079,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E079.md"</span>),
-<a href=#184 id=184 data-nosnippet>184</a>        E080,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E080.md"</span>),
-<a href=#185 id=185 data-nosnippet>185</a>        E081,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E081.md"</span>),   <span class="comment">// Duplicate CFC connector
-<a href=#186 id=186 data-nosnippet>186</a>        </span>E082,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E082.md"</span>),   <span class="comment">// Dangling CFC continuation
-<a href=#187 id=187 data-nosnippet>187</a>        </span>E083,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E083.md"</span>),   <span class="comment">// Unsupported CFC expression
-<a href=#188 id=188 data-nosnippet>188</a>        </span>E084,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E084.md"</span>),   <span class="comment">// Unconnected CFC element
-<a href=#189 id=189 data-nosnippet>189</a>        </span>E085,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E085.md"</span>),   <span class="comment">// Disconnected CFC return
-<a href=#190 id=190 data-nosnippet>190</a>        </span>E086,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E086.md"</span>),   <span class="comment">// Open CFC connector
-<a href=#191 id=191 data-nosnippet>191</a>        </span>E087,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E087.md"</span>),
-<a href=#192 id=192 data-nosnippet>192</a>        E088,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E088.md"</span>),
-<a href=#193 id=193 data-nosnippet>193</a>        E089,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E089.md"</span>),
-<a href=#194 id=194 data-nosnippet>194</a>        E090,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E090.md"</span>),  <span class="comment">// Incompatible reference Assignment
-<a href=#195 id=195 data-nosnippet>195</a>        </span>E091,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E091.md"</span>),
-<a href=#196 id=196 data-nosnippet>196</a>        E092,   Info,       <span class="macro">include_str!</span>(<span class="string">"./error_codes/E092.md"</span>),
-<a href=#197 id=197 data-nosnippet>197</a>        E093,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E093.md"</span>),
-<a href=#198 id=198 data-nosnippet>198</a>        E094,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E094.md"</span>),
-<a href=#199 id=199 data-nosnippet>199</a>        E095,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E095.md"</span>),  <span class="comment">// Action call without `()`
-<a href=#200 id=200 data-nosnippet>200</a>        </span>E096,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E096.md"</span>),  <span class="comment">// Integer Condition
-<a href=#201 id=201 data-nosnippet>201</a>        </span>E097,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E097.md"</span>),  <span class="comment">// Invalid Array Range
-<a href=#202 id=202 data-nosnippet>202</a>        </span>E098,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E098.md"</span>),  <span class="comment">// Invalid `REF=` assignment
-<a href=#203 id=203 data-nosnippet>203</a>        </span>E099,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E099.md"</span>),  <span class="comment">// Invalid `REFERENCE TO` declaration
-<a href=#204 id=204 data-nosnippet>204</a>        </span>E100,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E100.md"</span>),  <span class="comment">// Immutable variable address
-<a href=#205 id=205 data-nosnippet>205</a>        </span>E101,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E101.md"</span>),  <span class="comment">// Invalid VAR_CONFIG / Template Variable Declaration
-<a href=#206 id=206 data-nosnippet>206</a>        </span>E102,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E102.md"</span>),  <span class="comment">// Template variable without hardware binding
-<a href=#207 id=207 data-nosnippet>207</a>        </span>E103,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E103.md"</span>),  <span class="comment">// Immutable Hardware Binding
-<a href=#208 id=208 data-nosnippet>208</a>        </span>E104,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E104.md"</span>),  <span class="comment">// Config Variable With Incomplete Address
-<a href=#209 id=209 data-nosnippet>209</a>        </span>E105,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E105.md"</span>),  <span class="comment">// CONSTANT keyword in POU
-<a href=#210 id=210 data-nosnippet>210</a>        </span>E106,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E106.md"</span>),  <span class="comment">// VAR_EXTERNAL have no effect
-<a href=#211 id=211 data-nosnippet>211</a>        </span>E107,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E107.md"</span>),  <span class="comment">// Missing configuration for template variable
-<a href=#212 id=212 data-nosnippet>212</a>        </span>E108,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E108.md"</span>),  <span class="comment">// Template variable is configured multiple times
-<a href=#213 id=213 data-nosnippet>213</a>        </span>E109,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E109.md"</span>),  <span class="comment">// Stateful pointer variable initialized with temporary value
-<a href=#214 id=214 data-nosnippet>214</a>        </span>E110,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E110.md"</span>),  <span class="comment">// Invalid POU Type for Interface Implementation
-<a href=#215 id=215 data-nosnippet>215</a>        </span>E111,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E111.md"</span>),  <span class="comment">// Duplicate interface methods with different signatures
-<a href=#216 id=216 data-nosnippet>216</a>        </span>E112,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E112.md"</span>),  <span class="comment">// Incomplete interface implementation
-<a href=#217 id=217 data-nosnippet>217</a>        </span>E113,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E113.md"</span>),  <span class="comment">// Interface default method implementation
-<a href=#218 id=218 data-nosnippet>218</a>        </span>E114,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E114.md"</span>),  <span class="comment">// Multiple extensions of same POU
-<a href=#219 id=219 data-nosnippet>219</a>        </span>E115,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E115.md"</span>),  <span class="comment">// Property in unsupported POU type
-<a href=#220 id=220 data-nosnippet>220</a>        </span>E116,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E116.md"</span>),  <span class="comment">// Property defined in unsupported variable block
-<a href=#221 id=221 data-nosnippet>221</a>        </span>E118,   Info,       <span class="macro">include_str!</span>(<span class="string">"./error_codes/E118.md"</span>),  <span class="comment">// Follow-up error to 112
-<a href=#222 id=222 data-nosnippet>222</a>        </span>E119,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E119.md"</span>),  <span class="comment">// Invalid use of `SUPER` keyword
-<a href=#223 id=223 data-nosnippet>223</a>        </span>E120,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E120.md"</span>),  <span class="comment">// Invalid use of `THIS` keyword
-<a href=#224 id=224 data-nosnippet>224</a>        </span>E121,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E121.md"</span>),  <span class="comment">// Recursive type alias
-<a href=#225 id=225 data-nosnippet>225</a>        </span>E122,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E122.md"</span>),  <span class="comment">// Invalid enum base type
-<a href=#226 id=226 data-nosnippet>226</a>        </span>E123,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E123.md"</span>),  <span class="comment">// Division by zero
-<a href=#227 id=227 data-nosnippet>227</a>        </span>E124,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E124.md"</span>),  <span class="comment">// Invalid escape sequence in string literal
-<a href=#228 id=228 data-nosnippet>228</a>        </span>E125,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E125.md"</span>),  <span class="comment">// Incompatible POINTER TO types in class/FB hierarchy
-<a href=#229 id=229 data-nosnippet>229</a>        </span>E126,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E126.md"</span>),  <span class="comment">// Incompatible types in interface polymorphism
-<a href=#230 id=230 data-nosnippet>230</a>        </span>E127,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E127.md"</span>),  <span class="comment">// Array initialized with fewer elements than expected
-<a href=#231 id=231 data-nosnippet>231</a>        </span>E128,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E128.md"</span>),  <span class="comment">// Invalid nested property assignment target
-<a href=#232 id=232 data-nosnippet>232</a>        </span>E129,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E129.md"</span>),  <span class="comment">// Direct interface reference call
-<a href=#233 id=233 data-nosnippet>233</a>        </span>E130,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E130.md"</span>),  <span class="comment">// Array size exceeds supported limit
-<a href=#234 id=234 data-nosnippet>234</a>        </span>E117,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E117.md"</span>),  <span class="comment">// Non-constant array boundary
-<a href=#235 id=235 data-nosnippet>235</a>        </span>E131,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E131.md"</span>),  <span class="comment">// Positional argument collides with later named argument
-<a href=#236 id=236 data-nosnippet>236</a>        </span>E132,   Ignore,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E132.md"</span>),  <span class="comment">// Mixing implicit and explicit call parameters
-<a href=#237 id=237 data-nosnippet>237</a>        </span>E133,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E133.md"</span>),  <span class="comment">// AND_THEN/OR_ELSE with non-boolean operands
-<a href=#238 id=238 data-nosnippet>238</a>        </span>E134,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E134.md"</span>),  <span class="comment">// Invalid --hwmap-file argument
-<a href=#239 id=239 data-nosnippet>239</a>        </span>E135,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E135.md"</span>),  <span class="comment">// '=&gt;' used for a non-output parameter
-<a href=#240 id=240 data-nosnippet>240</a>        </span>E136,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E136.md"</span>),  <span class="comment">// Incomplete hardware address in FUNCTION/METHOD
-<a href=#241 id=241 data-nosnippet>241</a>        </span>E137,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E137.md"</span>),  <span class="comment">// FB-level VAR_TEMP referenced from a METHOD
-<a href=#242 id=242 data-nosnippet>242</a>        </span>E138,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E138.md"</span>),  <span class="comment">// Reserved keyword used as a name
-<a href=#243 id=243 data-nosnippet>243</a>        </span>E139,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E139.md"</span>),  <span class="comment">// Linker invocation failed (spawn / cmdline)
-<a href=#244 id=244 data-nosnippet>244</a>        </span>E140,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E140.md"</span>),  <span class="comment">// ':=' used for an output parameter
-<a href=#245 id=245 data-nosnippet>245</a>        </span>E141,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E141.md"</span>),  <span class="comment">// Member access on a non-auto-deref pointer base
-<a href=#246 id=246 data-nosnippet>246</a>        </span>E142,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E142.md"</span>),  <span class="comment">// Undefined CFC jump target
-<a href=#247 id=247 data-nosnippet>247</a>        </span>E143,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E143.md"</span>),  <span class="comment">// Unused CFC label
-<a href=#248 id=248 data-nosnippet>248</a>        </span>E144,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E144.md"</span>),  <span class="comment">// Duplicate CFC label
-<a href=#249 id=249 data-nosnippet>249</a>        </span>E145,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E145.md"</span>),  <span class="comment">// Disconnected CFC jump
-<a href=#250 id=250 data-nosnippet>250</a>        </span>E146,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E146.md"</span>),  <span class="comment">// Unknown CFC block type
-<a href=#251 id=251 data-nosnippet>251</a>        </span>E147,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E147.md"</span>),  <span class="comment">// Undeclared CFC block output
-<a href=#252 id=252 data-nosnippet>252</a>        </span>E148,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E148.md"</span>),  <span class="comment">// Temporal literal overflow or underflow
-<a href=#253 id=253 data-nosnippet>253</a>        </span>E149,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E149.md"</span>),  <span class="comment">// Unresolved generic CFC block output
-<a href=#254 id=254 data-nosnippet>254</a>        </span>E150,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E150.md"</span>),  <span class="comment">// ABS on an unsigned value has no effect
-<a href=#255 id=255 data-nosnippet>255</a>        </span>E151,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E151.md"</span>),  <span class="comment">// Unary NOT with unsupported operand type
-<a href=#256 id=256 data-nosnippet>256</a>        </span>E152,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E152.md"</span>),  <span class="comment">// Unconnected CFC EN pin
-<a href=#257 id=257 data-nosnippet>257</a>        </span>E153,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E153.md"</span>),  <span class="comment">// CFC ENO cycle
-<a href=#258 id=258 data-nosnippet>258</a>        </span>E154,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E154.md"</span>),  <span class="comment">// Negated CFC reference assignment
-<a href=#259 id=259 data-nosnippet>259</a>        </span>E155,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E155.md"</span>),  <span class="comment">// Duplicate CFC return pin
-<a href=#260 id=260 data-nosnippet>260</a>        </span>E156,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E156.md"</span>),  <span class="comment">// Operator not defined for these operand types
-<a href=#261 id=261 data-nosnippet>261</a>        </span>E157,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E157.md"</span>),  <span class="comment">// Bare integer combined with a duration
-<a href=#262 id=262 data-nosnippet>262</a>        </span>E158,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E158.md"</span>),  <span class="comment">// CFC execution order 0
-<a href=#263 id=263 data-nosnippet>263</a>        </span>E159,   Info,       <span class="macro">include_str!</span>(<span class="string">"./error_codes/E159.md"</span>),  <span class="comment">// Follow-up to E126 naming the binding parameter or reference
-<a href=#264 id=264 data-nosnippet>264</a>        </span>E160,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E160.md"</span>),  <span class="comment">// Implicit conversion may change the sign
-<a href=#265 id=265 data-nosnippet>265</a>        </span>E161,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E161.md"</span>),  <span class="comment">// Operand converted to a type of the other sign
-<a href=#266 id=266 data-nosnippet>266</a>        </span>E162,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E162.md"</span>),  <span class="comment">// Implicit integer to float conversion may lose precision
-<a href=#267 id=267 data-nosnippet>267</a>        </span>E163,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E163.md"</span>),  <span class="comment">// Implicit float to integer conversion truncates
-<a href=#268 id=268 data-nosnippet>268</a>        </span>E164,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E164.md"</span>),  <span class="comment">// Implicit conversion between time or date and other types
-<a href=#269 id=269 data-nosnippet>269</a>        </span>E165,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E165.md"</span>),  <span class="comment">// Implicit conversion between BOOL and numbers
-<a href=#270 id=270 data-nosnippet>270</a>        </span>E166,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E166.md"</span>),  <span class="comment">// Unexpected signature of FB_EXIT with bInCopyCode
-<a href=#271 id=271 data-nosnippet>271</a>        </span>E167,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E167.md"</span>),  <span class="comment">// __ISVALIDREF argument is not a REFERENCE TO variable
-<a href=#272 id=272 data-nosnippet>272</a>    </span>);
-<a href=#273 id=273 data-nosnippet>273</a>}
-<a href=#274 id=274 data-nosnippet>274</a>
-<a href=#275 id=275 data-nosnippet>275</a><span class="attr">#[cfg(test)]
-<a href=#276 id=276 data-nosnippet>276</a></span><span class="kw">mod </span>tests {
-<a href=#277 id=277 data-nosnippet>277</a>    <span class="kw">use crate</span>::{
-<a href=#278 id=278 data-nosnippet>278</a>        diagnostician::DiagnosticAssessor,
-<a href=#279 id=279 data-nosnippet>279</a>        diagnostics::{diagnostics_registry::DiagnosticsConfiguration, Diagnostic, Severity},
-<a href=#280 id=280 data-nosnippet>280</a>    };
-<a href=#281 id=281 data-nosnippet>281</a>
-<a href=#282 id=282 data-nosnippet>282</a>    <span class="kw">use </span><span class="kw">super</span>::DiagnosticsRegistry;
+<a href=#91 id=91 data-nosnippet>91</a><span class="kw">impl </span>DiagnosticsConfiguration {
+<a href=#92 id=92 data-nosnippet>92</a>    <span class="kw">pub fn </span>sort(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#93 id=93 data-nosnippet>93</a>        <span class="kw">for </span>codes <span class="kw">in </span><span class="self">self</span>.<span class="number">0</span>.values_mut() {
+<a href=#94 id=94 data-nosnippet>94</a>            codes.sort();
+<a href=#95 id=95 data-nosnippet>95</a>        }
+<a href=#96 id=96 data-nosnippet>96</a>    }
+<a href=#97 id=97 data-nosnippet>97</a>}
+<a href=#98 id=98 data-nosnippet>98</a>
+<a href=#99 id=99 data-nosnippet>99</a><span class="kw">impl </span>From&lt;<span class="kw-2">&amp;</span>DiagnosticsRegistry&gt; <span class="kw">for </span>DiagnosticsConfiguration {
+<a href=#100 id=100 data-nosnippet>100</a>    <span class="kw">fn </span>from(registry: <span class="kw-2">&amp;</span>DiagnosticsRegistry) -&gt; <span class="self">Self </span>{
+<a href=#101 id=101 data-nosnippet>101</a>        <span class="kw">let </span><span class="kw-2">mut </span>res = DiagnosticsConfiguration::default();
+<a href=#102 id=102 data-nosnippet>102</a>        <span class="kw">for </span>val <span class="kw">in </span>registry.<span class="number">0</span>.values() {
+<a href=#103 id=103 data-nosnippet>103</a>            <span class="kw">let </span>entry = res.<span class="number">0</span>.entry(val.severity).or_default();
+<a href=#104 id=104 data-nosnippet>104</a>            entry.push(val.code.into());
+<a href=#105 id=105 data-nosnippet>105</a>        }
+<a href=#106 id=106 data-nosnippet>106</a>        res.sort();
+<a href=#107 id=107 data-nosnippet>107</a>        res
+<a href=#108 id=108 data-nosnippet>108</a>    }
+<a href=#109 id=109 data-nosnippet>109</a>}
+<a href=#110 id=110 data-nosnippet>110</a>
+<a href=#111 id=111 data-nosnippet>111</a><span class="attr">#[rustfmt::skip]
+<a href=#112 id=112 data-nosnippet>112</a></span><span class="macro">lazy_static!</span> {
+<a href=#113 id=113 data-nosnippet>113</a>    <span class="kw">pub static </span><span class="kw-2">ref </span>DIAGNOSTICS: FxHashMap&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, DiagnosticEntry&gt; = <span class="macro">add_diagnostic!</span>(
+<a href=#114 id=114 data-nosnippet>114</a>        E001,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E001.md"</span>), <span class="comment">// General Error
+<a href=#115 id=115 data-nosnippet>115</a>        </span>E002,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E002.md"</span>), <span class="comment">// General IO Error
+<a href=#116 id=116 data-nosnippet>116</a>        </span>E003,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E003.md"</span>), <span class="comment">// Parameter Error
+<a href=#117 id=117 data-nosnippet>117</a>        </span>E004,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E004.md"</span>), <span class="comment">// Duplicate Symbol
+<a href=#118 id=118 data-nosnippet>118</a>        </span>E005,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E005.md"</span>), <span class="comment">// Generic LLVM Error
+<a href=#119 id=119 data-nosnippet>119</a>        </span>E006,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E006.md"</span>), <span class="comment">// Missing Token
+<a href=#120 id=120 data-nosnippet>120</a>        </span>E007,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E007.md"</span>), <span class="comment">// Unexpected Token
+<a href=#121 id=121 data-nosnippet>121</a>        </span>E008,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E008.md"</span>), <span class="comment">// Invalid Range
+<a href=#122 id=122 data-nosnippet>122</a>        </span>E009,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E009.md"</span>), <span class="comment">// Mismatched Parantheses
+<a href=#123 id=123 data-nosnippet>123</a>        </span>E010,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E010.md"</span>), <span class="comment">// Invalid Time Literal
+<a href=#124 id=124 data-nosnippet>124</a>        </span>E011,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E011.md"</span>), <span class="comment">// Invalid Number
+<a href=#125 id=125 data-nosnippet>125</a>        </span>E012,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E012.md"</span>), <span class="comment">// Missing Case Condition
+<a href=#126 id=126 data-nosnippet>126</a>        </span>E013,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E013.md"</span>), <span class="comment">// Keywords shoud contain underscores
+<a href=#127 id=127 data-nosnippet>127</a>        </span>E014,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E014.md"</span>), <span class="comment">// Wrong parantheses type
+<a href=#128 id=128 data-nosnippet>128</a>        </span>E015,   Ignore,     <span class="macro">include_str!</span>(<span class="string">"./error_codes/E015.md"</span>), <span class="comment">// Pointer is not standard; ignored due to internal feedback it being too noisy
+<a href=#129 id=129 data-nosnippet>129</a>        </span>E016,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E016.md"</span>), <span class="comment">// Return types cannot have a default value
+<a href=#130 id=130 data-nosnippet>130</a>        </span>E017,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E017.md"</span>), <span class="comment">// Classes cannot contain implementations
+<a href=#131 id=131 data-nosnippet>131</a>        </span>E018,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E018.md"</span>), <span class="comment">// Duplicate Label
+<a href=#132 id=132 data-nosnippet>132</a>        </span>E019,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E019.md"</span>), <span class="comment">// Classes cannot contain IN_OUT variables
+<a href=#133 id=133 data-nosnippet>133</a>        </span>E020,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E020.md"</span>), <span class="comment">// Classes cannot contain a return type
+<a href=#134 id=134 data-nosnippet>134</a>        </span>E021,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E021.md"</span>), <span class="comment">// Re-declaration of variable
+<a href=#135 id=135 data-nosnippet>135</a>        </span>E022,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E022.md"</span>), <span class="comment">// Missing action container
+<a href=#136 id=136 data-nosnippet>136</a>        </span>E023,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E023.md"</span>), <span class="comment">// Statement with no effect
+<a href=#137 id=137 data-nosnippet>137</a>        </span>E024,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E024.md"</span>), <span class="comment">// Invalid pragma location
+<a href=#138 id=138 data-nosnippet>138</a>        </span>E025,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E025.md"</span>), <span class="comment">// Missing return type
+<a href=#139 id=139 data-nosnippet>139</a>        </span>E026,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E026.md"</span>),
+<a href=#140 id=140 data-nosnippet>140</a>        E027,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E027.md"</span>),
+<a href=#141 id=141 data-nosnippet>141</a>        E028,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E028.md"</span>),
+<a href=#142 id=142 data-nosnippet>142</a>        E029,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E029.md"</span>),
+<a href=#143 id=143 data-nosnippet>143</a>        E030,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E030.md"</span>),
+<a href=#144 id=144 data-nosnippet>144</a>        E031,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E031.md"</span>),
+<a href=#145 id=145 data-nosnippet>145</a>        E032,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E032.md"</span>),
+<a href=#146 id=146 data-nosnippet>146</a>        E033,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E033.md"</span>),
+<a href=#147 id=147 data-nosnippet>147</a>        E034,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E034.md"</span>),
+<a href=#148 id=148 data-nosnippet>148</a>        E035,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E035.md"</span>),
+<a href=#149 id=149 data-nosnippet>149</a>        E036,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E036.md"</span>),
+<a href=#150 id=150 data-nosnippet>150</a>        E037,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E037.md"</span>),
+<a href=#151 id=151 data-nosnippet>151</a>        E038,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E038.md"</span>), <span class="comment">// Missing type
+<a href=#152 id=152 data-nosnippet>152</a>        </span>E039,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E039.md"</span>),
+<a href=#153 id=153 data-nosnippet>153</a>        E040,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E040.md"</span>),
+<a href=#154 id=154 data-nosnippet>154</a>        E041,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E041.md"</span>),
+<a href=#155 id=155 data-nosnippet>155</a>        E042,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E042.md"</span>), <span class="comment">// TODO: Use me, I'm free
+<a href=#156 id=156 data-nosnippet>156</a>        </span>E043,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E043.md"</span>),
+<a href=#157 id=157 data-nosnippet>157</a>        E044,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E044.md"</span>),
+<a href=#158 id=158 data-nosnippet>158</a>        E045,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E045.md"</span>),
+<a href=#159 id=159 data-nosnippet>159</a>        E046,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E046.md"</span>),
+<a href=#160 id=160 data-nosnippet>160</a>        E047,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E047.md"</span>), <span class="comment">// VLAs are always by reference
+<a href=#161 id=161 data-nosnippet>161</a>        </span>E048,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E048.md"</span>),
+<a href=#162 id=162 data-nosnippet>162</a>        E049,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E049.md"</span>),
+<a href=#163 id=163 data-nosnippet>163</a>        E050,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E050.md"</span>),
+<a href=#164 id=164 data-nosnippet>164</a>        E051,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E051.md"</span>),
+<a href=#165 id=165 data-nosnippet>165</a>        E052,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E052.md"</span>),
+<a href=#166 id=166 data-nosnippet>166</a>        E053,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E053.md"</span>),
+<a href=#167 id=167 data-nosnippet>167</a>        E054,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E054.md"</span>),
+<a href=#168 id=168 data-nosnippet>168</a>        E055,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E055.md"</span>),
+<a href=#169 id=169 data-nosnippet>169</a>        E056,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E056.md"</span>),
+<a href=#170 id=170 data-nosnippet>170</a>        E057,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E057.md"</span>),
+<a href=#171 id=171 data-nosnippet>171</a>        E058,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E058.md"</span>),
+<a href=#172 id=172 data-nosnippet>172</a>        E059,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E059.md"</span>),
+<a href=#173 id=173 data-nosnippet>173</a>        E060,   Info,       <span class="macro">include_str!</span>(<span class="string">"./error_codes/E060.md"</span>), <span class="comment">// Variable direct access with %
+<a href=#174 id=174 data-nosnippet>174</a>        </span>E061,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E061.md"</span>),
+<a href=#175 id=175 data-nosnippet>175</a>        E062,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E062.md"</span>),
+<a href=#176 id=176 data-nosnippet>176</a>        E063,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E063.md"</span>),
+<a href=#177 id=177 data-nosnippet>177</a>        E064,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E064.md"</span>),
+<a href=#178 id=178 data-nosnippet>178</a>        E065,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E065.md"</span>),
+<a href=#179 id=179 data-nosnippet>179</a>        E066,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E066.md"</span>),
+<a href=#180 id=180 data-nosnippet>180</a>        E067,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E067.md"</span>), <span class="comment">// Implicit typecast
+<a href=#181 id=181 data-nosnippet>181</a>        </span>E068,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E068.md"</span>),
+<a href=#182 id=182 data-nosnippet>182</a>        E069,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E069.md"</span>),
+<a href=#183 id=183 data-nosnippet>183</a>        E070,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E070.md"</span>),
+<a href=#184 id=184 data-nosnippet>184</a>        E071,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E071.md"</span>),
+<a href=#185 id=185 data-nosnippet>185</a>        E072,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E072.md"</span>),
+<a href=#186 id=186 data-nosnippet>186</a>        E073,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E073.md"</span>),
+<a href=#187 id=187 data-nosnippet>187</a>        E074,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E074.md"</span>),
+<a href=#188 id=188 data-nosnippet>188</a>        E075,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E075.md"</span>),
+<a href=#189 id=189 data-nosnippet>189</a>        E076,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E076.md"</span>),
+<a href=#190 id=190 data-nosnippet>190</a>        E077,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E077.md"</span>),
+<a href=#191 id=191 data-nosnippet>191</a>        E078,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E078.md"</span>),
+<a href=#192 id=192 data-nosnippet>192</a>        E079,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E079.md"</span>),
+<a href=#193 id=193 data-nosnippet>193</a>        E080,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E080.md"</span>),
+<a href=#194 id=194 data-nosnippet>194</a>        E081,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E081.md"</span>),   <span class="comment">// Duplicate CFC connector
+<a href=#195 id=195 data-nosnippet>195</a>        </span>E082,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E082.md"</span>),   <span class="comment">// Dangling CFC continuation
+<a href=#196 id=196 data-nosnippet>196</a>        </span>E083,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E083.md"</span>),   <span class="comment">// Unsupported CFC expression
+<a href=#197 id=197 data-nosnippet>197</a>        </span>E084,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E084.md"</span>),   <span class="comment">// Unconnected CFC element
+<a href=#198 id=198 data-nosnippet>198</a>        </span>E085,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E085.md"</span>),   <span class="comment">// Disconnected CFC return
+<a href=#199 id=199 data-nosnippet>199</a>        </span>E086,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E086.md"</span>),   <span class="comment">// Open CFC connector
+<a href=#200 id=200 data-nosnippet>200</a>        </span>E087,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E087.md"</span>),
+<a href=#201 id=201 data-nosnippet>201</a>        E088,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E088.md"</span>),
+<a href=#202 id=202 data-nosnippet>202</a>        E089,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E089.md"</span>),
+<a href=#203 id=203 data-nosnippet>203</a>        E090,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E090.md"</span>),  <span class="comment">// Incompatible reference Assignment
+<a href=#204 id=204 data-nosnippet>204</a>        </span>E091,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E091.md"</span>),
+<a href=#205 id=205 data-nosnippet>205</a>        E092,   Info,       <span class="macro">include_str!</span>(<span class="string">"./error_codes/E092.md"</span>),
+<a href=#206 id=206 data-nosnippet>206</a>        E093,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E093.md"</span>),
+<a href=#207 id=207 data-nosnippet>207</a>        E094,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E094.md"</span>),
+<a href=#208 id=208 data-nosnippet>208</a>        E095,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E095.md"</span>),  <span class="comment">// Action call without `()`
+<a href=#209 id=209 data-nosnippet>209</a>        </span>E096,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E096.md"</span>),  <span class="comment">// Integer Condition
+<a href=#210 id=210 data-nosnippet>210</a>        </span>E097,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E097.md"</span>),  <span class="comment">// Invalid Array Range
+<a href=#211 id=211 data-nosnippet>211</a>        </span>E098,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E098.md"</span>),  <span class="comment">// Invalid `REF=` assignment
+<a href=#212 id=212 data-nosnippet>212</a>        </span>E099,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E099.md"</span>),  <span class="comment">// Invalid `REFERENCE TO` declaration
+<a href=#213 id=213 data-nosnippet>213</a>        </span>E100,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E100.md"</span>),  <span class="comment">// Immutable variable address
+<a href=#214 id=214 data-nosnippet>214</a>        </span>E101,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E101.md"</span>),  <span class="comment">// Invalid VAR_CONFIG / Template Variable Declaration
+<a href=#215 id=215 data-nosnippet>215</a>        </span>E102,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E102.md"</span>),  <span class="comment">// Template variable without hardware binding
+<a href=#216 id=216 data-nosnippet>216</a>        </span>E103,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E103.md"</span>),  <span class="comment">// Immutable Hardware Binding
+<a href=#217 id=217 data-nosnippet>217</a>        </span>E104,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E104.md"</span>),  <span class="comment">// Config Variable With Incomplete Address
+<a href=#218 id=218 data-nosnippet>218</a>        </span>E105,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E105.md"</span>),  <span class="comment">// CONSTANT keyword in POU
+<a href=#219 id=219 data-nosnippet>219</a>        </span>E106,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E106.md"</span>),  <span class="comment">// VAR_EXTERNAL have no effect
+<a href=#220 id=220 data-nosnippet>220</a>        </span>E107,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E107.md"</span>),  <span class="comment">// Missing configuration for template variable
+<a href=#221 id=221 data-nosnippet>221</a>        </span>E108,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E108.md"</span>),  <span class="comment">// Template variable is configured multiple times
+<a href=#222 id=222 data-nosnippet>222</a>        </span>E109,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E109.md"</span>),  <span class="comment">// Stateful pointer variable initialized with temporary value
+<a href=#223 id=223 data-nosnippet>223</a>        </span>E110,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E110.md"</span>),  <span class="comment">// Invalid POU Type for Interface Implementation
+<a href=#224 id=224 data-nosnippet>224</a>        </span>E111,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E111.md"</span>),  <span class="comment">// Duplicate interface methods with different signatures
+<a href=#225 id=225 data-nosnippet>225</a>        </span>E112,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E112.md"</span>),  <span class="comment">// Incomplete interface implementation
+<a href=#226 id=226 data-nosnippet>226</a>        </span>E113,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E113.md"</span>),  <span class="comment">// Interface default method implementation
+<a href=#227 id=227 data-nosnippet>227</a>        </span>E114,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E114.md"</span>),  <span class="comment">// Multiple extensions of same POU
+<a href=#228 id=228 data-nosnippet>228</a>        </span>E115,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E115.md"</span>),  <span class="comment">// Property in unsupported POU type
+<a href=#229 id=229 data-nosnippet>229</a>        </span>E116,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E116.md"</span>),  <span class="comment">// Property defined in unsupported variable block
+<a href=#230 id=230 data-nosnippet>230</a>        </span>E118,   Info,       <span class="macro">include_str!</span>(<span class="string">"./error_codes/E118.md"</span>),  <span class="comment">// Follow-up error to 112
+<a href=#231 id=231 data-nosnippet>231</a>        </span>E119,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E119.md"</span>),  <span class="comment">// Invalid use of `SUPER` keyword
+<a href=#232 id=232 data-nosnippet>232</a>        </span>E120,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E120.md"</span>),  <span class="comment">// Invalid use of `THIS` keyword
+<a href=#233 id=233 data-nosnippet>233</a>        </span>E121,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E121.md"</span>),  <span class="comment">// Recursive type alias
+<a href=#234 id=234 data-nosnippet>234</a>        </span>E122,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E122.md"</span>),  <span class="comment">// Invalid enum base type
+<a href=#235 id=235 data-nosnippet>235</a>        </span>E123,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E123.md"</span>),  <span class="comment">// Division by zero
+<a href=#236 id=236 data-nosnippet>236</a>        </span>E124,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E124.md"</span>),  <span class="comment">// Invalid escape sequence in string literal
+<a href=#237 id=237 data-nosnippet>237</a>        </span>E125,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E125.md"</span>),  <span class="comment">// Incompatible POINTER TO types in class/FB hierarchy
+<a href=#238 id=238 data-nosnippet>238</a>        </span>E126,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E126.md"</span>),  <span class="comment">// Incompatible types in interface polymorphism
+<a href=#239 id=239 data-nosnippet>239</a>        </span>E127,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E127.md"</span>),  <span class="comment">// Array initialized with fewer elements than expected
+<a href=#240 id=240 data-nosnippet>240</a>        </span>E128,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E128.md"</span>),  <span class="comment">// Invalid nested property assignment target
+<a href=#241 id=241 data-nosnippet>241</a>        </span>E129,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E129.md"</span>),  <span class="comment">// Direct interface reference call
+<a href=#242 id=242 data-nosnippet>242</a>        </span>E130,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E130.md"</span>),  <span class="comment">// Array size exceeds supported limit
+<a href=#243 id=243 data-nosnippet>243</a>        </span>E117,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E117.md"</span>),  <span class="comment">// Non-constant array boundary
+<a href=#244 id=244 data-nosnippet>244</a>        </span>E131,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E131.md"</span>),  <span class="comment">// Positional argument collides with later named argument
+<a href=#245 id=245 data-nosnippet>245</a>        </span>E132,   Ignore,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E132.md"</span>),  <span class="comment">// Mixing implicit and explicit call parameters
+<a href=#246 id=246 data-nosnippet>246</a>        </span>E133,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E133.md"</span>),  <span class="comment">// AND_THEN/OR_ELSE with non-boolean operands
+<a href=#247 id=247 data-nosnippet>247</a>        </span>E134,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E134.md"</span>),  <span class="comment">// Invalid --hwmap-file argument
+<a href=#248 id=248 data-nosnippet>248</a>        </span>E135,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E135.md"</span>),  <span class="comment">// '=&gt;' used for a non-output parameter
+<a href=#249 id=249 data-nosnippet>249</a>        </span>E136,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E136.md"</span>),  <span class="comment">// Incomplete hardware address in FUNCTION/METHOD
+<a href=#250 id=250 data-nosnippet>250</a>        </span>E137,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E137.md"</span>),  <span class="comment">// FB-level VAR_TEMP referenced from a METHOD
+<a href=#251 id=251 data-nosnippet>251</a>        </span>E138,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E138.md"</span>),  <span class="comment">// Reserved keyword used as a name
+<a href=#252 id=252 data-nosnippet>252</a>        </span>E139,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E139.md"</span>),  <span class="comment">// Linker invocation failed (spawn / cmdline)
+<a href=#253 id=253 data-nosnippet>253</a>        </span>E140,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E140.md"</span>),  <span class="comment">// ':=' used for an output parameter
+<a href=#254 id=254 data-nosnippet>254</a>        </span>E141,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E141.md"</span>),  <span class="comment">// Member access on a non-auto-deref pointer base
+<a href=#255 id=255 data-nosnippet>255</a>        </span>E142,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E142.md"</span>),  <span class="comment">// Undefined CFC jump target
+<a href=#256 id=256 data-nosnippet>256</a>        </span>E143,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E143.md"</span>),  <span class="comment">// Unused CFC label
+<a href=#257 id=257 data-nosnippet>257</a>        </span>E144,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E144.md"</span>),  <span class="comment">// Duplicate CFC label
+<a href=#258 id=258 data-nosnippet>258</a>        </span>E145,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E145.md"</span>),  <span class="comment">// Disconnected CFC jump
+<a href=#259 id=259 data-nosnippet>259</a>        </span>E146,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E146.md"</span>),  <span class="comment">// Unknown CFC block type
+<a href=#260 id=260 data-nosnippet>260</a>        </span>E147,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E147.md"</span>),  <span class="comment">// Undeclared CFC block output
+<a href=#261 id=261 data-nosnippet>261</a>        </span>E148,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E148.md"</span>),  <span class="comment">// Temporal literal overflow or underflow
+<a href=#262 id=262 data-nosnippet>262</a>        </span>E149,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E149.md"</span>),  <span class="comment">// Unresolved generic CFC block output
+<a href=#263 id=263 data-nosnippet>263</a>        </span>E150,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E150.md"</span>),  <span class="comment">// ABS on an unsigned value has no effect
+<a href=#264 id=264 data-nosnippet>264</a>        </span>E151,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E151.md"</span>),  <span class="comment">// Unary NOT with unsupported operand type
+<a href=#265 id=265 data-nosnippet>265</a>        </span>E152,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E152.md"</span>),  <span class="comment">// Unconnected CFC EN pin
+<a href=#266 id=266 data-nosnippet>266</a>        </span>E153,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E153.md"</span>),  <span class="comment">// CFC ENO cycle
+<a href=#267 id=267 data-nosnippet>267</a>        </span>E154,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E154.md"</span>),  <span class="comment">// Negated CFC reference assignment
+<a href=#268 id=268 data-nosnippet>268</a>        </span>E155,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E155.md"</span>),  <span class="comment">// Duplicate CFC return pin
+<a href=#269 id=269 data-nosnippet>269</a>        </span>E156,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E156.md"</span>),  <span class="comment">// Operator not defined for these operand types
+<a href=#270 id=270 data-nosnippet>270</a>        </span>E157,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E157.md"</span>),  <span class="comment">// Bare integer combined with a duration
+<a href=#271 id=271 data-nosnippet>271</a>        </span>E158,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E158.md"</span>),  <span class="comment">// CFC execution order 0
+<a href=#272 id=272 data-nosnippet>272</a>        </span>E159,   Info,       <span class="macro">include_str!</span>(<span class="string">"./error_codes/E159.md"</span>),  <span class="comment">// Follow-up to E126 naming the binding parameter or reference
+<a href=#273 id=273 data-nosnippet>273</a>        </span>E160,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E160.md"</span>),  <span class="comment">// Implicit conversion may change the sign
+<a href=#274 id=274 data-nosnippet>274</a>        </span>E161,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E161.md"</span>),  <span class="comment">// Operand converted to a type of the other sign
+<a href=#275 id=275 data-nosnippet>275</a>        </span>E162,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E162.md"</span>),  <span class="comment">// Implicit integer to float conversion may lose precision
+<a href=#276 id=276 data-nosnippet>276</a>        </span>E163,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E163.md"</span>),  <span class="comment">// Implicit float to integer conversion truncates
+<a href=#277 id=277 data-nosnippet>277</a>        </span>E164,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E164.md"</span>),  <span class="comment">// Implicit conversion between time or date and other types
+<a href=#278 id=278 data-nosnippet>278</a>        </span>E165,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E165.md"</span>),  <span class="comment">// Implicit conversion between BOOL and numbers
+<a href=#279 id=279 data-nosnippet>279</a>        </span>E166,   Warning,    <span class="macro">include_str!</span>(<span class="string">"./error_codes/E166.md"</span>),  <span class="comment">// Unexpected signature of FB_EXIT with bInCopyCode
+<a href=#280 id=280 data-nosnippet>280</a>        </span>E167,   Error,      <span class="macro">include_str!</span>(<span class="string">"./error_codes/E167.md"</span>),  <span class="comment">// __ISVALIDREF argument is not a REFERENCE TO variable
+<a href=#281 id=281 data-nosnippet>281</a>    </span>);
+<a href=#282 id=282 data-nosnippet>282</a>}
 <a href=#283 id=283 data-nosnippet>283</a>
-<a href=#284 id=284 data-nosnippet>284</a>    <span class="attr">#[test]
-<a href=#285 id=285 data-nosnippet>285</a>    </span><span class="kw">fn </span>deserialize_empty_json() {
-<a href=#286 id=286 data-nosnippet>286</a>        <span class="kw">let </span>error_config = <span class="string">"{}"</span>;
-<a href=#287 id=287 data-nosnippet>287</a>
-<a href=#288 id=288 data-nosnippet>288</a>        <span class="kw">let </span>DiagnosticsConfiguration(configuration) = serde_json::de::from_str(error_config).unwrap();
-<a href=#289 id=289 data-nosnippet>289</a>        <span class="macro">assert!</span>(configuration.is_empty());
-<a href=#290 id=290 data-nosnippet>290</a>    }
-<a href=#291 id=291 data-nosnippet>291</a>
-<a href=#292 id=292 data-nosnippet>292</a>    <span class="attr">#[test]
-<a href=#293 id=293 data-nosnippet>293</a>    </span><span class="kw">fn </span>deserialize_json() {
-<a href=#294 id=294 data-nosnippet>294</a>        <span class="kw">let </span>error_config = <span class="string">r#"{
-<a href=#295 id=295 data-nosnippet>295</a>            "error": ["E001", "E002"],
-<a href=#296 id=296 data-nosnippet>296</a>            "warning": ["E003", "E004"],
-<a href=#297 id=297 data-nosnippet>297</a>            "info": ["E005"],
-<a href=#298 id=298 data-nosnippet>298</a>            "ignore": ["E010"]
-<a href=#299 id=299 data-nosnippet>299</a>        }"#</span>;
+<a href=#284 id=284 data-nosnippet>284</a><span class="attr">#[cfg(test)]
+<a href=#285 id=285 data-nosnippet>285</a></span><span class="kw">mod </span>tests {
+<a href=#286 id=286 data-nosnippet>286</a>    <span class="kw">use crate</span>::{
+<a href=#287 id=287 data-nosnippet>287</a>        diagnostician::DiagnosticAssessor,
+<a href=#288 id=288 data-nosnippet>288</a>        diagnostics::{diagnostics_registry::DiagnosticsConfiguration, Diagnostic, Severity},
+<a href=#289 id=289 data-nosnippet>289</a>    };
+<a href=#290 id=290 data-nosnippet>290</a>
+<a href=#291 id=291 data-nosnippet>291</a>    <span class="kw">use </span><span class="kw">super</span>::DiagnosticsRegistry;
+<a href=#292 id=292 data-nosnippet>292</a>
+<a href=#293 id=293 data-nosnippet>293</a>    <span class="attr">#[test]
+<a href=#294 id=294 data-nosnippet>294</a>    </span><span class="kw">fn </span>deserialize_empty_json() {
+<a href=#295 id=295 data-nosnippet>295</a>        <span class="kw">let </span>error_config = <span class="string">"{}"</span>;
+<a href=#296 id=296 data-nosnippet>296</a>
+<a href=#297 id=297 data-nosnippet>297</a>        <span class="kw">let </span>DiagnosticsConfiguration(configuration) = serde_json::de::from_str(error_config).unwrap();
+<a href=#298 id=298 data-nosnippet>298</a>        <span class="macro">assert!</span>(configuration.is_empty());
+<a href=#299 id=299 data-nosnippet>299</a>    }
 <a href=#300 id=300 data-nosnippet>300</a>
-<a href=#301 id=301 data-nosnippet>301</a>        <span class="kw">let </span>DiagnosticsConfiguration(configuration) = serde_json::de::from_str(error_config).unwrap();
-<a href=#302 id=302 data-nosnippet>302</a>        <span class="macro">assert_eq!</span>(configuration.len(), <span class="number">4</span>);
-<a href=#303 id=303 data-nosnippet>303</a>        <span class="macro">assert_eq!</span>(configuration.get(<span class="kw-2">&amp;</span>Severity::Error).unwrap(), <span class="kw-2">&amp;</span>[<span class="string">"E001"</span>, <span class="string">"E002"</span>]);
-<a href=#304 id=304 data-nosnippet>304</a>        <span class="macro">assert_eq!</span>(configuration.get(<span class="kw-2">&amp;</span>Severity::Warning).unwrap(), <span class="kw-2">&amp;</span>[<span class="string">"E003"</span>, <span class="string">"E004"</span>]);
-<a href=#305 id=305 data-nosnippet>305</a>        <span class="macro">assert_eq!</span>(configuration.get(<span class="kw-2">&amp;</span>Severity::Info).unwrap(), <span class="kw-2">&amp;</span>[<span class="string">"E005"</span>]);
-<a href=#306 id=306 data-nosnippet>306</a>        <span class="macro">assert_eq!</span>(configuration.get(<span class="kw-2">&amp;</span>Severity::Ignore).unwrap(), <span class="kw-2">&amp;</span>[<span class="string">"E010"</span>]);
-<a href=#307 id=307 data-nosnippet>307</a>    }
-<a href=#308 id=308 data-nosnippet>308</a>
-<a href=#309 id=309 data-nosnippet>309</a>    <span class="attr">#[test]
-<a href=#310 id=310 data-nosnippet>310</a>    </span><span class="kw">fn </span>overridden_errors_are_assessed_correctly() {
-<a href=#311 id=311 data-nosnippet>311</a>        <span class="kw">let </span>error_config = <span class="string">r#"{
-<a href=#312 id=312 data-nosnippet>312</a>            "error": ["E090"],
-<a href=#313 id=313 data-nosnippet>313</a>            "warning": ["E001"],
-<a href=#314 id=314 data-nosnippet>314</a>            "info": ["E002"],
-<a href=#315 id=315 data-nosnippet>315</a>            "ignore": ["E003"]
-<a href=#316 id=316 data-nosnippet>316</a>        }"#</span>;
+<a href=#301 id=301 data-nosnippet>301</a>    <span class="attr">#[test]
+<a href=#302 id=302 data-nosnippet>302</a>    </span><span class="kw">fn </span>deserialize_json() {
+<a href=#303 id=303 data-nosnippet>303</a>        <span class="kw">let </span>error_config = <span class="string">r#"{
+<a href=#304 id=304 data-nosnippet>304</a>            "error": ["E001", "E002"],
+<a href=#305 id=305 data-nosnippet>305</a>            "warning": ["E003", "E004"],
+<a href=#306 id=306 data-nosnippet>306</a>            "info": ["E005"],
+<a href=#307 id=307 data-nosnippet>307</a>            "ignore": ["E010"]
+<a href=#308 id=308 data-nosnippet>308</a>        }"#</span>;
+<a href=#309 id=309 data-nosnippet>309</a>
+<a href=#310 id=310 data-nosnippet>310</a>        <span class="kw">let </span>DiagnosticsConfiguration(configuration) = serde_json::de::from_str(error_config).unwrap();
+<a href=#311 id=311 data-nosnippet>311</a>        <span class="macro">assert_eq!</span>(configuration.len(), <span class="number">4</span>);
+<a href=#312 id=312 data-nosnippet>312</a>        <span class="macro">assert_eq!</span>(configuration.get(<span class="kw-2">&amp;</span>Severity::Error).unwrap(), <span class="kw-2">&amp;</span>[<span class="string">"E001"</span>, <span class="string">"E002"</span>]);
+<a href=#313 id=313 data-nosnippet>313</a>        <span class="macro">assert_eq!</span>(configuration.get(<span class="kw-2">&amp;</span>Severity::Warning).unwrap(), <span class="kw-2">&amp;</span>[<span class="string">"E003"</span>, <span class="string">"E004"</span>]);
+<a href=#314 id=314 data-nosnippet>314</a>        <span class="macro">assert_eq!</span>(configuration.get(<span class="kw-2">&amp;</span>Severity::Info).unwrap(), <span class="kw-2">&amp;</span>[<span class="string">"E005"</span>]);
+<a href=#315 id=315 data-nosnippet>315</a>        <span class="macro">assert_eq!</span>(configuration.get(<span class="kw-2">&amp;</span>Severity::Ignore).unwrap(), <span class="kw-2">&amp;</span>[<span class="string">"E010"</span>]);
+<a href=#316 id=316 data-nosnippet>316</a>    }
 <a href=#317 id=317 data-nosnippet>317</a>
-<a href=#318 id=318 data-nosnippet>318</a>        <span class="kw">let </span>configuration = serde_json::de::from_str(error_config).unwrap();
-<a href=#319 id=319 data-nosnippet>319</a>        <span class="kw">let </span>diagnostics_registry = DiagnosticsRegistry::default().with_configuration(configuration);
-<a href=#320 id=320 data-nosnippet>320</a>
-<a href=#321 id=321 data-nosnippet>321</a>        <span class="kw">let </span>e090 = Diagnostic::new(<span class="string">"Warning-&gt;Error"</span>).with_error_code(<span class="string">"E090"</span>);
-<a href=#322 id=322 data-nosnippet>322</a>        <span class="kw">let </span>e001 = Diagnostic::new(<span class="string">"Error-&gt;Warning"</span>).with_error_code(<span class="string">"E001"</span>);
-<a href=#323 id=323 data-nosnippet>323</a>        <span class="kw">let </span>e002 = Diagnostic::new(<span class="string">"Error-&gt;Info"</span>).with_error_code(<span class="string">"E002"</span>);
-<a href=#324 id=324 data-nosnippet>324</a>        <span class="kw">let </span>e003 = Diagnostic::new(<span class="string">"Error-&gt;Ignore"</span>).with_error_code(<span class="string">"E003"</span>);
-<a href=#325 id=325 data-nosnippet>325</a>
-<a href=#326 id=326 data-nosnippet>326</a>        <span class="macro">assert_eq!</span>(diagnostics_registry.assess(<span class="kw-2">&amp;</span>e090), Severity::Error);
-<a href=#327 id=327 data-nosnippet>327</a>        <span class="macro">assert_eq!</span>(diagnostics_registry.assess(<span class="kw-2">&amp;</span>e001), Severity::Warning);
-<a href=#328 id=328 data-nosnippet>328</a>        <span class="macro">assert_eq!</span>(diagnostics_registry.assess(<span class="kw-2">&amp;</span>e002), Severity::Info);
-<a href=#329 id=329 data-nosnippet>329</a>        <span class="macro">assert_eq!</span>(diagnostics_registry.assess(<span class="kw-2">&amp;</span>e003), Severity::Ignore);
-<a href=#330 id=330 data-nosnippet>330</a>    }
-<a href=#331 id=331 data-nosnippet>331</a>}
+<a href=#318 id=318 data-nosnippet>318</a>    <span class="attr">#[test]
+<a href=#319 id=319 data-nosnippet>319</a>    </span><span class="kw">fn </span>overridden_errors_are_assessed_correctly() {
+<a href=#320 id=320 data-nosnippet>320</a>        <span class="kw">let </span>error_config = <span class="string">r#"{
+<a href=#321 id=321 data-nosnippet>321</a>            "error": ["E090"],
+<a href=#322 id=322 data-nosnippet>322</a>            "warning": ["E001"],
+<a href=#323 id=323 data-nosnippet>323</a>            "info": ["E002"],
+<a href=#324 id=324 data-nosnippet>324</a>            "ignore": ["E003"]
+<a href=#325 id=325 data-nosnippet>325</a>        }"#</span>;
+<a href=#326 id=326 data-nosnippet>326</a>
+<a href=#327 id=327 data-nosnippet>327</a>        <span class="kw">let </span>configuration = serde_json::de::from_str(error_config).unwrap();
+<a href=#328 id=328 data-nosnippet>328</a>        <span class="kw">let </span>diagnostics_registry = DiagnosticsRegistry::default().with_configuration(configuration);
+<a href=#329 id=329 data-nosnippet>329</a>
+<a href=#330 id=330 data-nosnippet>330</a>        <span class="kw">let </span>e090 = Diagnostic::new(<span class="string">"Warning-&gt;Error"</span>).with_error_code(<span class="string">"E090"</span>);
+<a href=#331 id=331 data-nosnippet>331</a>        <span class="kw">let </span>e001 = Diagnostic::new(<span class="string">"Error-&gt;Warning"</span>).with_error_code(<span class="string">"E001"</span>);
+<a href=#332 id=332 data-nosnippet>332</a>        <span class="kw">let </span>e002 = Diagnostic::new(<span class="string">"Error-&gt;Info"</span>).with_error_code(<span class="string">"E002"</span>);
+<a href=#333 id=333 data-nosnippet>333</a>        <span class="kw">let </span>e003 = Diagnostic::new(<span class="string">"Error-&gt;Ignore"</span>).with_error_code(<span class="string">"E003"</span>);
+<a href=#334 id=334 data-nosnippet>334</a>
+<a href=#335 id=335 data-nosnippet>335</a>        <span class="macro">assert_eq!</span>(diagnostics_registry.assess(<span class="kw-2">&amp;</span>e090), Severity::Error);
+<a href=#336 id=336 data-nosnippet>336</a>        <span class="macro">assert_eq!</span>(diagnostics_registry.assess(<span class="kw-2">&amp;</span>e001), Severity::Warning);
+<a href=#337 id=337 data-nosnippet>337</a>        <span class="macro">assert_eq!</span>(diagnostics_registry.assess(<span class="kw-2">&amp;</span>e002), Severity::Info);
+<a href=#338 id=338 data-nosnippet>338</a>        <span class="macro">assert_eq!</span>(diagnostics_registry.assess(<span class="kw-2">&amp;</span>e003), Severity::Ignore);
+<a href=#339 id=339 data-nosnippet>339</a>    }
+<a href=#340 id=340 data-nosnippet>340</a>
+<a href=#341 id=341 data-nosnippet>341</a>    <span class="attr">#[test]
+<a href=#342 id=342 data-nosnippet>342</a>    </span><span class="kw">fn </span>diagnostic_codes_are_sorted_ascending_within_categories() {
+<a href=#343 id=343 data-nosnippet>343</a>        <span class="kw">let </span>registry = DiagnosticsRegistry::default();
+<a href=#344 id=344 data-nosnippet>344</a>        <span class="kw">let </span>DiagnosticsConfiguration(config) = (<span class="kw-2">&amp;</span>registry).into();
+<a href=#345 id=345 data-nosnippet>345</a>
+<a href=#346 id=346 data-nosnippet>346</a>        <span class="kw">for </span>(severity, codes) <span class="kw">in </span><span class="kw-2">&amp;</span>config {
+<a href=#347 id=347 data-nosnippet>347</a>            <span class="macro">assert!</span>(!codes.is_empty(), <span class="string">"expected non-empty codes for {severity:?}"</span>);
+<a href=#348 id=348 data-nosnippet>348</a>            <span class="macro">assert!</span>(
+<a href=#349 id=349 data-nosnippet>349</a>                codes.windows(<span class="number">2</span>).all(|w| w[<span class="number">0</span>] &lt;= w[<span class="number">1</span>]),
+<a href=#350 id=350 data-nosnippet>350</a>                <span class="string">"codes in category {severity:?} are not sorted ascendingly: {codes:?}"
+<a href=#351 id=351 data-nosnippet>351</a>            </span>);
+<a href=#352 id=352 data-nosnippet>352</a>        }
+<a href=#353 id=353 data-nosnippet>353</a>
+<a href=#354 id=354 data-nosnippet>354</a>        <span class="macro">assert!</span>(config.contains_key(<span class="kw-2">&amp;</span>Severity::Warning));
+<a href=#355 id=355 data-nosnippet>355</a>        <span class="macro">assert!</span>(config.contains_key(<span class="kw-2">&amp;</span>Severity::Error));
+<a href=#356 id=356 data-nosnippet>356</a>        <span class="macro">assert!</span>(config.contains_key(<span class="kw-2">&amp;</span>Severity::Info));
+<a href=#357 id=357 data-nosnippet>357</a>        <span class="macro">assert!</span>(config.contains_key(<span class="kw-2">&amp;</span>Severity::Ignore));
+<a href=#358 id=358 data-nosnippet>358</a>    }
+<a href=#359 id=359 data-nosnippet>359</a>
+<a href=#360 id=360 data-nosnippet>360</a>    <span class="attr">#[test]
+<a href=#361 id=361 data-nosnippet>361</a>    </span><span class="kw">fn </span>diagnostic_configuration_is_pretty_printed() {
+<a href=#362 id=362 data-nosnippet>362</a>        <span class="kw">let </span>registry = DiagnosticsRegistry::default();
+<a href=#363 id=363 data-nosnippet>363</a>        <span class="kw">let </span>json = registry.get_diagnostic_configuration();
+<a href=#364 id=364 data-nosnippet>364</a>
+<a href=#365 id=365 data-nosnippet>365</a>        <span class="macro">assert!</span>(json.contains(<span class="string">'\n'</span>), <span class="string">"expected newlines in pretty-printed json"</span>);
+<a href=#366 id=366 data-nosnippet>366</a>        <span class="macro">assert!</span>(json.contains(<span class="string">"  "</span>), <span class="string">"expected indentations in pretty-printed json"</span>);
+<a href=#367 id=367 data-nosnippet>367</a>
+<a href=#368 id=368 data-nosnippet>368</a>        <span class="kw">let </span>parsed: serde_json::Value = serde_json::from_str(<span class="kw-2">&amp;</span>json).expect(<span class="string">"valid json"</span>);
+<a href=#369 id=369 data-nosnippet>369</a>        <span class="macro">assert!</span>(parsed.is_object());
+<a href=#370 id=370 data-nosnippet>370</a>    }
+<a href=#371 id=371 data-nosnippet>371</a>
+<a href=#372 id=372 data-nosnippet>372</a>    <span class="attr">#[test]
+<a href=#373 id=373 data-nosnippet>373</a>    </span><span class="kw">fn </span>repeated_configuration_export_is_deterministic() {
+<a href=#374 id=374 data-nosnippet>374</a>        <span class="kw">let </span>registry = DiagnosticsRegistry::default();
+<a href=#375 id=375 data-nosnippet>375</a>        <span class="kw">let </span>first = registry.get_diagnostic_configuration();
+<a href=#376 id=376 data-nosnippet>376</a>        <span class="kw">for _ in </span><span class="number">0</span>..<span class="number">10 </span>{
+<a href=#377 id=377 data-nosnippet>377</a>            <span class="kw">let </span>next = registry.get_diagnostic_configuration();
+<a href=#378 id=378 data-nosnippet>378</a>            <span class="macro">assert_eq!</span>(first, next);
+<a href=#379 id=379 data-nosnippet>379</a>        }
+<a href=#380 id=380 data-nosnippet>380</a>    }
+<a href=#381 id=381 data-nosnippet>381</a>
+<a href=#382 id=382 data-nosnippet>382</a>    <span class="attr">#[test]
+<a href=#383 id=383 data-nosnippet>383</a>    </span><span class="kw">fn </span>empty_category_and_empty_registry_handled_safely() {
+<a href=#384 id=384 data-nosnippet>384</a>        <span class="kw">let </span>empty_registry = DiagnosticsRegistry::new(rustc_hash::FxHashMap::default());
+<a href=#385 id=385 data-nosnippet>385</a>        <span class="kw">let </span>DiagnosticsConfiguration(empty_config) = (<span class="kw-2">&amp;</span>empty_registry).into();
+<a href=#386 id=386 data-nosnippet>386</a>        <span class="macro">assert!</span>(empty_config.is_empty());
+<a href=#387 id=387 data-nosnippet>387</a>
+<a href=#388 id=388 data-nosnippet>388</a>        <span class="kw">let </span>json = empty_registry.get_diagnostic_configuration();
+<a href=#389 id=389 data-nosnippet>389</a>        <span class="macro">assert_eq!</span>(json.trim(), <span class="string">"{}"</span>);
+<a href=#390 id=390 data-nosnippet>390</a>
+<a href=#391 id=391 data-nosnippet>391</a>        <span class="kw">let </span><span class="kw-2">mut </span>config_with_empty_category: DiagnosticsConfiguration =
+<a href=#392 id=392 data-nosnippet>392</a>            serde_json::de::from_str(<span class="string">r#"{"warning": [], "error": ["E002", "E001"]}"#</span>).unwrap();
+<a href=#393 id=393 data-nosnippet>393</a>        config_with_empty_category.sort();
+<a href=#394 id=394 data-nosnippet>394</a>
+<a href=#395 id=395 data-nosnippet>395</a>        <span class="kw">let </span>DiagnosticsConfiguration(map) = <span class="kw-2">&amp;</span>config_with_empty_category;
+<a href=#396 id=396 data-nosnippet>396</a>        <span class="macro">assert_eq!</span>(map.get(<span class="kw-2">&amp;</span>Severity::Warning).unwrap(), <span class="kw-2">&amp;</span>Vec::&lt;String&gt;::new());
+<a href=#397 id=397 data-nosnippet>397</a>        <span class="macro">assert_eq!</span>(map.get(<span class="kw-2">&amp;</span>Severity::Error).unwrap(), <span class="kw-2">&amp;</span><span class="macro">vec!</span>[<span class="string">"E001"</span>.to_string(), <span class="string">"E002"</span>.to_string()]);
+<a href=#398 id=398 data-nosnippet>398</a>
+<a href=#399 id=399 data-nosnippet>399</a>        <span class="kw">let </span>registry = DiagnosticsRegistry::default().with_configuration(config_with_empty_category);
+<a href=#400 id=400 data-nosnippet>400</a>        <span class="kw">let </span>DiagnosticsConfiguration(reexported) = (<span class="kw-2">&amp;</span>registry).into();
+<a href=#401 id=401 data-nosnippet>401</a>        <span class="kw">for </span>(severity, codes) <span class="kw">in </span><span class="kw-2">&amp;</span>reexported {
+<a href=#402 id=402 data-nosnippet>402</a>            <span class="macro">assert!</span>(
+<a href=#403 id=403 data-nosnippet>403</a>                codes.windows(<span class="number">2</span>).all(|w| w[<span class="number">0</span>] &lt;= w[<span class="number">1</span>]),
+<a href=#404 id=404 data-nosnippet>404</a>                <span class="string">"reexported codes for {severity:?} are not sorted: {codes:?}"
+<a href=#405 id=405 data-nosnippet>405</a>            </span>);
+<a href=#406 id=406 data-nosnippet>406</a>        }
+<a href=#407 id=407 data-nosnippet>407</a>    }
+<a href=#408 id=408 data-nosnippet>408</a>
+<a href=#409 id=409 data-nosnippet>409</a>    <span class="attr">#[test]
+<a href=#410 id=410 data-nosnippet>410</a>    </span><span class="kw">fn </span>diagnostic_entries_and_severities_preserved() {
+<a href=#411 id=411 data-nosnippet>411</a>        <span class="kw">use </span><span class="kw">super</span>::DIAGNOSTICS;
+<a href=#412 id=412 data-nosnippet>412</a>
+<a href=#413 id=413 data-nosnippet>413</a>        <span class="kw">let </span>registry = DiagnosticsRegistry::default();
+<a href=#414 id=414 data-nosnippet>414</a>        <span class="kw">let </span>DiagnosticsConfiguration(config) = (<span class="kw-2">&amp;</span>registry).into();
+<a href=#415 id=415 data-nosnippet>415</a>
+<a href=#416 id=416 data-nosnippet>416</a>        <span class="kw">let </span><span class="kw-2">mut </span>total_codes = <span class="number">0</span>;
+<a href=#417 id=417 data-nosnippet>417</a>        <span class="kw">for </span>(severity, codes) <span class="kw">in </span><span class="kw-2">&amp;</span>config {
+<a href=#418 id=418 data-nosnippet>418</a>            <span class="kw">for </span>code <span class="kw">in </span>codes {
+<a href=#419 id=419 data-nosnippet>419</a>                total_codes += <span class="number">1</span>;
+<a href=#420 id=420 data-nosnippet>420</a>                <span class="kw">let </span>entry = DIAGNOSTICS.get(code.as_str()).expect(<span class="string">"code exists in registry"</span>);
+<a href=#421 id=421 data-nosnippet>421</a>                <span class="macro">assert_eq!</span>(entry.severity, <span class="kw-2">*</span>severity, <span class="string">"code {code} severity changed"</span>);
+<a href=#422 id=422 data-nosnippet>422</a>            }
+<a href=#423 id=423 data-nosnippet>423</a>        }
+<a href=#424 id=424 data-nosnippet>424</a>        <span class="macro">assert_eq!</span>(total_codes, DIAGNOSTICS.len(), <span class="string">"total diagnostic count mismatch"</span>);
+<a href=#425 id=425 data-nosnippet>425</a>    }
+<a href=#426 id=426 data-nosnippet>426</a>}
 </code></pre></div></section></main></body></html>

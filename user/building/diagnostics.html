@@ -36,7 +36,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-317372e4.js";
+            window.path_to_searchindex_js = "../../searchindex-53f199ff.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-c6274ff5.js"></script>
@@ -214,8 +214,13 @@ Hint: You can use `plc explain &lt;ErrorCode&gt;` for more information
 </tbody>
 </table>
 </div>
-<p><code>plc config diagnostics</code> prints the severity of every code as JSON:</p>
-<pre><code class="language-json">{"ignore":["E132","E015"],"warning":["E096","E042", ...],"info":["E092", ...],"error":["E119", ...]}
+<p><code>plc config diagnostics</code> prints the severity of every code as indented JSON. The codes within each severity group are sorted in ascending order. For example, the default ignored codes appear as follows (the other groups are omitted):</p>
+<pre><code class="language-json">{
+  "ignore": [
+    "E015",
+    "E132"
+  ]
+}
 </code></pre>
 <h2 id="change-the-severity"><a class="header" href="#change-the-severity">Change the severity</a></h2>
 <p>Write the codes you want to move into a file, with the severity as the key:</p>
