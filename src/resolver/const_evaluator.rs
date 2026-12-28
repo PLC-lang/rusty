@@ -1190,7 +1190,7 @@ fn find_member_variable<'idx>(
 }
 
 /// Returns the type of the instance that `expression` names: a variable (`x`, or `.x` for a global variable), a
-/// member, an element of an array or the target of a pointer. An enum variant is no instance: `Error.Timeout`
+/// member, an element of an array or the target of a pointer (`x^` or `x[i]`). An enum variant is no instance: `Error.Timeout`
 /// names the type `Error`, also when another enum has a variant `Error`.
 fn find_instance_type<'idx>(
     expression: &AstNode,
@@ -1219,7 +1219,7 @@ fn find_instance_type<'idx>(
             index.find_member(container.get_name(), name.get_flat_reference_name()?)?.get_type_name()
         }
         (ReferenceAccess::Index(_), Some(base)) => {
-            find_instance_type(base, scope, index)?.get_inner_array_type_name()?
+            find_instance_type(base, scope, index)?.get_indexed_type_name()?
         }
         (ReferenceAccess::Deref, Some(base)) => {
             find_instance_type(base, scope, index)?.get_inner_pointer_type_name()?

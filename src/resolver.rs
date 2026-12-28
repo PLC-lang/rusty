@@ -2575,7 +2575,8 @@ impl<'i> TypeAnnotator<'i> {
                 if let Some(inner_type) = self
                     .index
                     .find_effective_type_info(base.as_str())
-                    .and_then(|t| t.get_inner_array_type_name())
+                    .or_else(|| self.annotation_map.new_index.find_effective_type_info(base.as_str()))
+                    .and_then(|t| t.get_indexed_type_name())
                     .and_then(|it| self.index.find_effective_type_by_name(it).map(|it| it.get_name()))
                 {
                     self.annotate(stmt, StatementAnnotation::value(inner_type))

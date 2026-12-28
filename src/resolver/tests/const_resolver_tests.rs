@@ -745,6 +745,7 @@ fn constant_of_an_instance_is_read_through_a_global_reference_an_index_and_a_poi
             of_global : DINT := .instance.LIMIT;
             of_element : DINT := instances[0].LIMIT;
             of_pointer : DINT := fb_pointer^.LIMIT;
+            of_pointer_element : DINT := fb_pointer[0].LIMIT;
         END_VAR
 
         FUNCTION user : DINT
@@ -767,6 +768,7 @@ fn constant_of_an_instance_is_read_through_a_global_reference_an_index_and_a_poi
     assert_eq!(Some(1), value("of_global"));
     assert_eq!(Some(1), value("of_element"));
     assert_eq!(Some(1), value("of_pointer"));
+    assert_eq!(Some(1), value("of_pointer_element"));
     let of_in_out = find_member_value(&index, "user", "of_in_out");
     assert_eq!(Some(1), of_in_out.and_then(AstNode::get_literal_integer_value));
 }

@@ -297,8 +297,8 @@ impl<'a> PolymorphicCallLowerer<'a> {
             // Dealing with `MyFbRef^.foo()`
             (ReferenceAccess::Member(_), Some(base)) => self.is_polymorphic_call_candidate(base),
 
-            // Dealing with `MyFbRef^()`
-            (ReferenceAccess::Deref, Some(base)) => {
+            // Dealing with `MyFbRef^()` or `MyFbRef[i]()`; the element of an array is no pointer target
+            (ReferenceAccess::Deref | ReferenceAccess::Index(_), Some(base)) => {
                 if self.annotations.get(operator).is_some_and(StatementAnnotation::is_fnptr) {
                     return false;
                 };

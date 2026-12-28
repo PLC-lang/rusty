@@ -49,6 +49,76 @@ fn array_access_validation() {
 }
 
 #[test]
+fn pointer_index_access_validation() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION_BLOCK fb
+            METHOD foo
+            END_METHOD
+        END_FUNCTION_BLOCK
+
+        FUNCTION main
+        VAR
+            p : POINTER TO BYTE;
+            typed : REF_TO DINT;
+            method_pointer : __FPOINTER fb.foo;
+            index : INT;
+            text : STRING;
+            ratio : REAL;
+            flag : BYTE;
+            value : DINT;
+        END_VAR
+
+            // valid
+            flag := p[0];
+            p[-1] := flag;
+            p[index + 1] := flag;
+            value := typed[index];
+
+            // invalid
+            flag := p[1, 2]; // one dimension only
+            flag := p[ratio]; // invalid type for the index
+            text := typed[0]; // the element has the type of the target
+            value[1]; // not a pointer
+            method_pointer[1]; // a function is no element
+        END_FUNCTION
+        ",
+    );
+
+    assert_snapshot!(&diagnostics, @r"
+    error[E045]: Expected array access with 1 dimensions, found 2
+       ┌─ <internal>:26:23
+       │
+    26 │             flag := p[1, 2]; // one dimension only
+       │                       ^^^^ Expected array access with 1 dimensions, found 2
+
+    error[E059]: Invalid type REAL for array access. Only variables of Integer types are allowed to access an array
+       ┌─ <internal>:27:23
+       │
+    27 │             flag := p[ratio]; // invalid type for the index
+       │                       ^^^^^ Invalid type REAL for array access. Only variables of Integer types are allowed to access an array
+
+    error[E037]: Invalid assignment: cannot assign 'DINT' to 'STRING'
+       ┌─ <internal>:28:13
+       │
+    28 │             text := typed[0]; // the element has the type of the target
+       │             ^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign 'DINT' to 'STRING'
+
+    error[E059]: Invalid type DINT for array access. Only variables of Array or Pointer types are allowed
+       ┌─ <internal>:29:19
+       │
+    29 │             value[1]; // not a pointer
+       │                   ^ Invalid type DINT for array access. Only variables of Array or Pointer types are allowed
+
+    error[E059]: Invalid type __main_method_pointer for array access. Only variables of Array or Pointer types are allowed
+       ┌─ <internal>:30:28
+       │
+    30 │             method_pointer[1]; // a function is no element
+       │                            ^ Invalid type __main_method_pointer for array access. Only variables of Array or Pointer types are allowed
+    ");
+}
+
+#[test]
 fn array_initialization_validation() {
     let diagnostics = parse_and_validate_buffered(
         "

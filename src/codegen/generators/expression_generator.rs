@@ -39,7 +39,7 @@ use crate::{
     resolver::{AnnotationMap, AstAnnotations, StatementAnnotation},
     typesystem::{
         self, DataType, DataTypeInformation, DataTypeInformationProvider, Dimension, StringEncoding, VarArgs,
-        DEFAULT_STRING_LEN, DINT_TYPE,
+        DEFAULT_STRING_LEN, DINT_TYPE, LINT_TYPE,
     },
 };
 
@@ -3422,6 +3422,29 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
                         self.llvm_index.get_associated_type(datatype.get_name()).unwrap()
                     };
                     Ok(ExpressionValue::LValue(value, pointee))
+                } else if self
+                    .annotations
+                    .get_type_or_void(base, self.index)
+                    .get_type_information()
+                    .is_indexable_pointer()
+                {
+                    let pointer = self.generate_pointer_target(base)?;
+                    let index = cast_if_needed!(
+                        self,
+                        self.index.get_type(LINT_TYPE)?,
+                        self.get_type_hint_for(array_idx)?,
+                        self.generate_expression(array_idx)?,
+                        None
+                    )?
+                    .into_int_value();
+
+                    let pointee = {
+                        let datatype = self.annotations.get_type(original_expression, self.index).unwrap();
+                        self.llvm_index.get_associated_type(datatype.get_name()).unwrap()
+                    };
+                    let value = self.llvm.load_array_element(pointee, pointer, &[index], "tmpVar")?;
+
+                    Ok(ExpressionValue::LValue(value, pointee))
                 } else {
                     // normal array expression
                     let value = self.generate_element_pointer_for_array(base, array_idx)?;
@@ -3465,26 +3488,7 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
 
             // `base^`
             (ReferenceAccess::Deref, Some(base)) => {
-                let base_value = self.generate_expression_value(base)?;
-
-                // The dereference target is the pointer to load through. For a variable
-                // holding a pointer (LValue), the variable's slot holds the pointer and we
-                // need one load to extract it. For an RValue (e.g. `REF(x)` or a call that
-                // returns a pointer), the value is already the pointer — loading again
-                // would treat the pointee's bytes as a pointer and segfault.
-                let pointer = match base_value {
-                    ExpressionValue::LValue(addr, _) => self
-                        .llvm
-                        .load_pointer(
-                            // See note below: `load_pointer` is called with `ptr` here because
-                            // we immediately call `into_pointer_value` on the result.
-                            self.llvm.context.ptr_type(AddressSpace::from(ADDRESS_SPACE_GENERIC)).into(),
-                            &addr,
-                            "deref",
-                        )?
-                        .into_pointer_value(),
-                    ExpressionValue::RValue(value) => value.into_pointer_value(),
-                };
+                let pointer = self.generate_pointer_target(base)?;
 
                 let pointee = {
                     let datatype = self.annotations.get_type(original_expression, self.index).unwrap();
@@ -3508,6 +3512,23 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
                 original_expression,
             ).into())
         }
+    }
+
+    /// Generates the address that the pointer `base` holds, i.e. the target of `base^` and `base[0]`.
+    ///
+    /// For a variable holding a pointer (LValue), the variable's slot holds the pointer and we need one
+    /// load to extract it. For an RValue (e.g. `REF(x)` or a call that returns a pointer), the value is
+    /// already the pointer; loading again would treat the pointee's bytes as a pointer and segfault.
+    fn generate_pointer_target(&self, base: &AstNode) -> Result<PointerValue<'ink>, CodegenError> {
+        let pointer = match self.generate_expression_value(base)? {
+            ExpressionValue::LValue(address, _) => {
+                let pointer_type = self.llvm.context.ptr_type(AddressSpace::from(ADDRESS_SPACE_GENERIC));
+                self.llvm.load_pointer(pointer_type.into(), &address, "deref")?
+            }
+            ExpressionValue::RValue(value) => value,
+        };
+
+        Ok(pointer.into_pointer_value())
     }
 
     /// generates a direct-access expression like `x.%B4`

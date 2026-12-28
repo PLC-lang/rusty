@@ -232,6 +232,44 @@ fn pointer_arithmetics() {
 }
 
 #[test]
+fn pointer_index_access_steps_by_the_element_type() {
+    let result = codegen(
+        "
+        FUNCTION main
+        VAR
+            p : POINTER TO DINT;
+            i : UINT;
+        END_VAR
+            p[i] := p[-1];
+        END_FUNCTION
+        ",
+    );
+    filtered_assert_snapshot!(result, @r#"
+    ; ModuleID = '<internal>'
+    source_filename = "<internal>"
+    target datalayout = "[filtered]"
+    target triple = "[filtered]"
+
+    define void @main() {
+    entry:
+      %p = alloca ptr, align [filtered]
+      %i = alloca i16, align [filtered]
+      store ptr null, ptr %p, align [filtered]
+      store i16 0, ptr %i, align [filtered]
+      %deref = load ptr, ptr %p, align [filtered]
+      %load_i = load i16, ptr %i, align [filtered]
+      %0 = zext i16 %load_i to i64
+      %tmpVar = getelementptr inbounds i32, ptr %deref, i64 %0
+      %deref1 = load ptr, ptr %p, align [filtered]
+      %tmpVar2 = getelementptr inbounds i32, ptr %deref1, i64 -1
+      %load_tmpVar = load i32, ptr %tmpVar2, align [filtered]
+      store i32 %load_tmpVar, ptr %tmpVar, align [filtered]
+      ret void
+    }
+    "#);
+}
+
+#[test]
 fn pointer_arithmetics_function_call() {
     // codegen should be successful for binary expression for pointer<->int / int<->pointer / pointer<->pointer
     let result = codegen(
