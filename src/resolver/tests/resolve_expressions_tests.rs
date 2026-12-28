@@ -15,27 +15,17 @@ use plc_source::source_location::SourceLocation;
 use pretty_assertions::assert_eq;
 
 use crate::{
-    index::{ArgumentType, Index, VariableType},
-    resolver::{AnnotationMap, AnnotationMapImpl, StatementAnnotation, TypeAnnotator},
-    test_utils::tests::{annotate_with_ids, index_with_ids},
+    assert_type_and_hint,
+    index::{test_utils::index_with_ids, ArgumentType, Index, VariableType},
+    resolver::{
+        test_utils::annotate_with_ids, AnnotationMap, AnnotationMapImpl, StatementAnnotation, TypeAnnotator,
+    },
     typesystem::{
         DataTypeInformation, Dimension, TypeSize, BOOL_TYPE, BYTE_TYPE, DINT_TYPE, DWORD_TYPE, INT_TYPE,
         LINT_TYPE, LREAL_TYPE, REAL_TYPE, SINT_TYPE, UDINT_TYPE, UINT_TYPE, USINT_TYPE, VOID_TYPE, WORD_TYPE,
     },
 };
 
-#[macro_export]
-macro_rules! assert_type_and_hint {
-    ($annotations:expr, $index:expr, $stmt:expr, $expected_type:expr, $expected_type_hint:expr) => {
-        assert_eq!(
-            (
-                $crate::resolver::AnnotationMap::get_type($annotations, $stmt, $index),
-                $crate::resolver::AnnotationMap::get_type_hint($annotations, $stmt, $index),
-            ),
-            ($index.get_type($expected_type).ok(), $expected_type_hint.and_then(|n| $index.get_type(n).ok()))
-        );
-    };
-}
 #[test]
 fn binary_expressions_resolves_types() {
     let id_provider = IdProvider::default();

@@ -1,4 +1,4 @@
-use crate::test_utils::tests::{parse_and_validate, parse_and_validate_buffered};
+use crate::validation::test_utils::{parse_and_validate, parse_and_validate_buffered};
 
 #[test]
 fn pointer_to_ignores_type_checks_in_initializer() {

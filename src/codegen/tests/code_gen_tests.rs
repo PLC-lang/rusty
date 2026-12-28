@@ -1,6 +1,6 @@
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
 
-use crate::test_utils::tests::{codegen, generate_with_empty_program};
+use crate::codegen::test_utils::{codegen, generate_with_empty_program};
 use plc_util::filtered_assert_snapshot;
 
 #[test]

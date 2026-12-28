@@ -10,7 +10,7 @@
 //! snapshot, which surfaces the input/output gap. When the change ships, the
 //! implementer reviews and accepts the produced snapshots in one pass.
 
-use crate::test_utils::tests::parse_and_validate_buffered;
+use crate::validation::test_utils::parse_and_validate_buffered;
 use insta::assert_snapshot;
 
 #[test]

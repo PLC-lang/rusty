@@ -80,7 +80,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use crate::helper::reads_constant_of_pou;
+use crate::expressions::reads_constant_of_pou;
 use plc::index::Index;
 use plc_ast::{
     ast::{
@@ -431,7 +431,7 @@ fn try_lower_array_assignment(
 /// that cannot be evaluated at compile time, such as function calls or struct
 /// literal initializers `(a := 1, b := 2)`.
 fn contains_non_constant_expression(node: &AstNode) -> bool {
-    !crate::helper::is_const_expression(node, None, None)
+    !crate::expressions::is_const_expression(node, None, None)
 }
 
 /// Determines the type name of the LHS of an assignment by consulting the index.

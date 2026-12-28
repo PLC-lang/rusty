@@ -1,5 +1,5 @@
 mod edgecases {
-    use crate::test_utils::tests::parse_and_validate_buffered;
+    use crate::validation::test_utils::parse_and_validate_buffered;
 
     #[test]
     fn pointers_should_not_be_considered_as_cycle() {
@@ -104,7 +104,7 @@ mod edgecases {
 mod structs {
     use insta::assert_snapshot;
 
-    use crate::test_utils::tests::parse_and_validate_buffered;
+    use crate::validation::test_utils::parse_and_validate_buffered;
 
     #[test]
     fn one_cycle_abca() {
@@ -307,7 +307,7 @@ mod structs {
 mod arrays {
     use insta::assert_snapshot;
 
-    use crate::test_utils::tests::parse_and_validate_buffered;
+    use crate::validation::test_utils::parse_and_validate_buffered;
 
     #[test]
     fn two_cycles_aa_and_aba() {
@@ -502,7 +502,7 @@ mod arrays {
 mod functionblocks {
     use insta::assert_snapshot;
 
-    use crate::test_utils::tests::parse_and_validate_buffered;
+    use crate::validation::test_utils::parse_and_validate_buffered;
 
     #[test]
     fn one_cycle_aba_var() {
@@ -655,7 +655,7 @@ mod functionblocks {
 mod mixed_structs_and_functionblocks {
     use insta::assert_snapshot;
 
-    use crate::test_utils::tests::parse_and_validate_buffered;
+    use crate::validation::test_utils::parse_and_validate_buffered;
 
     #[test]
     fn one_cycle_aba_output() {
@@ -747,7 +747,7 @@ mod mixed_structs_and_functionblocks {
 }
 
 mod enums {
-    use crate::test_utils::tests::parse_and_validate_buffered;
+    use crate::validation::test_utils::parse_and_validate_buffered;
 
     #[test]
     fn enums_are_not_considered_for_duplicate_checks() {
@@ -767,7 +767,7 @@ mod enums {
 }
 
 mod type_aliases {
-    use crate::test_utils::tests::parse_and_validate_buffered;
+    use crate::validation::test_utils::parse_and_validate_buffered;
 
     #[test]
     fn recursive_type_aliases_aba() {

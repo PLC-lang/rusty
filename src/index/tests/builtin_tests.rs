@@ -2,7 +2,7 @@ use std::path::Path;
 
 use plc_ast::provider::IdProvider;
 
-use crate::{builtins, test_utils::tests::index};
+use crate::{builtins, index::test_utils::index};
 
 #[test]
 fn builtin_functions_added_to_index() {

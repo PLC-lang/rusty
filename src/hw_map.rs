@@ -235,7 +235,7 @@ fn render_address(direction: HardwareAccessType, access: DirectAccessType, addre
 #[cfg(test)]
 mod tests {
     use super::{collect_hw_map, serialize_hw_map};
-    use crate::{test_utils::tests::index, ConfigFormat};
+    use crate::{index::test_utils::index, ConfigFormat};
 
     #[test]
     fn direct_global_binding() {

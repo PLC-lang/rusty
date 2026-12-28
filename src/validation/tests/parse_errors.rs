@@ -1,0 +1,8 @@
+mod class_parser_tests;
+mod function_parser_tests;
+mod interface_parser_tests;
+mod parse_error_classes_tests;
+mod parse_error_containers_tests;
+mod parse_error_literals_tests;
+mod parse_error_messages_test;
+mod parse_error_reserved_keywords_tests;

@@ -1,6 +1,6 @@
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
 
-use crate::test_utils::tests::codegen;
+use crate::codegen::test_utils::codegen;
 use plc_util::filtered_assert_snapshot;
 //Same size operations remain the same
 // Different types smaller than int converted to int (expanded according to sign)

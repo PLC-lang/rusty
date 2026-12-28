@@ -1,6 +1,6 @@
 use plc_ast::ast::{LinkageType, PouType};
 
-use crate::test_utils::tests::parse;
+use crate::parser::test_utils::parse;
 
 #[test]
 fn simple_foo_program_can_be_parsed() {

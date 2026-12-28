@@ -1,4 +1,4 @@
-use crate::{diagnostics::Diagnostic, test_utils::tests::codegen_without_unwrap};
+use crate::{codegen::test_utils::codegen_without_unwrap, diagnostics::Diagnostic};
 use pretty_assertions::assert_eq;
 
 /*

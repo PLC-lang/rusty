@@ -1,7 +1,7 @@
 use insta::assert_debug_snapshot;
 use plc_ast::ast::{GenericBinding, TypeNature};
 
-use crate::test_utils::tests::parse;
+use crate::parser::test_utils::parse;
 
 #[test]
 fn generic_markers_on_pou_added() {

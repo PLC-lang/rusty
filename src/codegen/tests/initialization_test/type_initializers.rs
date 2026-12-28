@@ -1,9 +1,7 @@
 use plc_util::filtered_assert_snapshot;
 
 use crate::{
-    test_utils::tests::{
-        codegen, codegen_debug_without_unwrap, codegen_without_unwrap, parse_and_validate_buffered,
-    },
+    codegen::test_utils::{codegen, codegen_debug_without_unwrap, codegen_without_unwrap},
     DebugLevel,
 };
 
@@ -536,52 +534,6 @@ fn partly_uninitialized_const_struct_will_get_default_values() {
     );
 
     filtered_assert_snapshot!(result.unwrap());
-}
-
-#[test]
-fn partly_uninitialized_const_struct_will_not_report_errors() {
-    let diagnostics = parse_and_validate_buffered(
-        r#"
-            TYPE MyOtherDINT : DINT := 2 ; END_TYPE
-            TYPE MyDINT      : MyOtherDINT; END_TYPE
-
-            TYPE Point: STRUCT
-              x: DINT;
-              y: MyDINT;
-              z: DINT := 3;
-            END_STRUCT
-            END_TYPE
-
-            VAR_GLOBAL CONSTANT
-                x : Point := (x := 1);
-                empty: Point;
-            END_VAR
-        "#,
-    );
-    assert!(diagnostics.is_empty())
-}
-
-#[test]
-fn enums_with_inline_initializer_do_not_report_errors() {
-    let diagnostics = parse_and_validate_buffered(
-        r#"
-        VAR_GLOBAL
-              x : (red, yellow, green) := red;
-        END_VAR
-
-        FUNCTION main : DINT
-            VAR
-                y : (redy := 1, yellowy := 2, greeny := 3) := greeny;
-            END_VAR
-            VAR
-                var1 : (x1 := 1, x2 := 2, x3 := 3) := x1;
-                // or
-                var2 : (x5, x6, x7) := x7;
-            END_VAR
-        END_FUNCTION
-        "#,
-    );
-    assert!(diagnostics.is_empty())
 }
 
 #[test]

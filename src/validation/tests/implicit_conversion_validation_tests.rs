@@ -1,6 +1,8 @@
 use insta::assert_snapshot;
 
-use crate::test_utils::tests::{parse_and_validate_buffered, DATE_TIME_ARITHMETIC_FUNCTIONS};
+use crate::{
+    index::test_utils::DATE_TIME_ARITHMETIC_FUNCTIONS, validation::test_utils::parse_and_validate_buffered,
+};
 
 const ALL_TYPES: [&str; 20] = [
     "SINT", "INT", "DINT", "LINT", "USINT", "UINT", "UDINT", "ULINT", "BYTE", "WORD", "DWORD", "LWORD",

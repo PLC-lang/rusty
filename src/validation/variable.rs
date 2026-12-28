@@ -708,7 +708,7 @@ fn validate_reference_to_declaration<T: AnnotationMap>(
 mod variable_validator_tests {
     use insta::assert_snapshot;
 
-    use crate::test_utils::tests::parse_and_validate_buffered;
+    use crate::validation::test_utils::parse_and_validate_buffered;
 
     #[test]
     fn validate_empty_struct_declaration() {

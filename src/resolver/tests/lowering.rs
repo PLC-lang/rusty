@@ -4,8 +4,8 @@ use insta::assert_debug_snapshot;
 use plc_ast::provider::IdProvider;
 
 use crate::{
-    resolver::AnnotationMap,
-    test_utils::tests::{annotate_with_ids, index_with_ids},
+    index::test_utils::index_with_ids,
+    resolver::{test_utils::annotate_with_ids, AnnotationMap},
 };
 
 #[test]

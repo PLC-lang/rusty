@@ -11,6 +11,7 @@ mod generic_validation_tests;
 mod implicit_conversion_validation_tests;
 mod literals_validation_tests;
 mod naming_validation_test;
+mod parse_errors;
 mod pointer_validation_tests;
 mod recursive_validation_tests;
 mod reference_resolve_tests;

@@ -50,6 +50,8 @@ mod llvm_index;
 mod llvm_typesystem;
 pub mod options;
 #[cfg(test)]
+pub mod test_utils;
+#[cfg(test)]
 mod tests;
 
 /// A wrapper around the LLVM context to allow passing it without exposing the inkwell dependencies

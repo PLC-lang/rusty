@@ -1,4 +1,4 @@
-use crate::test_utils::tests::codegen;
+use crate::codegen::test_utils::codegen;
 use plc_util::filtered_assert_snapshot_with_alignments;
 
 // Tests for aligment of datatypes on x86_64 and aarch64

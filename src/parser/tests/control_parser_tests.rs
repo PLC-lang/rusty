@@ -1,5 +1,5 @@
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
-use crate::test_utils::tests::parse;
+use crate::parser::test_utils::parse;
 use insta::assert_debug_snapshot;
 use plc_ast::{
     ast::AstStatement,

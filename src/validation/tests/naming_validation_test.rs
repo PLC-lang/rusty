@@ -1,4 +1,4 @@
-use crate::test_utils::tests::parse_and_validate_buffered;
+use crate::validation::test_utils::parse_and_validate_buffered;
 use insta::assert_snapshot;
 
 macro_rules! assert_with_type_name {

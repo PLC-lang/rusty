@@ -1,4 +1,6 @@
-use crate::test_utils::tests::{parse_and_validate_buffered, DATE_TIME_ARITHMETIC_FUNCTIONS};
+use crate::{
+    index::test_utils::DATE_TIME_ARITHMETIC_FUNCTIONS, validation::test_utils::parse_and_validate_buffered,
+};
 use insta::assert_snapshot;
 
 fn validate_with_standard_functions(body: &str) -> String {

@@ -163,7 +163,7 @@ pub fn generate_hardware_configuration(
 mod tests {
     use crate::{
         hardware_binding::{collect_hardware_configuration, generate_hardware_configuration},
-        test_utils::tests::index,
+        index::test_utils::index,
         ConfigFormat,
     };
 

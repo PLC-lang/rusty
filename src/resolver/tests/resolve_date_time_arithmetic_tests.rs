@@ -6,9 +6,11 @@ use plc_ast::{
 };
 
 use crate::{
-    index::Index,
-    resolver::{AnnotationMap, AnnotationMapImpl, StatementAnnotation},
-    test_utils::tests::{annotate_with_ids, index_with_ids, DATE_TIME_ARITHMETIC_FUNCTIONS},
+    index::{
+        test_utils::{index_with_ids, DATE_TIME_ARITHMETIC_FUNCTIONS},
+        Index,
+    },
+    resolver::{test_utils::annotate_with_ids, AnnotationMap, AnnotationMapImpl, StatementAnnotation},
 };
 
 fn annotate(body: &str) -> (CompilationUnit, Index, AnnotationMapImpl) {

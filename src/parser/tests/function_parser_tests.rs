@@ -1,5 +1,5 @@
-use crate::test_utils::tests::{parse, parse_and_validate_buffered, parse_buffered};
-use insta::{assert_debug_snapshot, assert_snapshot};
+use crate::parser::test_utils::{parse, parse_buffered};
+use insta::assert_debug_snapshot;
 use plc_ast::ast::PouType;
 use plc_diagnostics::diagnostics::Diagnostic;
 use pretty_assertions::assert_eq;
@@ -402,27 +402,6 @@ fn function_type_struct_return_supported() {
     let (_parse_result, diagnostics) = parse(function);
     //THEN there shouldn't be any diagnostics -> valid return type
     assert_eq!(diagnostics, vec![]);
-}
-
-// unsupported return types
-#[test]
-fn function_inline_enum_return_unsupported() {
-    // GIVEN FUNCTION returning an inline ENUM
-    let function = "FUNCTION foo : (green, yellow, red) VAR_INPUT END_VAR END_FUNCTION";
-    // WHEN parsing is done
-    let diagnostics = parse_and_validate_buffered(function);
-    // THEN there should be one diagnostic -> unsupported return type
-    assert_snapshot!(diagnostics);
-}
-
-#[test]
-fn function_inline_struct_return_unsupported() {
-    // GIVEN FUNCTION returning an inline STRUCT
-    let function = "FUNCTION foo : STRUCT x : INT; y : INT; END_STRUCT VAR_INPUT END_VAR END_FUNCTION";
-    // WHEN parsing is done
-    let diagnostics = parse_and_validate_buffered(function);
-    // THEN there should be one diagnostic -> unsupported return type
-    assert_snapshot!(diagnostics);
 }
 
 #[test]

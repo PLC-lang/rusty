@@ -1,6 +1,6 @@
 use plc_util::filtered_assert_snapshot;
 
-use crate::test_utils::tests::codegen;
+use crate::codegen::test_utils::codegen;
 
 #[test]
 fn aliased_address_in_global_generated() {

@@ -1,8 +1,4 @@
-use crate::{
-    parser::tests::{empty_stmt, ref_to},
-    test_utils::tests::parse,
-    typesystem::DINT_TYPE,
-};
+use crate::parser::test_utils::{empty_stmt, parse, ref_to};
 use insta::assert_snapshot;
 use plc_ast::ast::{AstFactory, DataType, DataTypeDeclaration, Variable};
 use plc_source::source_location::SourceLocation;
@@ -131,7 +127,7 @@ fn inline_enum_declaration_can_be_parsed() {
         data_type_declaration: DataTypeDeclaration::Definition {
             data_type: Box::new(DataType::EnumType {
                 name: None,
-                numeric_type: DINT_TYPE.to_string(),
+                numeric_type: "DINT".to_string(),
                 elements: AstFactory::create_expression_list(
                     vec![ref_to("red"), ref_to("yellow"), ref_to("green")],
                     SourceLocation::internal(),

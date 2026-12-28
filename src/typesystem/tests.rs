@@ -2,8 +2,7 @@ use plc_ast::ast::{Operator, TypeNature};
 use plc_source::source_location::SourceLocation;
 
 use crate::{
-    index::Index,
-    test_utils::tests::index,
+    index::{test_utils::index, Index},
     typesystem::{
         self, get_equals_function_name_for, get_negated_type, Dimension, BOOL_TYPE, BYTE_TYPE, CHAR_TYPE,
         DATE_AND_TIME_TYPE, DATE_TYPE, DINT_TYPE, DWORD_TYPE, INT_TYPE, LINT_TYPE, LREAL_TYPE, LWORD_TYPE,

@@ -1,7 +1,7 @@
 use plc_ast::ast::{GenericBinding, TypeNature};
 use pretty_assertions::assert_eq;
 
-use crate::{index::PouIndexEntry, test_utils::tests::index};
+use crate::index::{test_utils::index, PouIndexEntry};
 
 #[test]
 fn generics_saved_in_index() {

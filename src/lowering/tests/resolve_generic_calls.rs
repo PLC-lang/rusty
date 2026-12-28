@@ -6,11 +6,9 @@ use plc_ast::{
 
 use crate::{
     assert_type_and_hint,
-    resolver::{AnnotationMap, StatementAnnotation},
-    test_utils::tests::{
-        annotate_and_lower_in_place, annotate_and_lower_with_ids, annotate_with_ids, index_and_lower,
-        index_with_ids,
-    },
+    index::test_utils::index_with_ids,
+    lowering::test_utils::{annotate_and_lower_in_place, annotate_and_lower_with_ids, index_and_lower},
+    resolver::{test_utils::annotate_with_ids, AnnotationMap, StatementAnnotation},
     typesystem::{
         DataTypeInformation, BOOL_TYPE, DINT_TYPE, INT_TYPE, LREAL_TYPE, LWORD_TYPE, REAL_TYPE, SINT_TYPE,
         STRING_TYPE, WSTRING_TYPE,
@@ -991,7 +989,7 @@ fn generic_string_functions_are_annotated_correctly() {
 
     let mut functions = vec![];
     let mut values = vec![];
-    annotations.type_map.iter().map(|(_, v)| v).for_each(|v| match v {
+    annotations.annotations().for_each(|v| match v {
         StatementAnnotation::Function { .. } => functions.push(v),
         StatementAnnotation::Value { resulting_type: res_type } => values.push(res_type),
         _ => (),
@@ -1118,7 +1116,7 @@ fn generic_string_functions_with_non_default_length_are_annotated_correctly() {
 
     let mut functions = vec![];
     let mut values = vec![];
-    annotations.type_map.iter().map(|(_, v)| v).for_each(|v| match v {
+    annotations.annotations().for_each(|v| match v {
         StatementAnnotation::Function { .. } => functions.push(v),
         StatementAnnotation::Value { resulting_type: res_type } => values.push(res_type),
         _ => (),
@@ -1158,7 +1156,7 @@ fn generic_return_type_name_resolved_correctly() {
 
     let mut functions = vec![];
     let mut values = vec![];
-    annotations.type_map.iter().map(|(_, v)| v).for_each(|v| match v {
+    annotations.annotations().for_each(|v| match v {
         StatementAnnotation::Function { .. } => functions.push(v),
         StatementAnnotation::Value { resulting_type: res_type } => values.push(res_type),
         _ => (),

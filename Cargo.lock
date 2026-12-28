@@ -1165,10 +1165,10 @@ dependencies = [
  "plc_index",
  "plc_lexer",
  "plc_linker",
+ "plc_literals",
  "plc_llvm",
  "plc_lowering",
  "plc_options",
- "plc_parser",
  "plc_source",
  "plc_util",
  "pretty_assertions",
@@ -1352,17 +1352,6 @@ version = "1.1.0-dev"
 dependencies = [
  "clap",
  "serde",
-]
-
-[[package]]
-name = "plc_parser"
-version = "1.1.0-dev"
-dependencies = [
- "plc_ast",
- "plc_diagnostics",
- "plc_lexer",
- "plc_literals",
- "plc_source",
 ]
 
 [[package]]
