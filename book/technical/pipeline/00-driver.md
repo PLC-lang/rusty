@@ -78,7 +78,7 @@ The driver is the `plc_driver` crate under `compiler/` and produces the `plc` bi
 |---|---|
 | Command line | `compiler/plc_driver/src/cli.rs` |
 | Stages and hooks | `compiler/plc_driver/src/pipelines.rs`, `compiler/plc_driver/src/pipelines/` |
-| Participants | `compiler/plc_lowering`, `compiler/plc_cfc`, `src/lowering/` |
+| Participants | `compiler/plc_lowering`, `compiler/plc_cfc` |
 | Project model | `compiler/plc_project` |
 
 

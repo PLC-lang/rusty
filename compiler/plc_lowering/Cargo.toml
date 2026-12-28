@@ -5,13 +5,24 @@ edition = "2021"
 license = "LGPL-3.0"
 description = "AST lowering passes for the PLC Structured Text compiler"
 
+[features]
+test-utils = ["plc_index/test-utils"]
+
 [dependencies]
-plc.workspace = true
-plc_ast.workspace = true
-plc_source.workspace = true
-plc_diagnostics.workspace = true
-log.workspace = true
 itertools.workspace = true
+log.workspace = true
+plc_ast.workspace = true
+plc_diagnostics.workspace = true
+plc_index.workspace = true
+plc_resolver.workspace = true
+plc_source.workspace = true
+plc_util.workspace = true
+rustc-hash.workspace = true
 
 [dev-dependencies]
 insta.workspace = true
+plc_index = { workspace = true, features = ["test-utils"] }
+plc_lexer.workspace = true
+plc_parser.workspace = true
+plc_resolver = { workspace = true, features = ["test-utils"] }
+pretty_assertions.workspace = true

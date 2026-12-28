@@ -1,18 +1,33 @@
-use plc::{
+use crate::{
     index::Index,
     resolver::{AnnotationMapImpl, ResolvingStrategy, TypeAnnotator, VisitorContext},
 };
 use plc_ast::{ast::AstNode, provider::IdProvider};
 
+use plc_index::{builtins, index, typesystem};
+use plc_resolver as resolver;
+#[cfg(test)]
+use {plc_lexer as lexer, plc_parser as parser};
+
 pub mod array_lowering;
+pub mod calls;
 pub mod control_statement;
 pub mod destructor;
 pub(crate) mod expressions;
+pub mod generics;
+pub mod helper;
 pub mod inheritance;
 pub mod initializer;
 pub mod loops;
+pub mod polymorphism;
+pub mod property;
 pub mod reference_to_return;
 pub mod retain;
+
+#[cfg(any(test, feature = "test-utils"))]
+pub mod test_utils;
+#[cfg(test)]
+mod tests;
 
 // TODO: implement `AnnotationMap` trait or create a new one for lowering
 pub(crate) struct LoweringResolver<'rslv> {

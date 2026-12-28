@@ -1,0 +1,27 @@
+[package]
+name = "plc_validation"
+version = "1.1.0-dev"
+edition = "2021"
+license = "LGPL-3.0"
+description = "Semantic validation for the PLC Structured Text compiler"
+
+[dependencies]
+anyhow.workspace = true
+itertools.workspace = true
+log.workspace = true
+plc_ast.workspace = true
+plc_derive.workspace = true
+plc_diagnostics.workspace = true
+plc_index.workspace = true
+plc_resolver.workspace = true
+plc_source.workspace = true
+plc_util.workspace = true
+rustc-hash.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+plc_index = { workspace = true, features = ["test-utils"] }
+plc_lexer.workspace = true
+plc_lowering = { workspace = true, features = ["test-utils"] }
+plc_parser = { workspace = true, features = ["test-utils"] }
+pretty_assertions.workspace = true

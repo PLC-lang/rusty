@@ -80,8 +80,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use crate::expressions::reads_constant_of_pou;
-use plc::index::Index;
+use crate::{expressions::reads_constant_of_pou, index::Index};
 use plc_ast::{
     ast::{
         AstFactory, AstNode, AstStatement, CallStatement, CompilationUnit, DataTypeDeclaration,
@@ -405,7 +404,7 @@ fn try_lower_array_assignment(
     let lhs_type_name = find_lhs_type_name(data.left.as_ref(), index, pou_type_name)?;
     let type_info = index.find_effective_type_info(&lhs_type_name)?;
 
-    let plc::typesystem::DataTypeInformation::Array { dimensions, .. } = type_info else {
+    let crate::typesystem::DataTypeInformation::Array { dimensions, .. } = type_info else {
         return None;
     };
 
@@ -448,7 +447,7 @@ fn find_lhs_type_name(lhs: &AstNode, index: &Index, pou_type_name: &str) -> Opti
                 // e.g. `self.arr` — resolve base type then find member
                 let base_type = find_lhs_type_name(base, index, pou_type_name)?;
                 let base_type_info = index.find_effective_type_info(&base_type)?;
-                if let plc::typesystem::DataTypeInformation::Struct { name, .. } = base_type_info {
+                if let crate::typesystem::DataTypeInformation::Struct { name, .. } = base_type_info {
                     let member_entry = index.find_member(name, member_name)?;
                     Some(member_entry.get_type_name().to_string())
                 } else {
@@ -462,7 +461,7 @@ fn find_lhs_type_name(lhs: &AstNode, index: &Index, pou_type_name: &str) -> Opti
                 index.find_member(pou_type_name, "self").map(|v| {
                     let type_name = v.get_type_name();
                     match index.find_effective_type_info(type_name) {
-                        Some(plc::typesystem::DataTypeInformation::Pointer { inner_type_name, .. }) => {
+                        Some(crate::typesystem::DataTypeInformation::Pointer { inner_type_name, .. }) => {
                             inner_type_name.to_string()
                         }
                         _ => type_name.to_string(),

@@ -35,11 +35,13 @@
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-use plc::{
-    index::Index,
-    lowering::helper::{
+use crate::{
+    helper::{
         create_call_statement, create_member_reference, get_unit_name, new_destructor, new_unit_destructor,
     },
+    index::Index,
+    initializer::{create_element_call_loop, is_injected_base_member},
+    loops::helper as loop_helper,
     typesystem::DataTypeInformation,
 };
 use plc_ast::{
@@ -52,11 +54,6 @@ use plc_ast::{
     provider::IdProvider,
 };
 use plc_source::source_location::SourceLocation;
-
-use crate::{
-    initializer::{create_element_call_loop, is_injected_base_member},
-    loops::helper as loop_helper,
-};
 
 const USER_DEFINED_DESTRUCTOR: &str = "FB_EXIT";
 
@@ -417,7 +414,7 @@ fn declares_user_destructor(index: &Index, type_name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use plc::lowering::helper::create_member_reference;
+    use crate::helper::create_member_reference;
     use plc_ast::{ast::AstFactory, mut_visitor::AstVisitorMut, provider::IdProvider};
     use plc_source::source_location::SourceLocation;
 

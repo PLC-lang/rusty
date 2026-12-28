@@ -18,21 +18,20 @@
 //! [`IEC61131-3`]: https://en.wikipedia.org/wiki/IEC_61131-3
 //! [`IR`]: https://llvm.org/docs/LangRef.html
 
-pub mod codegen;
 pub mod hardware_binding;
 pub mod hw_map;
+pub use plc_codegen as codegen;
 pub use plc_index::{builtins, expression_path, index, typesystem};
 pub use plc_lexer as lexer;
 pub use plc_lexer::expect_token;
 pub use plc_linker as linker;
+pub use plc_lowering as lowering;
 pub use plc_options::{
     output, ConfigFormat, DebugLevel, ErrorFormat, OptimizationLevel, Target, Threads, DEFAULT_DWARF_VERSION,
 };
 pub use plc_parser as parser;
 pub use plc_resolver as resolver;
-pub mod lowering;
-
-pub mod validation;
+pub use plc_validation as validation;
 
 #[macro_use]
 #[cfg(test)]

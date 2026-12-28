@@ -22,11 +22,11 @@
 //!         refVal REF= __exampleFunc_return_val_1;
 //!     ```
 
-use itertools::Itertools;
-use plc::{
+use crate::{
     index::Index,
     resolver::{AnnotationMap, AstAnnotations},
 };
+use itertools::Itertools;
 use plc_ast::{
     ast::{
         AccessModifier, ArgumentProperty, AstFactory, AstNode, AstStatement, AutoDerefType, CallStatement,
