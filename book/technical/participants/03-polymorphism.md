@@ -203,7 +203,7 @@ The order of the function pointers is stable: the pointers of the parent types c
 3. Generate and inject a `__vtable` member field of type `POINTER TO __VOID` into every non-extended class or function block, initialized by the init participant to the address of the global instance
 4. Transform **method** calls to use the lookup table, where the
     1. method is called from within another method of a class or function block, or from a function block body, with no base or through `THIS^`, or
-    2. method is called through a `POINTER TO`, `REF_TO`, or `REFERENCE TO` variable whose target is a class or function block,
+    2. method is called through a `POINTER TO`, `REF_TO`, or `REFERENCE TO` variable, or a `VAR_IN_OUT` or `VAR_INPUT {ref}` parameter, whose target is a class or function block,
     3. but leave `SUPER^` calls, the body call `THIS^()`, instance variable calls, and all calls on programs untouched, since those are statically dispatched
 
 ### Interface polymorphism
