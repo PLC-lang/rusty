@@ -21,12 +21,13 @@ use plc_ast::{
     provider::IdProvider,
     try_from,
 };
+use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 use plc_util::convention::internal_type_name;
 
 use crate::typesystem::VOID_INTERNAL_NAME;
 use crate::{
-    builtins::{self, BuiltIn},
+    builtins::get_builtin,
     index::{ArgumentType, Index, PouIndexEntry, VariableIndexEntry, VariableType},
     typesystem::{
         self, get_bigger_type, get_date_time_arithmetic, DataTypeInformation, DateTimeArithmetic,
@@ -41,11 +42,42 @@ use crate::{
     typesystem::{UDINT_TYPE, ULINT_TYPE},
 };
 
+mod builtins;
 pub mod const_evaluator;
 pub mod generics;
 
 #[cfg(test)]
 mod tests;
+
+use self::builtins::annotate_builtin_call;
+
+/// Splits a call argument into the slot of the declared parameter it binds to, its value and whether it
+/// is positional (implicit). `slot` is the one `resolve_argument_slots` derived for the argument; a
+/// named argument that names no declared parameter is an error.
+pub fn get_implicit_call_parameter(
+    argument: &AstNode,
+    slot: Option<usize>,
+) -> Result<(Option<usize>, &AstNode, bool), Diagnostic> {
+    match argument.get_stmt() {
+        // Explicit
+        AstStatement::Assignment(data) | AstStatement::OutputAssignment(data) => {
+            let Some(left_name) = data.left.as_ref().get_flat_reference_name() else {
+                return Err(
+                    //TODO: use global context to get an expression slice
+                    Diagnostic::new("Expression is not assignable")
+                        .with_error_code("E050")
+                        .with_location(argument),
+                );
+            };
+
+            let slot = slot.ok_or_else(|| Diagnostic::unresolved_reference(left_name, data.left.as_ref()))?;
+            Ok((Some(slot), data.right.as_ref(), false))
+        }
+
+        // Implicit
+        _ => Ok((slot, argument, true)),
+    }
+}
 
 /// helper macro that calls visit_statement for all given statements
 /// use like `visit_all_statements!(self, ctx, stmt1, stmt2, stmt3, ...)`
@@ -362,7 +394,7 @@ impl TypeAnnotator<'_> {
         let is_builtin_generic = matches!(
             self.annotation_map.get(operator),
             Some(StatementAnnotation::Function { qualified_name, .. })
-                if crate::builtins::get_builtin(qualified_name).is_some()
+                if get_builtin(qualified_name).is_some()
         );
         if is_builtin_generic {
             self.update_generic_call_statement(generics, &pou_name, operator, arguments_node, ctx.to_owned());
@@ -2829,10 +2861,10 @@ impl<'i> TypeAnnotator<'i> {
         let operator_qualifier = self.get_call_name(operator);
         let ctx = ctx.with_lhs(operator_qualifier.as_str());
 
-        if let Some(annotation) = builtins::get_builtin(&operator_qualifier).and_then(BuiltIn::get_annotation)
-        {
-            annotation(self, statement, operator, parameters_stmt, ctx.to_owned());
-        } else if let Some(arguments) = parameters_stmt {
+        let is_annotated = get_builtin(&operator_qualifier).is_some_and(|builtin| {
+            annotate_builtin_call(builtin, self, statement, operator, parameters_stmt, ctx.to_owned())
+        });
+        if let Some(arguments) = parameters_stmt.filter(|_| !is_annotated) {
             //This is skipped for builtins that provide their own annotation-logic
             self.annotate_arguments(operator, arguments, &ctx);
         };

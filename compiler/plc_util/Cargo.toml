@@ -6,4 +6,6 @@ license = "LGPL-3.0"
 description = "Shared utilities for the PLC Structured Text compiler"
 
 [dependencies]
+indexmap.workspace = true
+rustc-hash.workspace = true
 siphasher.workspace = true

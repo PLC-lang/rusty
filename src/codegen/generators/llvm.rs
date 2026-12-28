@@ -4,7 +4,7 @@ use crate::codegen::CodegenError;
 use crate::index::Index;
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
 use crate::typesystem::{CHAR_TYPE, WCHAR_TYPE};
-use inkwell::types::{ArrayType, BasicType};
+use inkwell::types::BasicType;
 use inkwell::{
     builder::Builder,
     context::Context,
@@ -371,11 +371,6 @@ impl<'a> Llvm<'a> {
         self.context.i32_type()
     }
 
-    /// returns the i64_type
-    pub fn i64_type(&self) -> inkwell::types::IntType<'a> {
-        self.context.i64_type()
-    }
-
     /// create a constant bool with the given value
     ///
     /// - `index` the index to obtain the datatypeinformation for BOOL
@@ -517,18 +512,6 @@ impl<'a> Llvm<'a> {
                 Ok(BasicValueEnum::IntValue(value))
             }
             None => Err(Diagnostic::cannot_generate_from_empty_literal(WCHAR_TYPE, location).into()),
-        }
-    }
-
-    pub fn get_array_type(llvm_type: BasicTypeEnum, size: u32) -> ArrayType {
-        match llvm_type {
-            BasicTypeEnum::ArrayType(_) => llvm_type.into_array_type().array_type(size),
-            BasicTypeEnum::FloatType(_) => llvm_type.into_float_type().array_type(size),
-            BasicTypeEnum::IntType(_) => llvm_type.into_int_type().array_type(size),
-            BasicTypeEnum::PointerType(_) => llvm_type.into_pointer_type().array_type(size),
-            BasicTypeEnum::StructType(_) => llvm_type.into_struct_type().array_type(size),
-            BasicTypeEnum::VectorType(_) => llvm_type.into_vector_type().array_type(size),
-            BasicTypeEnum::ScalableVectorType(_) => llvm_type.into_scalable_vector_type().array_type(size),
         }
     }
 

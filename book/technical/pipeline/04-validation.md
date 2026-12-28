@@ -192,6 +192,7 @@ A participant can also keep the original construct as metadata on the node that 
 | What | Where |
 |---|---|
 | Validator | `src/validation.rs`, `src/validation/` |
+| Built-ins | `src/validation/builtins.rs` |
 | Diagnostics | `compiler/plc_diagnostics` |
 | Validate step | `compiler/plc_driver` |
 

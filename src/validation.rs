@@ -26,6 +26,7 @@ use self::{
 };
 
 mod array;
+mod builtins;
 mod conversion;
 mod global;
 mod pou;

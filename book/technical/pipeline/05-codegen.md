@@ -419,6 +419,7 @@ For an object file, LLVM runs its optimization passes at the chosen `-O` level a
 | What | Where |
 |---|---|
 | Codegen | `src/codegen.rs`, `src/codegen/` |
+| Built-ins | `src/codegen/generators/builtin_generator.rs` |
 
 
 ## What's next

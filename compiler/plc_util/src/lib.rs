@@ -1,3 +1,4 @@
+pub mod collections;
 pub mod convention;
 pub mod path;
 

@@ -19,6 +19,7 @@ use plc_source::source_location::SourceLocation;
 
 use super::{
     array::validate_array_assignment,
+    builtins::validate_builtin_call,
     conversion::{
         operation_of, skips_argument_conversions, untyped_integer_literal, validate_assignment_conversions,
         validate_operand_conversions, validate_operator_call_conversions,
@@ -31,10 +32,12 @@ use crate::validation::statement::helper::{
     get_literal_int_or_const_expr_value, is_literal_or_const_expr_value_zero,
 };
 use crate::{
-    builtins::{self, BuiltIn},
-    codegen::generators::expression_generator::get_implicit_call_parameter,
+    builtins::{get_builtin, Builtin},
     index::{ArgumentType, Index, PouIndexEntry, VariableIndexEntry, VariableType},
-    resolver::{const_evaluator, AnnotationMap, AutoDerefType, StatementAnnotation},
+    resolver::{
+        const_evaluator, generics::evaluate_generic_nature_violation, get_implicit_call_parameter,
+        AnnotationMap, AutoDerefType, StatementAnnotation,
+    },
     typesystem::{
         self, get_date_time_arithmetic, get_equals_function_name_for, get_literal_actual_signed_type_name,
         DataType, DataTypeInformation, DateTimeArithmetic, Dimension, StructSource, BOOL_TYPE,
@@ -1861,11 +1864,7 @@ fn node_is_builtin_adr<T: AnnotationMap>(node: &AstNode, context: &ValidationCon
         return false;
     };
 
-    let Some(adr_builtin) = builtins::get_builtin("ADR") else {
-        return false;
-    };
-
-    context.index.get_builtin_function(call_name).is_some_and(|builtin| std::ptr::eq(builtin, adr_builtin))
+    context.index.get_builtin_function(call_name) == Some(Builtin::Adr)
 }
 
 fn normalized_left_type_for_assignment<'a, T: AnnotationMap>(
@@ -1915,19 +1914,7 @@ fn is_ref_or_adr_call<T: AnnotationMap>(node: &AstNode, context: &ValidationCont
         return false;
     };
 
-    let Some(adr_builtin) = builtins::get_builtin("ADR") else {
-        return false;
-    };
-
-    let Some(ref_builtin) = builtins::get_builtin("REF") else {
-        return false;
-    };
-
-    context.index.get_builtin_function(call_name).is_some_and(|builtin| std::ptr::eq(builtin, adr_builtin))
-        || context
-            .index
-            .get_builtin_function(call_name)
-            .is_some_and(|builtin| std::ptr::eq(builtin, ref_builtin))
+    matches!(context.index.get_builtin_function(call_name), Some(Builtin::Adr | Builtin::Ref))
 }
 
 /// Validates that a `VAR_IN_OUT` variable is not read or written outside of the POU it is
@@ -2496,10 +2483,8 @@ fn validate_call<T: AnnotationMap>(
     }
 
     // Check if we're dealing with a builtin function and if so call its validation function
-    if let Some(validation) = builtins::get_builtin(fn_ident.get_flat_reference_name().unwrap_or_default())
-        .and_then(BuiltIn::get_validation)
-    {
-        validation(validator, fn_ident, fn_args, context.annotations, context.index);
+    if let Some(builtin) = get_builtin(fn_ident.get_flat_reference_name().unwrap_or_default()) {
+        validate_builtin_call(builtin, validator, fn_ident, fn_args, context.annotations, context.index);
     }
 
     let Some(pou) = context.find_pou(fn_ident) else {
@@ -2512,7 +2497,7 @@ fn validate_call<T: AnnotationMap>(
     let arguments = fn_args.map(flatten_expression_list).unwrap_or_default();
     let parameters = context.index.get_available_parameters(pou.get_name());
 
-    if builtins::get_builtin(pou.get_name()).is_none() {
+    if get_builtin(pou.get_name()).is_none() {
         validate_argument_count(context, validator, pou, &arguments, &fn_ident.location);
     }
 
@@ -2533,7 +2518,7 @@ fn validate_call<T: AnnotationMap>(
                     validate_call_by_ref(validator, context, left, argument);
                     // Builtins declare their parameters with generic placeholder types and
                     // bring their own validation.
-                    if builtins::get_builtin(pou.get_name()).is_none() {
+                    if get_builtin(pou.get_name()).is_none() {
                         validate_by_ref_argument_type(validator, context, left, right);
                     }
                     // 'parameter location in parent' and 'variable location in parent' are not the same (e.g VAR blocks are not counted as param).
@@ -2591,7 +2576,7 @@ fn validate_call<T: AnnotationMap>(
                     Diagnostic::new("Invalid call parameters")
                         .with_error_code("E089")
                         .with_location(*argument)
-                        .with_sub_diagnostic(err.into()),
+                        .with_sub_diagnostic(err),
                 );
                 break;
             }
@@ -2939,33 +2924,6 @@ fn fits_in_lint(kind: &DataType, index: &Index) -> bool {
         matches!(information, DataTypeInformation::Integer { size, signed, .. } if *size <= 32 || *signed);
 
     is_integer && fits
-}
-
-/// Checks whether a generic call argument's `actual_type` satisfies the `generic_nature` it is
-/// bound to, returning the `E062` diagnostic (anchored at `location`) when it does not.
-///
-/// Shared with the aggregate-return lowerer, which must run this check before it rewrites a generic
-/// call to its concrete instantiation (which erases the generic nature this relies on).
-pub(crate) fn evaluate_generic_nature_violation(
-    actual_type: &DataType,
-    type_hint: &DataType,
-    generic_nature: TypeNature,
-    index: &Index,
-    location: &AstNode,
-) -> Option<Diagnostic> {
-    // An INT argument for a REAL generic is allowed, otherwise the nature must match.
-    if actual_type.has_nature(generic_nature, index) || (type_hint.is_real() && actual_type.is_numerical()) {
-        return None;
-    }
-
-    Some(
-        Diagnostic::new(format!(
-            "Invalid type nature for generic argument. {} is no {generic_nature}",
-            actual_type.get_name(),
-        ))
-        .with_error_code("E062")
-        .with_location(location),
-    )
 }
 
 /// Validates that the assigned type and type hint are compatible with the nature for this

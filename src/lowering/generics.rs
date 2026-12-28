@@ -35,13 +35,12 @@ use crate::{
     lowering::helper::{create_member_reference_with_location, new_implementation, new_pou},
     resolver::{
         generics::{
-            derive_generic_types, generic_name_resolver, get_generic_candidate,
-            get_specific_function_annotation, GenericType,
+            derive_generic_types, evaluate_generic_nature_violation, generic_name_resolver,
+            get_generic_candidate, get_specific_function_annotation, GenericType,
         },
         AnnotationMap, StatementAnnotation,
     },
     typesystem::DataTypeInformation,
-    validation::statement::evaluate_generic_nature_violation,
 };
 
 /// Resolves a type-name reference in a generic template to its concrete monomorph type.
