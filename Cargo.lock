@@ -425,7 +425,7 @@ dependencies = [
 
 [[package]]
 name = "errorcode_book_generator"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "clap",
  "mdbook-preprocessor",
@@ -601,7 +601,7 @@ dependencies = [
 
 [[package]]
 name = "iec61131std"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "cc",
  "chrono",
@@ -1148,7 +1148,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "plc-compiler"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1191,7 +1191,7 @@ dependencies = [
 
 [[package]]
 name = "plc_ast"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "derive_more",
  "plc_literals",
@@ -1204,7 +1204,7 @@ dependencies = [
 
 [[package]]
 name = "plc_cfc"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "insta",
  "log",
@@ -1218,7 +1218,7 @@ dependencies = [
 
 [[package]]
 name = "plc_derive"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "quote",
  "syn 3.0.10",
@@ -1226,7 +1226,7 @@ dependencies = [
 
 [[package]]
 name = "plc_diagnostics"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "anyhow",
  "codespan-reporting",
@@ -1242,7 +1242,7 @@ dependencies = [
 
 [[package]]
 name = "plc_driver"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "anstream",
  "anstyle",
@@ -1276,7 +1276,7 @@ dependencies = [
 
 [[package]]
 name = "plc_header_generator"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "clap",
  "insta",
@@ -1293,7 +1293,7 @@ dependencies = [
 
 [[package]]
 name = "plc_index"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "annotate-snippets",
  "encoding_rs",
@@ -1307,7 +1307,7 @@ dependencies = [
 
 [[package]]
 name = "plc_lexer"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "logos",
  "plc_ast",
@@ -1318,11 +1318,11 @@ dependencies = [
 
 [[package]]
 name = "plc_literals"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 
 [[package]]
 name = "plc_llvm"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "cc",
  "inkwell",
@@ -1331,7 +1331,7 @@ dependencies = [
 
 [[package]]
 name = "plc_lowering"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "insta",
  "itertools",
@@ -1345,7 +1345,7 @@ dependencies = [
 
 [[package]]
 name = "plc_parser"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "plc_ast",
  "plc_diagnostics",
@@ -1356,7 +1356,7 @@ dependencies = [
 
 [[package]]
 name = "plc_project"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "anyhow",
  "encoding_rs",
@@ -1375,7 +1375,7 @@ dependencies = [
 
 [[package]]
 name = "plc_source"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "encoding_rs",
  "encoding_rs_io",
@@ -1385,7 +1385,7 @@ dependencies = [
 
 [[package]]
 name = "plc_util"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "siphasher",
 ]
@@ -1846,7 +1846,7 @@ dependencies = [
 
 [[package]]
 name = "test_utils"
-version = "1.1.0-dev"
+version = "2.0.0-dev"
 dependencies = [
  "plc-compiler",
  "plc_ast",
