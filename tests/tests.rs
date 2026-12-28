@@ -81,7 +81,6 @@ macro_rules! assert_almost_eq {
 /// Gets a file from the integration data folder for tests
 fn get_test_file(name: &str) -> String {
     let mut data_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    data_path.push("tests");
     data_path.push("integration");
     data_path.push("data");
     data_path.push(name);

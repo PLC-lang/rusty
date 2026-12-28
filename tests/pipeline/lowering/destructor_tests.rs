@@ -1,6 +1,6 @@
+use driver::pipelines::{AnnotatedProject, BuildPipeline};
 use plc_ast::ast::{Implementation, LinkageType, PouType};
 use plc_diagnostics::diagnostician::Diagnostician;
-use plc_driver::pipelines::{AnnotatedProject, BuildPipeline};
 use plc_source::SourceCode;
 
 fn lower(src: &str) -> AnnotatedProject {

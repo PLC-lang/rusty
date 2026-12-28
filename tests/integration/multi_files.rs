@@ -1,5 +1,5 @@
 use inkwell::targets::{InitializationConfig, Target};
-use rusty::codegen::CodegenContext;
+use plc::codegen::CodegenContext;
 
 use crate::{compile, compile_and_run, get_test_file};
 
