@@ -1997,3 +1997,38 @@ fn replaced_expressions_are_cast_to_the_expected_type() {
     }
     "#);
 }
+
+#[test]
+fn isvalidref_compares_the_reference_with_null() {
+    let result = codegen(
+        r#"
+        FUNCTION main : BOOL
+        VAR
+            r : REFERENCE TO INT;
+        END_VAR
+            main := __ISVALIDREF(r);
+        END_FUNCTION
+        "#,
+    );
+
+    filtered_assert_snapshot!(result, @r#"
+    ; ModuleID = '<internal>'
+    source_filename = "<internal>"
+    target datalayout = "[filtered]"
+    target triple = "[filtered]"
+
+    define i8 @main() {
+    entry:
+      %main = alloca i8, align [filtered]
+      %r = alloca ptr, align [filtered]
+      store ptr null, ptr %r, align [filtered]
+      store i8 0, ptr %main, align [filtered]
+      %deref = load ptr, ptr %r, align [filtered]
+      %is_valid_ref = icmp ne ptr %deref, null
+      %0 = zext i1 %is_valid_ref to i8
+      store i8 %0, ptr %main, align [filtered]
+      %main_ret = load i8, ptr %main, align [filtered]
+      ret i8 %main_ret
+    }
+    "#);
+}

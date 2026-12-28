@@ -71,6 +71,16 @@ alias := alias + 1;   (* target is now 6 *)
 
 `REF=` also works in the declaration, as `REF` does for a pointer: `alias: REFERENCE TO DINT REF= target;`. `AT` binds a name to another variable in the same way, and the [hardware access](hardware-access.md) chapter shows it.
 
+A reference that was never bound, or that was unbound with `alias REF= 0`, points to nothing, and using it reads or writes address 0. `__ISVALIDREF` tells whether it is bound, without using it:
+
+```iecst
+IF __ISVALIDREF(alias) THEN
+    alias := alias + 1;
+END_IF
+```
+
+The argument must be a variable declared as `REFERENCE TO`; for any other variable the result would always be `TRUE`, so the compiler rejects it.
+
 Use a reference where the code reads better without `^`, and a pointer where the address itself is the subject.
 
 

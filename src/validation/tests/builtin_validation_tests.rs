@@ -728,3 +728,93 @@ fn operator_builtins_report_missing_and_unresolved_arguments() {
        │                 ^^^^^^^ Could not resolve reference to missing
     ");
 }
+
+#[test]
+fn isvalidref_accepts_reference_to_variables() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION_BLOCK fb
+        VAR
+            member : REFERENCE TO INT;
+        END_VAR
+        VAR_OUTPUT
+            result : BOOL;
+        END_VAR
+            result := __ISVALIDREF(member);
+        END_FUNCTION_BLOCK
+
+        FUNCTION main : BOOL
+        VAR
+            local : REFERENCE TO DINT;
+        END_VAR
+            main := __ISVALIDREF(local) AND __isvalidref(IN := local);
+        END_FUNCTION
+       ",
+    );
+    assert_snapshot!(diagnostics, @"");
+}
+
+#[test]
+fn isvalidref_rejects_arguments_that_are_not_reference_to() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        FUNCTION_BLOCK fb
+        END_FUNCTION_BLOCK
+
+        FUNCTION main : BOOL
+        VAR_IN_OUT
+            inOut : INT;
+        END_VAR
+        VAR
+            value : INT;
+            ptr : POINTER TO INT;
+            instance : fb;
+            ref : REFERENCE TO INT;
+        END_VAR
+            main := __ISVALIDREF(value);
+            main := __ISVALIDREF(ptr);
+            main := __ISVALIDREF(inOut);
+            main := __ISVALIDREF(instance);
+            main := __ISVALIDREF(ref, ref);
+            main := __ISVALIDREF();
+        END_FUNCTION
+       ",
+    );
+    assert_snapshot!(diagnostics, @r"
+    error[E167]: __ISVALIDREF expects a variable declared as REFERENCE TO
+       ┌─ <internal>:15:34
+       │
+    15 │             main := __ISVALIDREF(value);
+       │                                  ^^^^^ __ISVALIDREF expects a variable declared as REFERENCE TO
+
+    error[E167]: __ISVALIDREF expects a variable declared as REFERENCE TO
+       ┌─ <internal>:16:34
+       │
+    16 │             main := __ISVALIDREF(ptr);
+       │                                  ^^^ __ISVALIDREF expects a variable declared as REFERENCE TO
+
+    error[E167]: __ISVALIDREF expects a variable declared as REFERENCE TO
+       ┌─ <internal>:17:34
+       │
+    17 │             main := __ISVALIDREF(inOut);
+       │                                  ^^^^^ __ISVALIDREF expects a variable declared as REFERENCE TO
+
+    error[E167]: __ISVALIDREF expects a variable declared as REFERENCE TO
+       ┌─ <internal>:18:34
+       │
+    18 │             main := __ISVALIDREF(instance);
+       │                                  ^^^^^^^^ __ISVALIDREF expects a variable declared as REFERENCE TO
+
+    error[E032]: this POU takes 1 argument but 2 arguments were supplied
+       ┌─ <internal>:19:21
+       │
+    19 │             main := __ISVALIDREF(ref, ref);
+       │                     ^^^^^^^^^^^^ this POU takes 1 argument but 2 arguments were supplied
+
+    error[E032]: this POU takes 1 argument but 0 arguments were supplied
+       ┌─ <internal>:20:21
+       │
+    20 │             main := __ISVALIDREF();
+       │                     ^^^^^^^^^^^^ this POU takes 1 argument but 0 arguments were supplied
+    ");
+}
