@@ -39,7 +39,7 @@
 
 use std::rc::Rc;
 
-use crate::loops::helper as loop_helper;
+use crate::{helper::find_instance_reads, loops::helper as loop_helper};
 use plc::{
     index::{const_expressions::ConstId, FxIndexMap, Index},
     lowering::helper::{
@@ -48,17 +48,19 @@ use plc::{
         create_ref_assignment_with_index, extract_ref_call_argument, get_unit_name, new_constructor,
         new_unit_constructor,
     },
+    resolver::AnnotationMap,
     typesystem::DataTypeInformation,
 };
 use plc_ast::{
     ast::{
-        AstFactory, AstNode, AstStatement, AutoDerefType, CompilationUnit, DataType, DataTypeDeclaration,
-        LinkageType, Operator, PouType, Variable, VariableBlockType,
+        Assignment, AstFactory, AstNode, AstStatement, AutoDerefType, CompilationUnit, DataType,
+        DataTypeDeclaration, LinkageType, Operator, PouType, Variable, VariableBlockType,
     },
     literals::AstLiteral,
     provider::IdProvider,
     visitor::{AstVisitor, Walker},
 };
+use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 
 #[derive(Debug, Clone)]
@@ -1128,6 +1130,65 @@ fn strip_non_const_array_initializers(unit: &mut CompilationUnit, index: &Index)
             }
         }
     }
+}
+
+/// Returns a diagnostic for every read of an instance that its constructor in `unit` cannot
+/// resolve. A constructor assigns an array literal as written, where the names of the instance
+/// are not in scope; a name that resolves there, such as a global variable, is not reported.
+pub fn find_unresolved_instance_reads(
+    unit: &CompilationUnit,
+    index: &Index,
+    annotations: &impl AnnotationMap,
+) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+
+    // Only a constructor that this unit defines assigns the initializers
+    let constructors = unit.implementations.iter().filter(|implementation| {
+        implementation.pou_type == PouType::Init && !implementation.linkage.is_external_or_included()
+    });
+
+    for implementation in constructors {
+        let Some(pou_name) = implementation
+            .name
+            .strip_suffix("__ctor")
+            .filter(|name| index.find_pou(name).is_some_and(|pou| pou.is_stateful()))
+        else {
+            continue;
+        };
+
+        for statement in &implementation.statements {
+            let AstStatement::Assignment(Assignment { left, right }) = statement.get_stmt() else {
+                continue;
+            };
+            if !right.is_literal_array() {
+                continue;
+            }
+
+            let variable_name = left.get_flat_reference_name().unwrap_or_default();
+            let unresolved = find_instance_reads(right, index, pou_name)
+                .into_iter()
+                .filter(|read| is_this_or_super(read) || annotations.get(read).is_none());
+            diagnostics.extend(unresolved.map(|read| unresolved_instance_read(variable_name, read)));
+        }
+    }
+
+    diagnostics
+}
+
+fn is_this_or_super(node: &AstNode) -> bool {
+    matches!(node.get_stmt(), AstStatement::This | AstStatement::Super(_))
+}
+
+fn unresolved_instance_read(variable_name: &str, read: &AstNode) -> Diagnostic {
+    let name = match read.get_stmt() {
+        AstStatement::This => "THIS",
+        AstStatement::Super(_) => "SUPER",
+        _ => read.get_flat_reference_name().unwrap_or_default(),
+    };
+
+    Diagnostic::new(format!("Unresolved constant `{variable_name}` variable: `{name}` is no const reference"))
+        .with_error_code("E033")
+        .with_location(read.get_location())
 }
 
 /// Returns `true` if `node` is an array literal containing non-constant expressions.

@@ -13,7 +13,6 @@ plc_diagnostics.workspace = true
 rustc-hash.workspace = true
 encoding_rs.workspace = true
 annotate-snippets.workspace = true
-serde_json.workspace = true
 serde.workspace = true
 
 [dev-dependencies]

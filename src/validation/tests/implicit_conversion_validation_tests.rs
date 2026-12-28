@@ -810,6 +810,12 @@ fn initializers_are_converted_to_the_declared_type() {
 
     assert_snapshot!(diagnostics, @"
     warning[E039]: This will overflow for type UDINT
+      ┌─ <internal>:9:37
+      │
+    9 │             fromNegative : UDINT := negative;
+      │                                     ^^^^^^^^ This will overflow for type UDINT
+
+    warning[E039]: This will overflow for type UDINT
        ┌─ <internal>:11:44
        │
     11 │             fromNegativeLiteral : UDINT := -1;
@@ -2095,10 +2101,9 @@ fn overflowing_constant_expression_assigned_to_bool_is_not_judged_by_value() {
     ");
 }
 
-/// A constant, also one of an enum type, whose type does not hold its initializer keeps its checks; an enum value
-/// is judged by the value that the base type of the enum keeps.
+/// A constant or an enum value whose type does not hold its initializer is judged by the value that its type keeps.
 #[test]
-fn out_of_range_constants_keep_their_checks_and_enum_values_wrap() {
+fn out_of_range_constants_and_enum_values_are_judged_by_the_value_that_their_type_keeps() {
     let diagnostics = conversions(
         "
         VAR_GLOBAL CONSTANT
@@ -2129,6 +2134,36 @@ fn out_of_range_constants_keep_their_checks_and_enum_values_wrap() {
     );
 
     assert_snapshot!(diagnostics, @"
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:3:32
+      │
+    3 │             cWrapped : SINT := -(255);
+      │                                ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:5:35
+      │
+    5 │             cWrappedTwo : SINT := -(254);
+      │                                   ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:9:39
+      │
+    9 │         TYPE Small : SINT (wrapped := -(255), negative := -(5), wrappedTwo := -(254), wideWrapped := -(65279)); END_TYPE
+      │                                       ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:9:79
+      │
+    9 │         TYPE Small : SINT (wrapped := -(255), negative := -(5), wrappedTwo := -(254), wideWrapped := -(65279)); END_TYPE
+      │                                                                               ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:9:102
+      │
+    9 │         TYPE Small : SINT (wrapped := -(255), negative := -(5), wrappedTwo := -(254), wideWrapped := -(65279)); END_TYPE
+      │                                                                                                      ^^^^^^^^ This will overflow for type SINT
+
     warning[E067]: Implicit downcast from 'INT' to 'SINT'.
       ┌─ <internal>:3:33
       │
@@ -2141,11 +2176,11 @@ fn out_of_range_constants_keep_their_checks_and_enum_values_wrap() {
     5 │             cWrappedTwo : SINT := -(254);
       │                                    ^^^^^ Implicit downcast from 'INT' to 'SINT'.
 
-    warning[E040]: Non-standard enum value `wideWrapped` for `Mid`
+    note[E092]: Replace `wideWrapped` with `high`
        ┌─ <internal>:7:39
        │
      7 │             cEnumFromWrapped : Mid := wideWrapped;
-       │                                       ^^^^^^^^^^^ Non-standard enum value `wideWrapped` for `Mid`
+       │                                       ^^^^^^^^^^^ Replace `wideWrapped` with `high`
        ·
     10 │         TYPE Mid : INT (low := 0, high := 1); END_TYPE
        │              --- see also
@@ -2168,11 +2203,11 @@ fn out_of_range_constants_keep_their_checks_and_enum_values_wrap() {
     19 │             b := negative;
        │             ^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -5 to 'BOOL'
 
-    warning[E165]: Implicit conversion from 'SINT' to 'BOOL' mixes BOOL with a numeric type.
-       ┌─ <internal>:20:18
+    error[E037]: Invalid assignment: cannot assign the value 2 to 'BOOL'
+       ┌─ <internal>:20:13
        │
     20 │             b := cWrappedTwo;
-       │                  ^^^^^^^^^^^ Implicit conversion from 'SINT' to 'BOOL' mixes BOOL with a numeric type.
+       │             ^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value 2 to 'BOOL'
 
     error[E037]: Invalid assignment: cannot assign the value 2 to 'BOOL'
        ┌─ <internal>:21:13
@@ -2206,10 +2241,10 @@ fn out_of_range_constants_keep_their_checks_and_enum_values_wrap() {
     ");
 }
 
-/// A wider constant whose source value the generated code cuts to a narrower type, such as an enum value out of the
-/// range of its base type, keeps its checks; a source that keeps its value is judged by that value.
+/// A wider constant that gets its value from a constant or an enum value of a narrower type is judged by the value
+/// that the narrower type keeps.
 #[test]
-fn wider_constants_keep_their_checks_when_their_source_cuts_the_value() {
+fn wider_constants_are_judged_by_the_value_that_their_source_keeps() {
     let diagnostics = conversions(
         "
         TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), negative := -(5)); END_TYPE
@@ -2235,6 +2270,24 @@ fn wider_constants_keep_their_checks_when_their_source_cuts_the_value() {
     );
 
     assert_snapshot!(diagnostics, @"
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:8:32
+      │
+    8 │             sWrapped : SINT := -(255);
+      │                                ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:2:39
+      │
+    2 │         TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), negative := -(5)); END_TYPE
+      │                                       ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:2:61
+      │
+    2 │         TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), negative := -(5)); END_TYPE
+      │                                                             ^^^^^^ This will overflow for type SINT
+
     warning[E067]: Implicit downcast from 'INT' to 'SINT'.
       ┌─ <internal>:8:33
       │
@@ -2265,17 +2318,11 @@ fn wider_constants_keep_their_checks_when_their_source_cuts_the_value() {
     16 │             b := cDint;
        │                  ^^^^^ Implicit conversion from 'DINT' to 'BOOL' mixes BOOL with a numeric type.
 
-    warning[E067]: Implicit downcast from 'INT' to 'BOOL'.
-       ┌─ <internal>:17:18
+    error[E037]: Invalid assignment: cannot assign the value 2 to 'BOOL'
+       ┌─ <internal>:17:13
        │
     17 │             b := cTwo;
-       │                  ^^^^ Implicit downcast from 'INT' to 'BOOL'.
-
-    warning[E165]: Implicit conversion from 'INT' to 'BOOL' mixes BOOL with a numeric type.
-       ┌─ <internal>:17:18
-       │
-    17 │             b := cTwo;
-       │                  ^^^^ Implicit conversion from 'INT' to 'BOOL' mixes BOOL with a numeric type.
+       │             ^^^^^^^^^ Invalid assignment: cannot assign the value 2 to 'BOOL'
 
     error[E037]: Invalid assignment: cannot assign the value -5 to 'BOOL'
        ┌─ <internal>:18:13
@@ -2283,19 +2330,24 @@ fn wider_constants_keep_their_checks_when_their_source_cuts_the_value() {
     18 │             b := cNegative;
        │             ^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -5 to 'BOOL'
 
-    error[E037]: Invalid assignment: cannot assign the value -255 to 'BOOL'
-       ┌─ <internal>:19:13
+    warning[E067]: Implicit downcast from 'INT' to 'BOOL'.
+       ┌─ <internal>:19:18
        │
     19 │             b := cFromConstant;
-       │             ^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -255 to 'BOOL'
+       │                  ^^^^^^^^^^^^^ Implicit downcast from 'INT' to 'BOOL'.
+
+    warning[E165]: Implicit conversion from 'INT' to 'BOOL' mixes BOOL with a numeric type.
+       ┌─ <internal>:19:18
+       │
+    19 │             b := cFromConstant;
+       │                  ^^^^^^^^^^^^^ Implicit conversion from 'INT' to 'BOOL' mixes BOOL with a numeric type.
     ");
 }
 
-/// An enum value that copies the value of another enum is judged by the low bits that the type of the copied
-/// literal keeps, then by those that its own base type keeps. The copied literal has the type of the enum that is
-/// declared last, so the result depends on the order of the declarations.
+/// An enum value that copies the value of another enum is judged by the low bits that the base type of the other
+/// enum keeps, then by those that its own base type keeps, in each order of the declarations.
 #[test]
-fn enum_values_copied_from_another_enum_keep_the_bits_of_the_copied_literal() {
+fn enum_values_copied_from_another_enum_keep_the_bits_of_the_copied_value() {
     let main = "
         VAR_GLOBAL CONSTANT
             cCopied : DINT := copied;
@@ -2318,6 +2370,18 @@ fn enum_values_copied_from_another_enum_keep_the_bits_of_the_copied_literal() {
     let small_first = conversions(&format!("{small}\n{wide}\n{main}"));
 
     assert_snapshot!(wide_first, @"
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:2:31
+      │
+    2 │ TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), fine := -(5)); END_TYPE
+      │                               ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:2:53
+      │
+    2 │ TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), fine := -(5)); END_TYPE
+      │                                                     ^^^^^^ This will overflow for type SINT
+
     warning[E067]: Implicit downcast from 'Wide' to 'BOOL'.
        ┌─ <internal>:11:18
        │
@@ -2355,23 +2419,35 @@ fn enum_values_copied_from_another_enum_keep_the_bits_of_the_copied_literal() {
        │                  ^^^^^^^ Implicit conversion from 'DINT' to 'BOOL' mixes BOOL with a numeric type.
     ");
     assert_snapshot!(small_first, @"
-    error[E037]: Invalid assignment: cannot assign the value -255 to 'BOOL'
-       ┌─ <internal>:11:13
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:1:31
+      │
+    1 │ TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), fine := -(5)); END_TYPE
+      │                               ^^^^^^ This will overflow for type SINT
+
+    warning[E039]: This will overflow for type SINT
+      ┌─ <internal>:1:53
+      │
+    1 │ TYPE Small : SINT (wrapped := -(255), wrappedTwo := -(254), fine := -(5)); END_TYPE
+      │                                                     ^^^^^^ This will overflow for type SINT
+
+    warning[E067]: Implicit downcast from 'Wide' to 'BOOL'.
+       ┌─ <internal>:11:18
        │
     11 │             b := Wide#copied;
-       │             ^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -255 to 'BOOL'
+       │                  ^^^^^^^^^^^ Implicit downcast from 'Wide' to 'BOOL'.
 
-    error[E037]: Invalid assignment: cannot assign the value -255 to 'BOOL'
-       ┌─ <internal>:12:13
+    warning[E067]: Implicit downcast from 'Wide' to 'BOOL'.
+       ┌─ <internal>:12:18
        │
     12 │             b := copied;
-       │             ^^^^^^^^^^^ Invalid assignment: cannot assign the value -255 to 'BOOL'
+       │                  ^^^^^^ Implicit downcast from 'Wide' to 'BOOL'.
 
-    error[E037]: Invalid assignment: cannot assign the value -254 to 'BOOL'
+    error[E037]: Invalid assignment: cannot assign the value 2 to 'BOOL'
        ┌─ <internal>:13:13
        │
     13 │             b := Wide#copiedTwo;
-       │             ^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -254 to 'BOOL'
+       │             ^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value 2 to 'BOOL'
 
     error[E037]: Invalid assignment: cannot assign the value -5 to 'BOOL'
        ┌─ <internal>:14:13
@@ -2379,11 +2455,17 @@ fn enum_values_copied_from_another_enum_keep_the_bits_of_the_copied_literal() {
     14 │             b := Wide#copiedFine;
        │             ^^^^^^^^^^^^^^^^^^^^ Invalid assignment: cannot assign the value -5 to 'BOOL'
 
-    error[E037]: Invalid assignment: cannot assign the value -255 to 'BOOL'
-       ┌─ <internal>:15:13
+    warning[E067]: Implicit downcast from 'DINT' to 'BOOL'.
+       ┌─ <internal>:15:18
        │
     15 │             b := cCopied;
-       │             ^^^^^^^^^^^^ Invalid assignment: cannot assign the value -255 to 'BOOL'
+       │                  ^^^^^^^ Implicit downcast from 'DINT' to 'BOOL'.
+
+    warning[E165]: Implicit conversion from 'DINT' to 'BOOL' mixes BOOL with a numeric type.
+       ┌─ <internal>:15:18
+       │
+    15 │             b := cCopied;
+       │                  ^^^^^^^ Implicit conversion from 'DINT' to 'BOOL' mixes BOOL with a numeric type.
     ");
 }
 
