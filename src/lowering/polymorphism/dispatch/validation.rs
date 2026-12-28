@@ -13,7 +13,7 @@
 //! break existing validations (some SUPER tests failed when I tried this). As a result, doing validations
 //! during lowering is the most pragmatic option right now, even if it's a bit inelegant.
 
-use plc_ast::ast::{AstNode, AstStatement, ReferenceAccess, ReferenceExpr};
+use plc_ast::ast::{AstNode, AstStatement, Operator, ReferenceAccess, ReferenceExpr};
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 
@@ -187,6 +187,48 @@ pub fn validate_direct_interface_call<T: AnnotationMap>(
 ) -> Option<Diagnostic> {
     let operator_type = annotations.get_type_or_void(operator, index);
     operator_type.is_interface().then(|| Diagnostic::invalid_direct_interface_call(operator.location.clone()))
+}
+
+/// Validates a comparison with an interface operand. Two interfaces of the same type and an
+/// interface and the literal 0 compare with `=` and `<>`. Returns `Some(Diagnostic)` if not.
+///
+/// ```st
+/// refIA = otherIA;   // ok:    same interface type
+/// refIA <> 0;        // ok:    compared with 0
+/// refIA = refIB;     // error: IB extends IA, but is not the same type
+/// refIA = instance;  // error: an instance is not an interface
+/// refIA < otherIA;   // error: `<` is not defined for interfaces
+/// ```
+pub fn validate_interface_comparison(
+    index: &Index,
+    operator: &Operator,
+    left: (&AstNode, &DataType),
+    right: (&AstNode, &DataType),
+    location: &SourceLocation,
+) -> Option<Diagnostic> {
+    if !matches!(operator, Operator::Equal | Operator::NotEqual) {
+        return Some(Diagnostic::invalid_interface_comparison_operator(
+            &operator.to_string(),
+            location.clone(),
+        ));
+    }
+
+    let ((left, left_type), (right, right_type)) = (left, right);
+    let is_valid = match (left_type.is_interface(), right_type.is_interface()) {
+        (true, true) => left_type.get_name().eq_ignore_ascii_case(right_type.get_name()),
+        (true, false) => right.is_zero(),
+        (false, true) => left.is_zero(),
+        (false, false) => true,
+    };
+    if is_valid {
+        return None;
+    }
+
+    Some(Diagnostic::invalid_interface_comparison(
+        &get_display_name(index, left_type),
+        &get_display_name(index, right_type),
+        location.clone(),
+    ))
 }
 
 /// Returns the name of `data_type` as it is written in source. Types declared inline (an array or
