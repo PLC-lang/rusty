@@ -5,10 +5,12 @@ use plc_ast::{
     literals::AstLiteral,
 };
 
-use crate::typesystem::{self, get_bigger_type};
-use plc_index::builtins::{
-    extract_actual_parameter, order_arguments, order_call_arguments, Builtin, ARITHMETIC_NATURES,
-    BITWISE_NATURES, MODULO_NATURES,
+use plc_index::{
+    builtins::{
+        extract_actual_parameter, order_arguments, order_call_arguments, Builtin, ARITHMETIC_NATURES,
+        BITWISE_NATURES, MODULO_NATURES,
+    },
+    typesystem::{self, get_bigger_type},
 };
 
 use super::{

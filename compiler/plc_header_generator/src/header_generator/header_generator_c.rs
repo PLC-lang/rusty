@@ -1,12 +1,12 @@
-use plc::{
-    index::Index,
-    typesystem::{get_builtin_types, DataType, DINT_TYPE, LWORD_TYPE},
-};
 use plc_ast::ast::{
     self, ArgumentProperty, CompilationUnit, Identifier, Implementation, LinkageType, Pou, PouType,
     UserTypeDeclaration, VariableBlock, VariableBlockType,
 };
 use plc_diagnostics::diagnostics::Diagnostic;
+use plc_index::{
+    index::Index,
+    typesystem::{get_builtin_types, DataType, DINT_TYPE, LWORD_TYPE},
+};
 use serde::Deserialize;
 use tera::{Context, Error, Kwargs, State, Tera, TeraResult, Value};
 

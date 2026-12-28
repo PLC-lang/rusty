@@ -1,14 +1,13 @@
 //! Tests that run the whole compiler pipeline through the driver.
 
-use plc::{
-    builtins,
-    index::{indexer, Index},
-    lexer, parser,
-    typesystem::get_builtin_types,
-};
 use plc_ast::{
     ast::{pre_process, CompilationUnit, LinkageType},
     provider::IdProvider,
+};
+use plc_index::{
+    builtins,
+    index::{indexer, Index},
+    typesystem::get_builtin_types,
 };
 use plc_source::source_location::SourceLocationFactory;
 
@@ -83,8 +82,8 @@ fn index_units(units: &[CompilationUnit]) -> Index {
 /// Parses and indexes the given source without any lowering.
 fn index(src: &str) -> Index {
     let ids = IdProvider::default();
-    let tokens = lexer::lex_with_ids(src, ids.clone(), SourceLocationFactory::internal(src));
-    let (mut unit, _) = parser::parse(tokens, LinkageType::Internal, "test.st");
+    let tokens = plc_lexer::lex_with_ids(src, ids.clone(), SourceLocationFactory::internal(src));
+    let (mut unit, _) = plc_parser::parse(tokens, LinkageType::Internal, "test.st");
     pre_process(&mut unit, ids);
     index_units(&[unit])
 }

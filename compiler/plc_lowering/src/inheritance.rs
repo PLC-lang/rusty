@@ -51,7 +51,7 @@
 //! END_FUNCTION_BLOCK
 //! ```
 
-use crate::{helper::create_call_statement, index::Index, resolver::AnnotationMap};
+use crate::helper::create_call_statement;
 use plc_ast::{
     ast::{
         Assignment, AstFactory, AstNode, AstStatement, CallStatement, CompilationUnit, DataTypeDeclaration,
@@ -62,6 +62,8 @@ use plc_ast::{
     provider::IdProvider,
     try_from_mut,
 };
+use plc_index::index::Index;
+use plc_resolver::AnnotationMap;
 use plc_source::source_location::SourceLocation;
 
 #[derive(Debug, Clone)]

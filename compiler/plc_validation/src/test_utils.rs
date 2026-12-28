@@ -1,16 +1,12 @@
 //! Helpers for tests that validate source code.
 
 use plc_diagnostics::{diagnostician::Diagnostician, diagnostics::Diagnostic, reporter::DiagnosticReporter};
-use plc_index::GlobalContext;
-use plc_lowering::loops::LoopDesugarer;
+use plc_index::{index::test_utils::index_with_diagnostics, GlobalContext};
+use plc_lowering::{loops::LoopDesugarer, test_utils::lower_generics_single_unit};
 use plc_source::SourceCode;
 
-use crate::{
-    index::test_utils::index_with_diagnostics,
-    lowering::test_utils::lower_generics_single_unit,
-    resolver::{const_evaluator::evaluate_constants, TypeAnnotator},
-    Validator,
-};
+use crate::Validator;
+use plc_resolver::{const_evaluator::evaluate_constants, TypeAnnotator};
 
 pub fn parse_and_validate_buffered(src: &str) -> String {
     let diagnostics = parse_and_validate(src);

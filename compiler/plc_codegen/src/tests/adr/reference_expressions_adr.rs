@@ -1,4 +1,4 @@
-use crate::parser::test_utils::parse_and_preprocess;
+use plc_parser::test_utils::parse_and_preprocess;
 
 /// # Architecture Design Records: Representation of Reference Expressions
 ///

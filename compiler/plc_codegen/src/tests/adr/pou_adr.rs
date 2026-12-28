@@ -1,8 +1,8 @@
 use plc_ast::provider::IdProvider;
 
-use crate::{
-    index::test_utils::index_with_ids, resolver::test_utils::annotate_with_ids, test_utils::codegen,
-};
+use crate::test_utils::codegen;
+use plc_index::index::test_utils::index_with_ids;
+use plc_resolver::test_utils::annotate_with_ids;
 use plc_util::filtered_assert_snapshot;
 /// # Architecture Design Record: POUs
 ///

@@ -14,9 +14,9 @@ use crate::{
         test_utils::{index, index_with_ids},
         ArgumentType, PouIndexEntry, VariableIndexEntry, VariableType,
     },
-    parser::test_utils::{literal_int, parse_and_preprocess},
     typesystem::{DataTypeInformation, InternalType, StructSource, TypeSize, INT_TYPE, VOID_TYPE},
 };
+use plc_parser::test_utils::{literal_int, parse_and_preprocess};
 
 #[test]
 fn index_not_case_sensitive() {
@@ -959,8 +959,8 @@ fn global_initializers_are_stored_in_the_const_expression_arena() {
         ";
     // WHEN the program is indexed
     let ids = IdProvider::default();
-    let (mut ast, ..) = crate::parser::parse(
-        crate::lexer::lex_with_ids(src, ids.clone(), SourceLocationFactory::internal(src)),
+    let (mut ast, ..) = plc_parser::parse(
+        plc_lexer::lex_with_ids(src, ids.clone(), SourceLocationFactory::internal(src)),
         LinkageType::Internal,
         "test.st",
     );
@@ -1001,8 +1001,8 @@ fn local_initializers_are_stored_in_the_const_expression_arena() {
         ";
     // WHEN the program is indexed
     let ids = IdProvider::default();
-    let (mut ast, ..) = crate::parser::parse(
-        crate::lexer::lex_with_ids(src, ids.clone(), SourceLocationFactory::internal(src)),
+    let (mut ast, ..) = plc_parser::parse(
+        plc_lexer::lex_with_ids(src, ids.clone(), SourceLocationFactory::internal(src)),
         LinkageType::Internal,
         "test.st",
     );
@@ -1037,8 +1037,8 @@ fn datatype_initializers_are_stored_in_the_const_expression_arena() {
         ";
     // WHEN the program is indexed
     let ids = IdProvider::default();
-    let (mut ast, ..) = crate::parser::parse(
-        crate::lexer::lex_with_ids(src, ids.clone(), SourceLocationFactory::internal(src)),
+    let (mut ast, ..) = plc_parser::parse(
+        plc_lexer::lex_with_ids(src, ids.clone(), SourceLocationFactory::internal(src)),
         LinkageType::Internal,
         "test.st",
     );
@@ -1064,8 +1064,8 @@ fn array_dimensions_are_stored_in_the_const_expression_arena() {
         ";
     // WHEN the program is indexed
     let ids = IdProvider::default();
-    let (mut ast, ..) = crate::parser::parse(
-        crate::lexer::lex_with_ids(src, ids.clone(), SourceLocationFactory::internal(src)),
+    let (mut ast, ..) = plc_parser::parse(
+        plc_lexer::lex_with_ids(src, ids.clone(), SourceLocationFactory::internal(src)),
         LinkageType::Internal,
         "test.st",
     );
@@ -1096,9 +1096,9 @@ fn array_dimensions_are_stored_in_the_const_expression_arena() {
         format!(
             "{:#?}",
             AstFactory::create_binary_expression(
-                crate::parser::test_utils::ref_to("LEN"),
+                plc_parser::test_utils::ref_to("LEN"),
                 Operator::Minus,
-                crate::parser::test_utils::literal_int(1),
+                plc_parser::test_utils::literal_int(1),
                 0
             )
         ),
@@ -1121,9 +1121,9 @@ fn array_dimensions_are_stored_in_the_const_expression_arena() {
         })
         .unwrap();
 
-    assert_eq!(format!("{:#?}", crate::parser::test_utils::ref_to("MIN")), format!("{start_1:#?}"));
+    assert_eq!(format!("{:#?}", plc_parser::test_utils::ref_to("MIN")), format!("{start_1:#?}"));
 
-    assert_eq!(format!("{:#?}", crate::parser::test_utils::ref_to("MAX")), format!("{end_1:#?}"));
+    assert_eq!(format!("{:#?}", plc_parser::test_utils::ref_to("MAX")), format!("{end_1:#?}"));
 }
 
 #[test]
@@ -1134,8 +1134,8 @@ fn string_dimensions_are_stored_in_the_const_expression_arena() {
         ";
     // WHEN the program is indexed
     let ids = IdProvider::default();
-    let (mut ast, ..) = crate::parser::parse(
-        crate::lexer::lex_with_ids(src, ids.clone(), SourceLocationFactory::internal(src)),
+    let (mut ast, ..) = plc_parser::parse(
+        plc_lexer::lex_with_ids(src, ids.clone(), SourceLocationFactory::internal(src)),
         LinkageType::Internal,
         "test.st",
     );

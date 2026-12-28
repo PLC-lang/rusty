@@ -1,0 +1,40 @@
+[package]
+name = "plc-compiler"
+version.workspace = true
+authors = [
+    "Ghaith Hachem <ghaith.hachem@gmail.com>",
+    "Mathias Rieder <mathias.rieder@gmail.com>",
+]
+edition = "2021"
+description = "Deprecated: use the plc_* crates. IEC 61131-3 Structured Text compiler library"
+readme = "../../README.md"
+repository = "https://github.com/PLC-lang/rusty"
+license = "LGPL-3.0"
+keywords = ["iec61131", "st", "Structued_Text"]
+categories = ["development-tools::build-utils"]
+
+[features]
+default = []
+verify = ["plc_codegen/verify"]
+
+[dependencies]
+plc_ast.workspace = true
+plc_codegen.workspace = true
+plc_diagnostics.workspace = true
+plc_driver.workspace = true
+plc_index.workspace = true
+plc_lexer.workspace = true
+plc_linker.workspace = true
+plc_lowering.workspace = true
+plc_options.workspace = true
+plc_parser.workspace = true
+plc_resolver.workspace = true
+plc_source.workspace = true
+plc_validation.workspace = true
+
+[badges]
+maintenance = { status = "deprecated" }
+
+[lib]
+name = "rusty"
+path = "src/lib.rs"

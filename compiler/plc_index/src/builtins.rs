@@ -7,8 +7,6 @@ use plc_ast::{
 };
 use plc_source::source_location::SourceLocationFactory;
 
-use crate::{lexer, parser};
-
 /// Declares the [`Builtin`] functions, each with its name and the file that declares its signature.
 macro_rules! builtins {
     ($($variant:ident => ($name:literal, $file:literal),)*) => {
@@ -80,8 +78,8 @@ pub const MODULO_NATURES: &[TypeNature] = &[TypeNature::Num, TypeNature::Duratio
 /// Parses the declarations of all builtin functions.
 pub fn parse_built_ins(id_provider: IdProvider) -> CompilationUnit {
     let src = Builtin::ALL.iter().map(|it| it.declaration()).collect::<Vec<_>>().join(" ");
-    let mut unit = parser::parse(
-        lexer::lex_with_ids(&src, id_provider.clone(), SourceLocationFactory::internal(&src)),
+    let mut unit = plc_parser::parse(
+        plc_lexer::lex_with_ids(&src, id_provider.clone(), SourceLocationFactory::internal(&src)),
         LinkageType::BuiltIn,
         "<builtin>",
     )

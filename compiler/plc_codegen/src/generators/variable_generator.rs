@@ -3,14 +3,14 @@
 /// offers operations to generate global variables
 use crate::{
     debug::{Debug, DebugBuilderEnum},
-    index::{FxIndexSet, Index, PouIndexEntry, VariableIndexEntry},
     llvm_index::LlvmTypedIndex,
     llvm_typesystem::cast_if_needed,
-    resolver::{AnnotationMap, AstAnnotations, Dependency},
 };
 use inkwell::{module::Module, values::GlobalValue};
 use plc_ast::ast::LinkageType;
 use plc_diagnostics::diagnostics::Diagnostic;
+use plc_index::index::{FxIndexSet, Index, PouIndexEntry, VariableIndexEntry};
+use plc_resolver::{AnnotationMap, AstAnnotations, Dependency};
 
 use super::{
     data_type_generator::get_default_for,

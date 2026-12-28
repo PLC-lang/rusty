@@ -2,7 +2,8 @@
 
 use plc_ast::{ast::CompilationUnit, provider::IdProvider};
 
-use crate::{index::Index, AnnotationMapImpl, StatementAnnotation, TypeAnnotator};
+use crate::{AnnotationMapImpl, StatementAnnotation, TypeAnnotator};
+use plc_index::index::Index;
 
 impl AnnotationMapImpl {
     pub fn annotations(&self) -> impl Iterator<Item = &StatementAnnotation> {

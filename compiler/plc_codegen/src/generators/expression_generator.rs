@@ -3,17 +3,8 @@
 use crate::{
     debug::{Debug, DebugBuilderEnum},
     generators::data_type_generator::get_default_for,
-    index::{
-        const_expressions::ConstId, ArgumentType, ImplementationIndexEntry, ImplementationType, Index,
-        PouIndexEntry, VariableIndexEntry, VariableType,
-    },
     llvm_index::LlvmTypedIndex,
     llvm_typesystem::cast_if_needed,
-    resolver::{get_implicit_call_parameter, AnnotationMap, AstAnnotations, StatementAnnotation},
-    typesystem::{
-        self, DataType, DataTypeInformation, DataTypeInformationProvider, Dimension, StringEncoding, VarArgs,
-        DEFAULT_STRING_LEN, DINT_TYPE,
-    },
     CodegenError,
 };
 use inkwell::{
@@ -26,6 +17,17 @@ use inkwell::{
     },
     AddressSpace, FloatPredicate, IntPredicate,
 };
+use plc_index::{
+    index::{
+        const_expressions::ConstId, ArgumentType, ImplementationIndexEntry, ImplementationType, Index,
+        PouIndexEntry, VariableIndexEntry, VariableType,
+    },
+    typesystem::{
+        self, DataType, DataTypeInformation, DataTypeInformationProvider, Dimension, StringEncoding, VarArgs,
+        DEFAULT_STRING_LEN, DINT_TYPE,
+    },
+};
+use plc_resolver::{get_implicit_call_parameter, AnnotationMap, AstAnnotations, StatementAnnotation};
 use rustc_hash::FxHashSet;
 
 use plc_ast::{

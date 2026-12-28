@@ -1,9 +1,7 @@
-use crate::{
-    index::test_utils::index_with_ids,
-    resolver::{Dependency, TypeAnnotator},
-    test_utils::lower_generics_single_unit,
-};
+use crate::test_utils::lower_generics_single_unit;
 use plc_ast::provider::IdProvider;
+use plc_index::index::test_utils::index_with_ids;
+use plc_resolver::{Dependency, TypeAnnotator};
 
 #[test]
 fn generic_function_concrete_type_resolved() {

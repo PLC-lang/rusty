@@ -11,12 +11,12 @@ use plc_ast::ast::{Identifier, Interface, PropertyBlock, PropertyKind, VariableB
 use plc_diagnostics::diagnostics::Diagnostic;
 use rustc_hash::FxHashMap;
 
-use crate::{
+use crate::types;
+use plc_index::{
     index::{Index, PouIndexEntry},
-    resolver::AnnotationMap,
-    types,
     typesystem::DataType,
 };
+use plc_resolver::AnnotationMap;
 
 use super::{ValidationContext, Validator, Validators};
 

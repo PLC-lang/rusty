@@ -60,12 +60,12 @@ use plc_ast::{
 };
 use plc_source::source_location::SourceLocation;
 
-use crate::{
-    helper::create_member_reference_with_location,
+use crate::helper::create_member_reference_with_location;
+use plc_index::{
     index::Index,
-    resolver::{AnnotationMap, StatementAnnotation},
     typesystem::{DataType, DataTypeInformation},
 };
+use plc_resolver::{AnnotationMap, StatementAnnotation};
 
 // Performs lowering for aggregate types defined in functions
 #[derive(Default)]
@@ -983,17 +983,17 @@ mod tests {
     use crate::{
         calls::AggregateTypeLowerer,
         control_statement::ControlStatementLowerer,
-        index::{
-            indexer,
-            test_utils::{index as test_index, index_unit_with_id, index_with_ids},
-        },
-        resolver::test_utils::annotate_with_ids,
         test_utils::{annotate_and_lower_with_ids, index_and_lower},
     };
     use insta::{assert_debug_snapshot, assert_snapshot};
     use plc_ast::mut_visitor::AstVisitorMut;
     use plc_ast::provider::IdProvider;
     use plc_ast::ser::AstSerializer;
+    use plc_index::index::{
+        indexer,
+        test_utils::{index as test_index, index_unit_with_id, index_with_ids},
+    };
+    use plc_resolver::test_utils::annotate_with_ids;
     use pretty_assertions::assert_eq;
 
     #[test]

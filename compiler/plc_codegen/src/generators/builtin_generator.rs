@@ -12,12 +12,12 @@ use plc_ast::{
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 
-use crate::{
+use crate::CodegenError;
+use plc_index::{
     builtins::{extract_actual_parameter, order_arguments, Builtin},
-    resolver::{AnnotationMap, StatementAnnotation},
     typesystem::{get_literal_actual_signed_type_name, DataTypeInformationProvider},
-    CodegenError,
 };
+use plc_resolver::{AnnotationMap, StatementAnnotation};
 
 use super::expression_generator::{self, ExpressionCodeGenerator, ExpressionValue};
 

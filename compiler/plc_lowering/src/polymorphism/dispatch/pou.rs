@@ -119,11 +119,11 @@ use plc_ast::{
 };
 use plc_source::source_location::SourceLocation;
 
-use crate::{
+use plc_index::{
     index::{Index, PouIndexEntry},
-    resolver::{AnnotationMap, AnnotationMapImpl, StatementAnnotation},
     typesystem::{DataType, DataTypeInformation},
 };
+use plc_resolver::{AnnotationMap, AnnotationMapImpl, StatementAnnotation};
 
 // TODO: Rename to something more specific
 pub struct PolymorphicCallLowerer<'a> {

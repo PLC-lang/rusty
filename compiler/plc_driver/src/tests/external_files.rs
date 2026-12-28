@@ -1,4 +1,4 @@
-use plc::DebugLevel;
+use plc_options::DebugLevel;
 use source_code::SourceCode;
 
 use crate::tests::compile_to_string;

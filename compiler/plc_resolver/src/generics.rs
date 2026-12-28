@@ -7,16 +7,15 @@ use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 use rustc_hash::FxHashMap;
 
-use crate::{
-    get_implicit_call_parameter,
+use crate::{get_implicit_call_parameter, AnnotationMap};
+use plc_index::{
+    builtins::get_builtin,
     index::{ArgumentType, Index, PouIndexEntry, VariableType},
     typesystem::{
         self, DataType, DataTypeInformation, StringEncoding, BOOL_TYPE, CHAR_TYPE, DATE_TYPE, REAL_TYPE,
         SINT_TYPE, STRING_TYPE, TIME_TYPE, USINT_TYPE, WSTRING_TYPE,
     },
-    AnnotationMap,
 };
-use plc_index::builtins::get_builtin;
 
 use super::{builtins::get_generic_name_resolver, StatementAnnotation, TypeAnnotator, VisitorContext};
 
@@ -164,7 +163,7 @@ impl TypeAnnotator<'_> {
 
                         if member.is_return() && !generic_function.is_builtin() {
                             let data_type_name =
-                                crate::index::indexer::pou_indexer::register_byref_pointer_type_for(
+                                plc_index::index::indexer::pou_indexer::register_byref_pointer_type_for(
                                     &mut self.annotation_map.new_index,
                                     entry.get_type_name(),
                                     true, // TODO(vosa): Is this correct? Why are generating a pointer type here

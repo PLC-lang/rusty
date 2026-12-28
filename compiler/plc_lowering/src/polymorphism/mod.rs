@@ -18,7 +18,8 @@ pub mod table;
 use plc_ast::{ast::CompilationUnit, provider::IdProvider};
 use plc_diagnostics::diagnostics::Diagnostic;
 
-use crate::{index::Index, resolver::AnnotationMapImpl};
+use plc_index::index::Index;
+use plc_resolver::AnnotationMapImpl;
 
 use self::{dispatch::DispatchLowerer, table::TableGenerator};
 

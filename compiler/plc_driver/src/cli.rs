@@ -15,8 +15,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use plc::output::{FormatOption, RelocationPreference};
-use plc::{ConfigFormat, DebugLevel, ErrorFormat, Target, Threads};
+use plc_options::{
+    output::{FormatOption, RelocationPreference},
+    ConfigFormat, DebugLevel, ErrorFormat, Target, Threads,
+};
 use plc_util::path::normalize_lexical_path;
 
 pub type ParameterError = clap::Error;
@@ -271,7 +273,7 @@ pub struct CompileParameters {
         default_value = "default",
         global = true
     )]
-    pub optimization: plc::OptimizationLevel,
+    pub optimization: plc_options::OptimizationLevel,
 
     #[clap(
         name = "error-format",
@@ -645,10 +647,10 @@ impl CompileParameters {
 
     pub fn debug_level(&self) -> DebugLevel {
         if self.generate_debug {
-            return DebugLevel::Full(plc::DEFAULT_DWARF_VERSION);
+            return DebugLevel::Full(plc_options::DEFAULT_DWARF_VERSION);
         }
         if self.generate_varinfo {
-            return DebugLevel::VariablesOnly(plc::DEFAULT_DWARF_VERSION);
+            return DebugLevel::VariablesOnly(plc_options::DEFAULT_DWARF_VERSION);
         }
         if let Some(version) = self.gdwarf_version {
             return DebugLevel::Full(version);
@@ -840,7 +842,7 @@ mod cli_tests {
 
     use super::{CompileParameters, SubCommands};
     use clap::error::{ContextKind, ContextValue, ErrorKind};
-    use plc::{
+    use plc_options::{
         output::{FormatOption, RelocationPreference},
         ConfigFormat, ErrorFormat, OptimizationLevel,
     };

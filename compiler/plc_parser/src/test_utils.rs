@@ -8,11 +8,9 @@ use plc_ast::{
 use plc_diagnostics::{diagnostician::Diagnostician, diagnostics::Diagnostic, reporter::DiagnosticReporter};
 use plc_source::source_location::{SourceLocation, SourceLocationFactory};
 
-use crate::lexer;
-
 pub fn parse(src: &str) -> (CompilationUnit, Vec<Diagnostic>) {
     crate::parse(
-        lexer::lex_with_ids(src, IdProvider::default(), SourceLocationFactory::internal(src)),
+        plc_lexer::lex_with_ids(src, IdProvider::default(), SourceLocationFactory::internal(src)),
         LinkageType::Internal,
         "test.st",
     )
@@ -31,7 +29,7 @@ pub fn parse_and_preprocess(src: &str) -> (CompilationUnit, String) {
     reporter.register_file("<internal>".to_string(), src.to_string());
     let id_provider = IdProvider::default();
     let (mut unit, diagnostic) = crate::parse(
-        lexer::lex_with_ids(src, id_provider.clone(), SourceLocationFactory::internal(src)),
+        plc_lexer::lex_with_ids(src, id_provider.clone(), SourceLocationFactory::internal(src)),
         LinkageType::Internal,
         "test.st",
     );

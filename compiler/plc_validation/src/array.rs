@@ -14,9 +14,9 @@ use plc_ast::{
     literals::AstLiteral,
 };
 use plc_diagnostics::diagnostics::Diagnostic;
-use plc_index::GlobalContext;
+use plc_index::{typesystem::DataTypeInformation, GlobalContext};
 
-use crate::{resolver::AnnotationMap, typesystem::DataTypeInformation};
+use plc_resolver::AnnotationMap;
 
 use super::{statement::validate_assignment, ValidationContext, Validator, Validators};
 

@@ -6,7 +6,7 @@ use iec61131std::timers::TimerParams;
 // Import common functionality into the integration tests
 mod common;
 
-use plc::codegen::CodegenContext;
+use plc_codegen::CodegenContext;
 /*
  * ┌───────────────────────────────────────────────────────┐   ┌────────────────────────────────────────────────────────────┐     ┌────────────────────────────────────────────────────────────┐
  * │ TP                                                    │   │ TON                                                        │     │ TOF                                                        │

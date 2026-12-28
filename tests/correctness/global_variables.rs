@@ -1,4 +1,4 @@
-use plc::codegen::CodegenContext;
+use plc_codegen::CodegenContext;
 
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
 use crate::*;

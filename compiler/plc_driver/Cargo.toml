@@ -9,7 +9,12 @@ description = "IEC 61131-3 Structured Text compiler"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-plc.workspace = true
+plc_codegen.workspace = true
+plc_linker.workspace = true
+plc_options.workspace = true
+plc_parser.workspace = true
+plc_resolver.workspace = true
+plc_validation.workspace = true
 ast.workspace = true
 project.workspace = true
 source_code.workspace = true
@@ -22,8 +27,10 @@ plc_llvm.workspace = true
 
 serde.workspace = true
 serde_json.workspace = true
+toml.workspace = true
 clap.workspace = true
 rayon.workspace = true
+rustc-hash.workspace = true
 tempfile.workspace = true
 indexmap.workspace = true
 env_logger.workspace = true
@@ -41,6 +48,7 @@ shadow-rs.workspace = true
 shadow-rs = { workspace = true, features = ["build"] }
 
 [dev-dependencies]
+plc_index = { workspace = true, features = ["test-utils"] }
 pretty_assertions.workspace = true
 insta.workspace = true
 

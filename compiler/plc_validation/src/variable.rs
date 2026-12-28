@@ -10,15 +10,16 @@ use super::{
     types::{data_type_is_fb_or_class_instance, visit_data_type_declaration},
     ValidationContext, Validator, Validators,
 };
-use crate::{index::const_expressions::ConstExpression, resolver::AnnotationMap};
-use crate::{
-    index::const_expressions::UnresolvableKind,
+use crate::statement::validate_enum_variant_assignment;
+use plc_index::{
+    index::{
+        const_expressions::{ConstExpression, UnresolvableKind},
+        PouIndexEntry, VariableIndexEntry,
+    },
     typesystem::{DataTypeInformation, TypeSize},
 };
-use crate::{
-    index::{PouIndexEntry, VariableIndexEntry},
-    resolver::{const_evaluator::find_operation_without_constant_value, StatementAnnotation},
-    statement::validate_enum_variant_assignment,
+use plc_resolver::{
+    const_evaluator::find_operation_without_constant_value, AnnotationMap, StatementAnnotation,
 };
 
 pub fn visit_config_variable<T: AnnotationMap>(

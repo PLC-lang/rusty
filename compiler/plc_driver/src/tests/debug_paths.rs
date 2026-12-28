@@ -119,7 +119,7 @@ mod linux {
         CompileOptions,
     };
     use insta::assert_snapshot;
-    use plc::DebugLevel;
+    use plc_options::DebugLevel;
     use std::fs;
 
     fn tempdir_base(cwd: &Path) -> &Path {
@@ -150,8 +150,8 @@ END_PROGRAM
             vec![source],
             vec![],
             CompileOptions {
-                debug_level: DebugLevel::Full(plc::DEFAULT_DWARF_VERSION),
-                optimization: plc::OptimizationLevel::None,
+                debug_level: DebugLevel::Full(plc_options::DEFAULT_DWARF_VERSION),
+                optimization: plc_options::OptimizationLevel::None,
                 ..Default::default()
             },
         )
@@ -201,8 +201,8 @@ END_PROGRAM
             vec![],
             CompileOptions {
                 root: Some(compile_root.clone()),
-                debug_level: DebugLevel::Full(plc::DEFAULT_DWARF_VERSION),
-                optimization: plc::OptimizationLevel::None,
+                debug_level: DebugLevel::Full(plc_options::DEFAULT_DWARF_VERSION),
+                optimization: plc_options::OptimizationLevel::None,
                 ..Default::default()
             },
         )
@@ -393,8 +393,8 @@ END_PROGRAM
             vec![source],
             vec![],
             CompileOptions {
-                debug_level: DebugLevel::Full(plc::DEFAULT_DWARF_VERSION),
-                optimization: plc::OptimizationLevel::None,
+                debug_level: DebugLevel::Full(plc_options::DEFAULT_DWARF_VERSION),
+                optimization: plc_options::OptimizationLevel::None,
                 debug_prefix_maps: vec![(cwd.clone(), virtual_root.clone())],
                 debug_compilation_dir: Some(virtual_root.clone()),
                 ..Default::default()
@@ -441,8 +441,8 @@ END_PROGRAM
             vec![source],
             vec![],
             CompileOptions {
-                debug_level: DebugLevel::Full(plc::DEFAULT_DWARF_VERSION),
-                optimization: plc::OptimizationLevel::None,
+                debug_level: DebugLevel::Full(plc_options::DEFAULT_DWARF_VERSION),
+                optimization: plc_options::OptimizationLevel::None,
                 debug_prefix_maps: vec![(cwd.clone(), PathBuf::from("/SOURCE_ROOT"))],
                 debug_compilation_dir: Some(PathBuf::from("/BUILD_ROOT")),
                 ..Default::default()
@@ -578,7 +578,7 @@ mod windows {
         CompileOptions,
     };
     use insta::assert_snapshot;
-    use plc::DebugLevel;
+    use plc_options::DebugLevel;
     use std::fs;
 
     fn has_windows_drive_prefix(value: &str) -> bool {
@@ -610,8 +610,8 @@ END_PROGRAM
             vec![canonical_path(&source)],
             vec![],
             CompileOptions {
-                debug_level: DebugLevel::Full(plc::DEFAULT_DWARF_VERSION),
-                optimization: plc::OptimizationLevel::None,
+                debug_level: DebugLevel::Full(plc_options::DEFAULT_DWARF_VERSION),
+                optimization: plc_options::OptimizationLevel::None,
                 debug_prefix_maps: vec![(cwd.clone(), PathBuf::from("/SOURCE_ROOT"))],
                 debug_compilation_dir: Some(PathBuf::from("/BUILD_ROOT")),
                 ..Default::default()
@@ -655,8 +655,8 @@ END_PROGRAM
             vec![source],
             vec![],
             CompileOptions {
-                debug_level: DebugLevel::Full(plc::DEFAULT_DWARF_VERSION),
-                optimization: plc::OptimizationLevel::None,
+                debug_level: DebugLevel::Full(plc_options::DEFAULT_DWARF_VERSION),
+                optimization: plc_options::OptimizationLevel::None,
                 ..Default::default()
             },
         )
@@ -714,8 +714,8 @@ END_PROGRAM
             vec![],
             CompileOptions {
                 root: Some(compile_root.clone()),
-                debug_level: DebugLevel::Full(plc::DEFAULT_DWARF_VERSION),
-                optimization: plc::OptimizationLevel::None,
+                debug_level: DebugLevel::Full(plc_options::DEFAULT_DWARF_VERSION),
+                optimization: plc_options::OptimizationLevel::None,
                 ..Default::default()
             },
         )
@@ -986,8 +986,8 @@ END_PROGRAM
             vec![source],
             vec![],
             CompileOptions {
-                debug_level: DebugLevel::Full(plc::DEFAULT_DWARF_VERSION),
-                optimization: plc::OptimizationLevel::None,
+                debug_level: DebugLevel::Full(plc_options::DEFAULT_DWARF_VERSION),
+                optimization: plc_options::OptimizationLevel::None,
                 debug_prefix_maps: vec![(cwd.clone(), virtual_root.clone())],
                 debug_compilation_dir: Some(virtual_root.clone()),
                 ..Default::default()
@@ -1039,8 +1039,8 @@ END_PROGRAM
             vec![source],
             vec![],
             CompileOptions {
-                debug_level: DebugLevel::Full(plc::DEFAULT_DWARF_VERSION),
-                optimization: plc::OptimizationLevel::None,
+                debug_level: DebugLevel::Full(plc_options::DEFAULT_DWARF_VERSION),
+                optimization: plc_options::OptimizationLevel::None,
                 debug_prefix_maps: vec![(cwd.clone(), PathBuf::from("/SOURCE_ROOT"))],
                 debug_compilation_dir: Some(PathBuf::from("/BUILD_ROOT")),
                 ..Default::default()

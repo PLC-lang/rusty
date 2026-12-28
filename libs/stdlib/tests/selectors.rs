@@ -1,7 +1,7 @@
 // Import common functionality into the integration tests
 mod common;
 
-use plc::codegen::CodegenContext;
+use plc_codegen::CodegenContext;
 use plc_source::Compilable;
 
 use crate::common::compile_and_load as compile;

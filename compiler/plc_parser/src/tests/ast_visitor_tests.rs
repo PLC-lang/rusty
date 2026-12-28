@@ -6,8 +6,6 @@ use plc_ast::{
 };
 use plc_source::source_location::SourceLocationFactory;
 
-use crate::lexer;
-
 /// This is a simple visitor that collects all identifiers and literals in a given body
 /// It is used by unit tests, to easily see if all identifiers (even the deeply nested ones) were visited
 /// and therefore that all subtrees of the AST were visited.
@@ -52,7 +50,7 @@ fn collect_identifiers(src: &str) -> IdentifierCollector {
 fn visit(src: &str, visitor: &mut impl AstVisitor) {
     let id_provider = IdProvider::default();
     let (compilation_unit, _) = crate::parse(
-        lexer::lex_with_ids(src, id_provider.clone(), SourceLocationFactory::internal(src)),
+        plc_lexer::lex_with_ids(src, id_provider.clone(), SourceLocationFactory::internal(src)),
         LinkageType::Internal,
         "test.st",
     );
@@ -550,7 +548,7 @@ fn test_count_assignments() {
 
     let id_provider = IdProvider::default();
     let (compilation_unit, _) = crate::parse(
-        lexer::lex_with_ids(
+        plc_lexer::lex_with_ids(
             "
             PROGRAM prg
                 a := b;

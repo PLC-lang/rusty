@@ -3,8 +3,8 @@ use crate::header_generator::{
     type_helper::{determine_type_attribute, extract_string_size, TypeHelper, TypeInformation},
     ExtendedTypeName,
 };
-use plc::typesystem::{DataType, DataTypeInformation, StringEncoding, BOOL_TYPE, REAL_SIZE};
 use plc_ast::ast::TypeNature;
+use plc_index::typesystem::{DataType, DataTypeInformation, StringEncoding, BOOL_TYPE, REAL_SIZE};
 
 impl TypeHelper for GeneratedHeaderForC {
     fn get_type_name_for_type(

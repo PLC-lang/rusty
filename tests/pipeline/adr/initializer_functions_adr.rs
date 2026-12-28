@@ -1,7 +1,8 @@
 use crate::index;
 use driver::{generate_to_string, parse_and_annotate, pipelines::AnnotatedProject};
 use insta::assert_debug_snapshot;
-use plc::{index::const_expressions::UnresolvableKind, resolver::const_evaluator::evaluate_constants};
+use plc_index::index::const_expressions::UnresolvableKind;
+use plc_resolver::const_evaluator::evaluate_constants;
 use plc_source::SourceCode;
 use plc_util::filtered_assert_snapshot;
 

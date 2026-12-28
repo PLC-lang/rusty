@@ -5,14 +5,16 @@ use plc_source::source_location::SourceLocation;
 
 use crate::{
     const_evaluator::{evaluate_constants, UnresolvableConstant},
+    test_utils::annotate_with_ids,
+    AnnotationMap,
+};
+use plc_index::{
     index::{
         const_expressions::{ConstExpression, UnresolvableKind},
         test_utils::{index, index_with_ids},
         Index,
     },
-    test_utils::annotate_with_ids,
     typesystem::DataTypeInformation,
-    AnnotationMap,
 };
 
 const EMPTY: Vec<UnresolvableConstant> = vec![];

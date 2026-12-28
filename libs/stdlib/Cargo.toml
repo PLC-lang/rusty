@@ -16,9 +16,10 @@ num.workspace = true
 paste.workspace = true
 
 [dev-dependencies]
+plc_codegen.workspace = true
+plc_options.workspace = true
 plc_driver.workspace = true
 plc_source.workspace = true
-plc.workspace = true
 libloading.workspace = true
 tempfile.workspace = true
 cc.workspace = true

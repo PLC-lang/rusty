@@ -4,11 +4,11 @@
 //! either a INPUT, OUTPUT or INOUT variable block thereby accepts a 1D array of type DINT as an argument.
 
 use crate::{
-    index::test_utils::index_with_ids,
-    resolver::{test_utils::annotate_with_ids, AnnotationMap},
     test_utils::codegen,
     tests::adr::util_macros::{annotate, deconstruct_call_statement},
 };
+use plc_index::index::test_utils::index_with_ids;
+use plc_resolver::{test_utils::annotate_with_ids, AnnotationMap};
 use plc_util::filtered_assert_snapshot;
 /// While declared as an array, VLAs are internally expanded into so called fat-pointer structs. These structs
 /// carry two metadata fields, namely (1) a pointer to an array and (2) an array with information about the

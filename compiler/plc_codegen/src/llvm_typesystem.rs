@@ -6,11 +6,11 @@ use inkwell::{
 };
 use plc_source::source_location::SourceLocation;
 
-use crate::{
+use plc_index::{
     index::Index,
-    resolver::StatementAnnotation,
     typesystem::{DataType, DataTypeInformation, InternalType, StructSource},
 };
+use plc_resolver::StatementAnnotation;
 
 use super::{generators::llvm::Llvm, llvm_index::LlvmTypedIndex, CodegenError};
 

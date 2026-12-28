@@ -6,10 +6,14 @@ license = "LGPL-3.0"
 description = "CFC/FBD XML -> Structured Text AST transpiler for the PLC compiler"
 
 [dependencies]
+plc_index.workspace = true
+plc_lexer.workspace = true
+plc_lowering.workspace = true
+plc_parser.workspace = true
+plc_resolver.workspace = true
 log.workspace = true
 serde.workspace = true
 quick-xml.workspace = true
-plc.workspace = true
 plc_ast.workspace = true
 plc_diagnostics.workspace = true
 plc_source.workspace = true

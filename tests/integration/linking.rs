@@ -9,7 +9,7 @@ use driver::{
     compile,
     pipelines::{participant::CodegenParticipant, BuildPipeline, GeneratedProject, Pipeline},
 };
-use plc::linker::{LinkerType, MockLinker};
+use plc_linker::{LinkerType, MockLinker};
 
 static TARGET: Option<&str> = Some("x86_64-linux-gnu");
 

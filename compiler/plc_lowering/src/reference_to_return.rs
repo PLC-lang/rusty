@@ -22,10 +22,6 @@
 //!         refVal REF= __exampleFunc_return_val_1;
 //!     ```
 
-use crate::{
-    index::Index,
-    resolver::{AnnotationMap, AstAnnotations},
-};
 use itertools::Itertools;
 use plc_ast::{
     ast::{
@@ -36,6 +32,8 @@ use plc_ast::{
     mut_visitor::{AstVisitorMut, WalkerMut},
     provider::IdProvider,
 };
+use plc_index::index::Index;
+use plc_resolver::{AnnotationMap, AstAnnotations};
 use plc_source::source_location::SourceLocation;
 
 const PROPERTY_GET_PREFIX: &str = "__get_";

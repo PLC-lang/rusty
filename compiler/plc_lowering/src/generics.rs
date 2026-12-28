@@ -29,18 +29,18 @@ use plc_ast::{
 use plc_diagnostics::diagnostics::Diagnostic;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::{
+use crate::helper::{create_member_reference_with_location, new_implementation, new_pou};
+use plc_index::{
     builtins,
-    helper::{create_member_reference_with_location, new_implementation, new_pou},
     index::{Index, PouIndexEntry},
-    resolver::{
-        generics::{
-            derive_generic_types, evaluate_generic_nature_violation, generic_name_resolver,
-            get_generic_candidate, get_specific_function_annotation, GenericType,
-        },
-        AnnotationMap, StatementAnnotation,
-    },
     typesystem::DataTypeInformation,
+};
+use plc_resolver::{
+    generics::{
+        derive_generic_types, evaluate_generic_nature_violation, generic_name_resolver,
+        get_generic_candidate, get_specific_function_annotation, GenericType,
+    },
+    AnnotationMap, StatementAnnotation,
 };
 
 /// Resolves a type-name reference in a generic template to its concrete monomorph type.

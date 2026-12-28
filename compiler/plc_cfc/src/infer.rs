@@ -96,10 +96,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use plc::index::Index;
-use plc::lowering::generics::derive_call_generic_map;
-use plc::resolver::{AnnotationMap, TypeAnnotator};
-use plc::typesystem::{DataType, DataTypeInformation};
 use plc_ast::ast::{
     flatten_expression_list, AstNode, AstStatement, CallStatement, CompilationUnit, DataTypeDeclaration,
     UnaryExpression, Variable,
@@ -107,6 +103,12 @@ use plc_ast::ast::{
 use plc_ast::control_statements::AstControlStatement;
 use plc_ast::provider::IdProvider;
 use plc_diagnostics::diagnostics::Diagnostic;
+use plc_index::{
+    index::Index,
+    typesystem::{DataType, DataTypeInformation},
+};
+use plc_lowering::generics::derive_call_generic_map;
+use plc_resolver::{AnnotationMap, TypeAnnotator};
 
 /// Runs one round; returns whether any temporary was patched, in both the
 /// unit's declarations and the index, meaning another round could make

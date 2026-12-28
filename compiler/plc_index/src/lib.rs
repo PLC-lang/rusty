@@ -9,9 +9,6 @@ use plc_source::{SourceCode, SourceContainer, SourceType};
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 
-use plc_lexer as lexer;
-use plc_parser as parser;
-
 pub mod builtins;
 mod datalayout;
 pub mod expression_path;

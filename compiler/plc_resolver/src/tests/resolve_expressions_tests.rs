@@ -15,14 +15,15 @@ use plc_source::source_location::SourceLocation;
 use pretty_assertions::assert_eq;
 
 use crate::{
-    assert_type_and_hint,
+    assert_type_and_hint, test_utils::annotate_with_ids, AnnotationMap, AnnotationMapImpl,
+    StatementAnnotation, TypeAnnotator,
+};
+use plc_index::{
     index::{test_utils::index_with_ids, ArgumentType, Index, VariableType},
-    test_utils::annotate_with_ids,
     typesystem::{
         DataTypeInformation, Dimension, TypeSize, BOOL_TYPE, BYTE_TYPE, DINT_TYPE, DWORD_TYPE, INT_TYPE,
         LINT_TYPE, LREAL_TYPE, REAL_TYPE, SINT_TYPE, UDINT_TYPE, UINT_TYPE, USINT_TYPE, VOID_TYPE, WORD_TYPE,
     },
-    AnnotationMap, AnnotationMapImpl, StatementAnnotation, TypeAnnotator,
 };
 
 #[test]
@@ -2671,7 +2672,7 @@ fn struct_members_initializers_type_hint_test() {
             .map(|v| {
                 annotations
                     .get_type_hint(v.initializer.as_ref().unwrap(), &index)
-                    .map(crate::typesystem::DataType::get_name)
+                    .map(plc_index::typesystem::DataType::get_name)
                     .unwrap()
             })
             .collect();
@@ -2773,7 +2774,7 @@ fn program_members_initializers_type_hint_test() {
         .map(|v| {
             annotations
                 .get_type_hint(v.initializer.as_ref().unwrap(), &index)
-                .map(crate::typesystem::DataType::get_name)
+                .map(plc_index::typesystem::DataType::get_name)
                 .unwrap()
         })
         .collect();

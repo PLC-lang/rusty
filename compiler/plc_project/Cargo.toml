@@ -6,7 +6,7 @@ license = "LGPL-3.0"
 description = "Project configuration and file resolution for the PLC Structured Text compiler"
 
 [dependencies]
-plc.workspace = true
+plc_options.workspace = true
 plc_diagnostics.workspace = true
 source_code.workspace = true
 serde.workspace = true

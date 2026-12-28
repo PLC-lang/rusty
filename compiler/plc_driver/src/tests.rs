@@ -3,9 +3,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use plc::{codegen::CodegenContext, DebugLevel};
+use plc_codegen::CodegenContext;
 use plc_diagnostics::{diagnostician::Diagnostician, diagnostics::Diagnostic};
 use plc_index::GlobalContext;
+use plc_options::DebugLevel;
 use project::project::Project;
 use serde::{Deserialize, Serialize};
 use source_code::SourceContainer;
@@ -121,7 +122,7 @@ where
     let compile_options = CompileOptions {
         root: root.map(PathBuf::from),
         debug_level,
-        optimization: plc::OptimizationLevel::None,
+        optimization: plc_options::OptimizationLevel::None,
         ..Default::default()
     };
     compile_to_string_with_options(sources, includes, compile_options)
@@ -265,7 +266,7 @@ where
         project,
         diagnostician,
         compile_parameters: None,
-        linker: plc::linker::LinkerType::Internal,
+        linker: plc_linker::LinkerType::Internal,
         mutable_participants: Default::default(),
         participants: Default::default(),
         module_name: Some("<internal>".to_string()),

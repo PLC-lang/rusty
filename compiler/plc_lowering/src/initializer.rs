@@ -47,10 +47,7 @@ use crate::{
         create_ref_assignment_with_index, extract_ref_call_argument, get_unit_name, new_constructor,
         new_unit_constructor,
     },
-    index::{const_expressions::ConstId, FxIndexMap, Index},
     loops::helper as loop_helper,
-    resolver::AnnotationMap,
-    typesystem::DataTypeInformation,
 };
 use plc_ast::{
     ast::{
@@ -62,6 +59,11 @@ use plc_ast::{
     visitor::{AstVisitor, Walker},
 };
 use plc_diagnostics::diagnostics::Diagnostic;
+use plc_index::{
+    index::{const_expressions::ConstId, FxIndexMap, Index},
+    typesystem::DataTypeInformation,
+};
+use plc_resolver::AnnotationMap;
 use plc_source::source_location::SourceLocation;
 
 #[derive(Debug, Clone)]

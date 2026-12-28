@@ -35,7 +35,7 @@ fn lower_and_serialize_statements(source: impl Into<SourceCode>, pous: &[&str]) 
 }
 
 mod fatpointer {
-    use plc::lowering::polymorphism::dispatch::interface::FATPOINTER_TYPE_NAME;
+    use plc_lowering::polymorphism::dispatch::interface::FATPOINTER_TYPE_NAME;
 
     #[test]
     fn is_generated_on_demand() {

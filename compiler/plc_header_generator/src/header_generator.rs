@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-use plc::{index::Index, resolver::const_evaluator};
 use plc_ast::{
     ast::{
         self, AstNode, AstStatement, CompilationUnit, DataTypeDeclaration, ReferenceAccess,
@@ -9,6 +8,8 @@ use plc_ast::{
     literals::AstLiteral,
 };
 use plc_diagnostics::diagnostics::Diagnostic;
+use plc_index::index::Index;
+use plc_resolver::const_evaluator;
 
 use crate::{
     header_generator::{

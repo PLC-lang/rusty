@@ -6,11 +6,11 @@ use plc_ast::{
 use plc_source::source_location::SourceLocation;
 
 use crate::{
-    assert_type_and_hint,
+    assert_type_and_hint, test_utils::annotate_with_ids, AnnotationMap, StatementAnnotation, TypeAnnotator,
+};
+use plc_index::{
     index::{test_utils::index_with_ids, ArgumentType},
-    test_utils::annotate_with_ids,
     typesystem::{DataType, DataTypeInformation, StringEncoding, TypeSize, DINT_TYPE},
-    AnnotationMap, StatementAnnotation, TypeAnnotator,
 };
 
 #[test]
@@ -58,8 +58,8 @@ fn string_literals_are_annotated() {
             name: "__STRING_3".into(),
             nature: TypeNature::String,
             information: DataTypeInformation::String {
-                encoding: crate::typesystem::StringEncoding::Utf8,
-                size: crate::typesystem::TypeSize::LiteralInteger(4),
+                encoding: plc_index::typesystem::StringEncoding::Utf8,
+                size: plc_index::typesystem::TypeSize::LiteralInteger(4),
                 declared_with_length: true,
             },
             location: SourceLocation::internal(),
@@ -73,8 +73,8 @@ fn string_literals_are_annotated() {
             name: "__WSTRING_6".into(),
             nature: TypeNature::String,
             information: DataTypeInformation::String {
-                encoding: crate::typesystem::StringEncoding::Utf16,
-                size: crate::typesystem::TypeSize::LiteralInteger(7),
+                encoding: plc_index::typesystem::StringEncoding::Utf16,
+                size: plc_index::typesystem::TypeSize::LiteralInteger(7),
                 declared_with_length: true,
             },
             location: SourceLocation::internal(),
@@ -315,7 +315,7 @@ fn enum_literals_target_are_annotated() {
                 resulting_type: "Color".into(),
                 qualified_name: "Color.Red".into(),
                 constant: true,
-                argument_type: ArgumentType::ByVal(crate::index::VariableType::Global),
+                argument_type: ArgumentType::ByVal(plc_index::index::VariableType::Global),
                 auto_deref: None,
             }),
             annotations.get(target)

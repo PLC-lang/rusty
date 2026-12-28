@@ -2,13 +2,12 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Once;
 
-use plc::codegen::CodegenContext;
+use plc_codegen::CodegenContext;
 use plc_driver::runner::compile_with_includes;
 use plc_source::{Compilable, SourceCode, SourceContainer};
 
 use libloading::{Library, Symbol};
-use plc::OptimizationLevel;
-use plc::Target;
+use plc_options::{OptimizationLevel, Target};
 use tempfile::TempDir;
 
 pub struct CompiledModule {

@@ -1056,7 +1056,7 @@ mod helper {
     use plc_source::SourceCode;
 
     use crate::index_units;
-    use plc::{index::Index, typesystem::DataTypeInformation};
+    use plc_index::{index::Index, typesystem::DataTypeInformation};
 
     pub fn lower_and_serialize(source: impl Into<SourceCode>) -> String {
         pub fn lower_with_index(source: impl Into<SourceCode>) -> (CompilationUnit, Index) {

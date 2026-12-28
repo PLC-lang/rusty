@@ -21,11 +21,11 @@ mod transpiler;
 
 pub use infer::{infer_temporary_types, unresolved_temporaries};
 
-use plc::index::Index;
 use plc_ast::ast::{CompilationUnit, LinkageType};
 use plc_ast::provider::IdProvider;
 use plc_diagnostics::diagnostician::Diagnostician;
 use plc_diagnostics::diagnostics::{Diagnostic, Severity};
+use plc_index::index::Index;
 use plc_source::{SourceCode, SourceContainer};
 
 use crate::model::Pou;
@@ -85,14 +85,17 @@ pub fn transpile_file(
 
 #[cfg(test)]
 mod test_utils {
-    use plc::index::{indexer, Index};
-    use plc::{builtins, lexer, parser, typesystem};
     use plc_ast::ast::{pre_process, CompilationUnit, LinkageType};
     use plc_ast::provider::IdProvider;
     use plc_ast::ser::AstSerializer;
     use plc_diagnostics::diagnostician::Diagnostician;
     use plc_diagnostics::diagnostics::{Diagnostic, Severity};
     use plc_diagnostics::reporter::DiagnosticReporter;
+    use plc_index::{
+        builtins,
+        index::{indexer, Index},
+        typesystem,
+    };
     use plc_source::source_location::SourceLocationFactory;
     use plc_source::SourceCode;
 
@@ -118,8 +121,8 @@ mod test_utils {
 
             let source = std::fs::read_to_string(&path).unwrap();
             let factory = SourceLocationFactory::internal(&source);
-            let session = lexer::lex_with_ids(&source, IdProvider::default(), factory);
-            let (mut unit, _) = parser::parse(session, LinkageType::Internal, "<callees>");
+            let session = plc_lexer::lex_with_ids(&source, IdProvider::default(), factory);
+            let (mut unit, _) = plc_parser::parse(session, LinkageType::Internal, "<callees>");
 
             // Pre-process like the driver, so e.g. generic bindings index correctly.
             pre_process(&mut unit, IdProvider::default());

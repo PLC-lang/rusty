@@ -6,7 +6,8 @@ use plc_ast::{
     provider::IdProvider,
 };
 
-use crate::{assert_type_and_hint, index::test_utils::index_with_ids, TypeAnnotator};
+use crate::{assert_type_and_hint, TypeAnnotator};
+use plc_index::index::test_utils::index_with_ids;
 
 #[test]
 fn binary_expressions_resolves_types() {

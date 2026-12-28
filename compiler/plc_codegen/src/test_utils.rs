@@ -10,12 +10,10 @@ use plc_diagnostics::{diagnostician::Diagnostician, diagnostics::Diagnostic, rep
 use plc_options::{DebugLevel, Target};
 use plc_source::{Compilable, SourceCode};
 
-use crate::{
-    index::{test_utils::index_with_diagnostics, Index},
-    lowering::test_utils::{annotate_and_lower_with_ids, index_and_lower},
-    resolver::{const_evaluator::evaluate_constants, AnnotationMapImpl, AstAnnotations, TypeAnnotator},
-    CodegenContext, GeneratedModule,
-};
+use crate::{CodegenContext, GeneratedModule};
+use plc_index::index::{test_utils::index_with_diagnostics, Index};
+use plc_lowering::test_utils::{annotate_and_lower_with_ids, index_and_lower};
+use plc_resolver::{const_evaluator::evaluate_constants, AnnotationMapImpl, AstAnnotations, TypeAnnotator};
 
 pub fn codegen_without_unwrap(src: &str) -> Result<String, String> {
     codegen_debug_without_unwrap(src, DebugLevel::None)

@@ -20,13 +20,13 @@ use self::{
     llvm_index::LlvmTypedIndex,
     options::{get_codegen_level, get_opt_params, get_target_triple},
 };
-use crate::resolver::{AstAnnotations, Dependency, StringLiterals};
 use plc_options::{
     output::{FormatOption, RelocationPreference},
     DebugLevel, OptimizationLevel, Target,
 };
+use plc_resolver::{AstAnnotations, Dependency, StringLiterals};
 
-use crate::index::*;
+use plc_index::index::*;
 
 use inkwell::{
     builder::BuilderError,
@@ -43,13 +43,8 @@ use inkwell::{
 };
 use plc_ast::ast::CompilationUnit;
 use plc_diagnostics::diagnostics::Diagnostic;
-use plc_index::{builtins, index, typesystem};
 use plc_llvm::TargetMachineExt;
-use plc_resolver as resolver;
 use plc_source::source_location::{FileMarker, SourceLocation};
-
-#[cfg(test)]
-use {plc_lowering as lowering, plc_parser as parser};
 
 mod debug;
 pub(crate) mod generators;

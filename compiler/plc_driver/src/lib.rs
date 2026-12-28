@@ -20,9 +20,9 @@ use std::{
 };
 
 use cli::{CompileParameters, ParameterError};
-use plc::{
-    codegen::CodegenContext,
-    linker::LinkerType,
+use plc_codegen::CodegenContext;
+use plc_linker::LinkerType;
+use plc_options::{
     output::{FormatOption, RelocationPreference},
     DebugLevel, ErrorFormat, OptimizationLevel, Target,
 };
@@ -35,6 +35,8 @@ use source_code::SourceContainer;
 
 pub mod artifacts;
 pub mod cli;
+pub mod hardware_binding;
+pub mod hw_map;
 pub mod pipelines;
 
 shadow!(build);

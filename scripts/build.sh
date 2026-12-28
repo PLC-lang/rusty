@@ -54,11 +54,11 @@ function run_coverage() {
     log "Collecting coverage results"
     grcov . --binary-path ./target/debug/ -s . -t lcov --branch \
         --ignore "/*" \
-        --ignore "src/main.rs" \
-        --ignore "src/*/tests.rs" \
-        --ignore "src/*/tests/*" \
+        --ignore "compiler/*/tests.rs" \
+        --ignore "compiler/*/tests/*" \
+        --ignore "compiler/*/test_utils.rs" \
         --ignore "tests/*" \
-        --ignore "src/lexer/tokens.rs" \
+        --ignore "compiler/plc_lexer/src/lexer/tokens.rs" \
         --ignore-not-existing -o lcov.info
 }
 

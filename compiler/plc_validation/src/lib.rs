@@ -3,22 +3,20 @@
 use plc_ast::ast::{AstNode, CompilationUnit, DirectAccessType};
 use plc_derive::Validators;
 use plc_diagnostics::diagnostics::Diagnostic;
-use plc_index::{expression_path, index, typesystem, GlobalContext};
-use plc_resolver as resolver;
-use plc_source::source_location::SourceLocation;
-use property::visit_property;
-use rustc_hash::FxHashMap;
-use variable::visit_config_variable;
-
-use crate::{
+use plc_index::{
     expression_path::ExpressionPath,
     index::{
         const_expressions::{ConstExpression, UnresolvableKind},
         FxIndexSet, Index, PouIndexEntry,
     },
-    resolver::AnnotationMap,
     typesystem::{DataType, DataTypeInformation},
+    GlobalContext,
 };
+use plc_resolver::AnnotationMap;
+use plc_source::source_location::SourceLocation;
+use property::visit_property;
+use rustc_hash::FxHashMap;
+use variable::visit_config_variable;
 
 use self::{
     global::GlobalValidator,
@@ -27,9 +25,6 @@ use self::{
     types::visit_user_type_declaration,
     variable::visit_variable_block,
 };
-
-#[cfg(test)]
-use {plc_lexer as lexer, plc_lowering as lowering, plc_parser as parser};
 
 mod array;
 mod builtins;

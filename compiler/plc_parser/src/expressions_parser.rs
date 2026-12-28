@@ -1,19 +1,16 @@
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
 
-use crate::{
-    expect_token,
-    lexer::{
-        ParseSession,
-        Token::{self, *},
-        TokenClass,
-    },
-    parse_any_in_region,
-};
+use crate::{expect_token, parse_any_in_region};
 use plc_ast::{
     ast::{AstFactory, AstNode, AstStatement, DirectAccessType, Operator},
     literals::AstLiteral,
 };
 use plc_diagnostics::diagnostics::Diagnostic;
+use plc_lexer::{
+    ParseSession,
+    Token::{self, *},
+    TokenClass,
+};
 use plc_source::source_location::SourceLocation;
 use std::ops::Range;
 

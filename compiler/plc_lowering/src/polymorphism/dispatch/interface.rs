@@ -140,11 +140,11 @@ use plc_ast::{
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 
-use crate::{
+use plc_index::{
     index::{Index, VariableIndexEntry},
-    resolver::{AnnotationMap, AnnotationMapImpl, StatementAnnotation},
     typesystem::{DataType, VOID_INTERNAL_NAME},
 };
+use plc_resolver::{AnnotationMap, AnnotationMapImpl, StatementAnnotation};
 
 use super::validation::{self, Binding};
 
@@ -723,10 +723,9 @@ impl InterfaceDispatchLowerer<'_> {
 /// Helper functions for AST construction and type checking.
 mod helper {
     use super::*;
-    use crate::{
-        builtins, polymorphism::table::interface::helper as itable_helper, typesystem::DataTypeInformation,
-    };
+    use crate::polymorphism::table::interface::helper as itable_helper;
     use plc_ast::ast::MultipliedStatement;
+    use plc_index::{builtins, typesystem::DataTypeInformation};
 
     /// Rewrites an interface method call into an indirect dispatch through the itable.
     /// Applies four in-place transformations to the operator and parameters:

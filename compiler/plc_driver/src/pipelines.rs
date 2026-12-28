@@ -18,23 +18,7 @@ use ast::{
 
 use itertools::Itertools;
 use participant::{PipelineParticipant, PipelineParticipantMut};
-use plc::{
-    codegen::{options::get_target_triple, CodegenContext, GeneratedModule},
-    index::{indexer, FxIndexSet, Index},
-    linker::LinkerType,
-    lowering::{
-        calls::AggregateTypeLowerer, generics::GenericLowerer, polymorphism::PolymorphismLowerer,
-        property::PropertyLowerer,
-    },
-    output::{FormatOption, RelocationPreference},
-    parser::parse_file,
-    resolver::{
-        const_evaluator::UnresolvableConstant, AnnotationMapImpl, AstAnnotations, Dependency, StringLiterals,
-        TypeAnnotator,
-    },
-    validation::Validator,
-    ConfigFormat, ErrorFormat, Target, Threads,
-};
+use plc_codegen::{options::get_target_triple, CodegenContext, GeneratedModule};
 use plc_diagnostics::{
     diagnostician::Diagnostician,
     diagnostics::{Diagnostic, Severity},
@@ -43,11 +27,26 @@ use plc_header_generator::{
     header_generator::{combine_generated_headers, get_generated_header, GeneratedHeader},
     GenerateHeaderOptions,
 };
-use plc_index::GlobalContext;
-use plc_lowering::{
-    control_statement::ControlStatementParticipant, inheritance::InheritanceLowerer, loops::LoopDesugarer,
-    reference_to_return::ReferenceToReturnParticipant, retain::RetainParticipant,
+use plc_index::{
+    index::{indexer, FxIndexSet, Index},
+    GlobalContext,
 };
+use plc_linker::LinkerType;
+use plc_lowering::{
+    calls::AggregateTypeLowerer, control_statement::ControlStatementParticipant, generics::GenericLowerer,
+    inheritance::InheritanceLowerer, loops::LoopDesugarer, polymorphism::PolymorphismLowerer,
+    property::PropertyLowerer, reference_to_return::ReferenceToReturnParticipant, retain::RetainParticipant,
+};
+use plc_options::{
+    output::{FormatOption, RelocationPreference},
+    ConfigFormat, ErrorFormat, Target, Threads,
+};
+use plc_parser::parse_file;
+use plc_resolver::{
+    const_evaluator::UnresolvableConstant, AnnotationMapImpl, AstAnnotations, Dependency, StringLiterals,
+    TypeAnnotator,
+};
+use plc_validation::Validator;
 use project::{
     object::Object,
     project::{LibraryInformation, Project},
@@ -708,16 +707,16 @@ impl ParsedProject {
         }
 
         // import built-in types like INT, BOOL, etc.
-        for data_type in plc::typesystem::get_builtin_types() {
+        for data_type in plc_index::typesystem::get_builtin_types() {
             global_index.register_type(data_type);
         }
 
         // import builtin functions
-        let builtins = plc::builtins::parse_built_ins(id_provider);
+        let builtins = plc_index::builtins::parse_built_ins(id_provider);
         global_index.import(indexer::index(&builtins));
 
         //TODO: evaluate constants should probably be a participant
-        let (index, _unresolvables) = plc::resolver::const_evaluator::evaluate_constants(global_index);
+        let (index, _unresolvables) = plc_resolver::const_evaluator::evaluate_constants(global_index);
 
         IndexedProject { project: ParsedProject { units }, index, _unresolvables }
     }
@@ -882,7 +881,7 @@ impl AnnotatedProject {
         // Determine target from compile_options or use default
         let target = target.unwrap_or(&Target::System);
 
-        let mut code_generator = plc::codegen::CodeGen::new(
+        let mut code_generator = plc_codegen::CodeGen::new(
             context,
             compile_options.root.as_deref(),
             unit.file,
@@ -967,8 +966,8 @@ impl AnnotatedProject {
         format: ConfigFormat,
         location: &str,
     ) -> Result<(), Diagnostic> {
-        let hw_conf = plc::hardware_binding::collect_hardware_configuration(&self.index)?;
-        let generated_conf = plc::hardware_binding::generate_hardware_configuration(&hw_conf, format)?;
+        let hw_conf = crate::hardware_binding::collect_hardware_configuration(&self.index)?;
+        let generated_conf = crate::hardware_binding::generate_hardware_configuration(&hw_conf, format)?;
         File::create(location).and_then(|mut it| it.write_all(generated_conf.as_bytes())).map_err(|it| {
             Diagnostic::new(it.to_string()).with_internal_error(it.into()).with_error_code("E002")
         })?;
@@ -976,8 +975,8 @@ impl AnnotatedProject {
     }
 
     pub fn generate_hw_map(&self, format: ConfigFormat, location: &str) -> Result<(), Diagnostic> {
-        let map = plc::hw_map::collect_hw_map(&self.index)?;
-        let serialized = plc::hw_map::serialize_hw_map(&map, format)?;
+        let map = crate::hw_map::collect_hw_map(&self.index)?;
+        let serialized = crate::hw_map::serialize_hw_map(&map, format)?;
         // Bad path / permission denied / ENOSPC are user-environment errors, not
         // internal-compiler bugs — surface them as plain E002 IO errors without
         // wrapping them as internal errors.
@@ -1086,7 +1085,7 @@ impl GeneratedProject {
             _ => {
                 // Only initialize a linker if we need to use it
                 let target_triple = get_target_triple(&self.target);
-                let mut linker = plc::linker::Linker::new(
+                let mut linker = plc_linker::Linker::new(
                     &target_triple.as_str().to_string_lossy(),
                     self.target.get_sysroot(),
                     link_options.linker,
@@ -1154,7 +1153,7 @@ impl GeneratedProject {
 
                 // When building an executable with --fno-pic, forward -no-pie
                 // so the linker does not reject non-PIC relocations.
-                if link_options.relocation_preference == plc::output::RelocationPreference::NoPic
+                if link_options.relocation_preference == plc_options::output::RelocationPreference::NoPic
                     && matches!(link_options.format, FormatOption::Static)
                 {
                     log::debug!("Applying -no-pie for --fno-pic executable link");

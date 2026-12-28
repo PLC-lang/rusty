@@ -1,12 +1,12 @@
 //! Parses embedded structured-text fragments with the main compiler's parser.
 
-use plc::lexer::{self, Token, TokenClass};
-use plc::parser::{self, expressions_parser};
 use plc_ast::ast::{AstNode, AstStatement, CompilationUnit, LinkageType, ReferenceAccess, ReferenceExpr};
 use plc_ast::literals::{Array, AstLiteral};
 use plc_ast::mut_visitor::{AstVisitorMut, WalkerMut};
 use plc_ast::provider::IdProvider;
 use plc_diagnostics::diagnostics::Diagnostic;
+use plc_lexer::{Token, TokenClass};
+use plc_parser::expressions_parser;
 use plc_source::source_location::{SourceLocation, SourceLocationFactory};
 use plc_source::{SourceCode, SourceContainer};
 
@@ -37,14 +37,14 @@ impl AstVisitorMut for Relocate {
 
 pub fn parse_expression(text: &str, ids: IdProvider) -> AstNode {
     let factory = SourceLocationFactory::internal(text);
-    let mut session = lexer::lex_with_ids(text, ids, factory);
+    let mut session = plc_lexer::lex_with_ids(text, ids, factory);
 
     expressions_parser::parse_expression(&mut session)
 }
 
 // Whether `text` is a single operator keyword that names a builtin function, e.g. `AND`.
 pub fn is_operator_function(text: &str) -> bool {
-    let session = lexer::lex_with_ids(text, IdProvider::default(), SourceLocationFactory::internal(text));
+    let session = plc_lexer::lex_with_ids(text, IdProvider::default(), SourceLocationFactory::internal(text));
     session.token.classes().contains(&TokenClass::OperatorFunction) && session.peek() == Token::End
 }
 
@@ -52,7 +52,8 @@ pub fn is_operator_function(text: &str) -> bool {
 // follows it, and it is no list such as `a, b`, assignment such as `a := 1`, or
 // array literal part such as `1..5` or `3(1)`.
 pub fn is_expression(text: &str) -> bool {
-    let mut session = lexer::lex_with_ids(text, IdProvider::default(), SourceLocationFactory::internal(text));
+    let mut session =
+        plc_lexer::lex_with_ids(text, IdProvider::default(), SourceLocationFactory::internal(text));
     let node = expressions_parser::parse_expression(&mut session);
 
     let statement = matches!(
@@ -99,7 +100,7 @@ pub fn parse_interface(
     // Parse the completed declaration like any ST source.
     let declaration = SourceCode { source: declaration(pou), path: source.path.clone() };
     let factory = SourceLocationFactory::for_source(&declaration);
-    let session = lexer::lex_with_ids(&declaration.source, ids, factory);
+    let session = plc_lexer::lex_with_ids(&declaration.source, ids, factory);
 
-    parser::parse(session, LinkageType::Internal, source.get_location_str())
+    plc_parser::parse(session, LinkageType::Internal, source.get_location_str())
 }

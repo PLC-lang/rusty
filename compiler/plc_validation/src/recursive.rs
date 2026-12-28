@@ -7,9 +7,8 @@ use plc_ast::ast::PouType;
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 
-use crate::index::{FxIndexSet, InterfaceIndexEntry};
-use crate::{
-    index::{Index, VariableIndexEntry},
+use plc_index::{
+    index::{FxIndexSet, Index, InterfaceIndexEntry, VariableIndexEntry},
     typesystem::{DataType, DataTypeInformation, DataTypeInformationProvider, StructSource},
 };
 
