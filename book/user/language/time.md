@@ -89,7 +89,7 @@ A time value and a number do not convert into each other by themselves. An assig
 
 To read a time value as a number, convert it with a cast. `DINT#cycle` gives the milliseconds of a `TIME`, because that is what the type holds.
 
-The standard library converts between the families and to text, for example `TIME_TO_LTIME` and `TIME_TO_STRING`, and it brings the timers `TON`, `TOF`, and `TP`, which are function blocks. The [standard library reference](../reference/standard-library.md) lists them.
+The standard library converts between the families, to and from numbers, and to text, for example `TIME_TO_LTIME`, `TIME_TO_DINT`, and `TIME_TO_STRING`, and it brings the timers `TON`, `TOF`, and `TP`, which are function blocks. The [standard library reference](../reference/standard-library.md) lists them.
 
 
 ## What's next

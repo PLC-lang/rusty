@@ -249,6 +249,9 @@ pub fn get_includes(files: &[&str]) -> Vec<SourceCode> {
         includes.push(get_st_file("string_to_conversions.st"));
         includes.push(get_st_file("to_string_conversions.st"));
         includes.push(get_st_file("real_trunc_int.st"));
+        includes.push(get_st_file("time_conversion.st"));
+        includes.push(get_st_file("num_conversion.st"));
+        includes.push(get_st_file("bit_num_conversion.st"));
     }
     includes
 }

@@ -50,6 +50,7 @@ END_VAR
     // Updated checks for short datetime unit behavior after migration.
     printf('%s$N', REF(TIME_TO_STRING(TO_LDATE(DT#2024-11-12-16:36:15.100))));       // CHECK: T#18d10h18m48s192ms
     printf('%s$N', REF(TIME_TO_STRING(TO_LDATE(LDT#2024-11-12-16:36:15.100))));      // CHECK: T#18d10h18m48s192ms
+    printf('%s$N', REF(LDATE_TO_STRING(LINT_TO_LDATE(1731369600000000000))));        // CHECK: LDATE#2024-11-12
 
     // TO_TOD
     // Updated checks for short datetime unit behavior after migration.
