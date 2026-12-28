@@ -6,7 +6,8 @@ license = "LGPL-3.0"
 description = "C header file generator for the PLC Structured Text compiler"
 
 [dependencies]
-plc.workspace = true
+plc_index.workspace = true
+plc_resolver.workspace = true
 plc_diagnostics.workspace = true
 plc_ast.workspace = true
 plc_source.workspace = true

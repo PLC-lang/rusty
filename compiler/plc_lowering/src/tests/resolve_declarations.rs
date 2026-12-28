@@ -1,10 +1,8 @@
 use insta::assert_debug_snapshot;
 use plc_ast::provider::IdProvider;
 
-use crate::{
-    resolver::AnnotationMap,
-    test_utils::{annotate_and_lower_with_ids, index_and_lower},
-};
+use crate::test_utils::{annotate_and_lower_with_ids, index_and_lower};
+use plc_resolver::AnnotationMap;
 
 #[test]
 fn overriden_method_is_annotated() {

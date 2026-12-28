@@ -4,18 +4,15 @@ use plc_ast::{
     ast::{pre_process, LinkageType},
     provider::IdProvider,
 };
-use plc_index::GlobalContext;
+use plc_index::{
+    index::{indexer, test_utils::index_with_ids, Index},
+    GlobalContext,
+};
 use plc_source::source_location::SourceLocationFactory;
 use plc_source::SourceCode;
 
-use crate::{
-    index::{indexer, test_utils::index_with_ids, Index},
-    lexer,
-    lowering::test_utils::annotate_and_lower_in_place,
-    parser,
-    test_utils::parse_and_validate_buffered,
-    Validator,
-};
+use crate::{test_utils::parse_and_validate_buffered, Validator};
+use plc_lowering::test_utils::annotate_and_lower_in_place;
 
 #[test]
 fn duplicate_pous_validation() {
@@ -346,8 +343,8 @@ fn automatically_generated_output_types_in_different_files_dont_cause_duplicatio
     // (or they will cause a duplication issue)
     fn do_index(src: &str, id_provider: IdProvider) -> Index {
         let mut index = Index::default();
-        let (mut unit, ..) = parser::parse(
-            lexer::lex_with_ids(src, id_provider.clone(), SourceLocationFactory::internal(src)),
+        let (mut unit, ..) = plc_parser::parse(
+            plc_lexer::lex_with_ids(src, id_provider.clone(), SourceLocationFactory::internal(src)),
             LinkageType::Internal,
             "test.st",
         );

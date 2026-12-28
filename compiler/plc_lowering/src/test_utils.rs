@@ -1,17 +1,8 @@
 //! Helpers for tests that lower source code.
 
 use crate::{
-    calls::AggregateTypeLowerer,
-    control_statement::ControlStatementLowerer,
-    generics::GenericLowerer,
-    index::{
-        test_utils::{index_unit_with_id, index_with_diagnostics},
-        FxIndexSet, Index,
-    },
+    calls::AggregateTypeLowerer, control_statement::ControlStatementLowerer, generics::GenericLowerer,
     loops::LoopDesugarer,
-    resolver::{
-        const_evaluator::evaluate_constants, AnnotationMapImpl, Dependency, StringLiterals, TypeAnnotator,
-    },
 };
 use plc_ast::{
     ast::{pre_process, CompilationUnit},
@@ -19,6 +10,13 @@ use plc_ast::{
     provider::IdProvider,
 };
 use plc_diagnostics::diagnostics::Diagnostic;
+use plc_index::index::{
+    test_utils::{index_unit_with_id, index_with_diagnostics},
+    FxIndexSet, Index,
+};
+use plc_resolver::{
+    const_evaluator::evaluate_constants, AnnotationMapImpl, Dependency, StringLiterals, TypeAnnotator,
+};
 
 /// Runs the generic-monomorphization lowering phase over a single, already-indexed-and-annotated
 /// unit, mirroring the driver's `GenericLowerer` participant fixed point: each pass rewrites

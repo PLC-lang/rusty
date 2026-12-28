@@ -3,7 +3,8 @@
 use insta::assert_debug_snapshot;
 use plc_ast::provider::IdProvider;
 
-use crate::{index::test_utils::index_with_ids, test_utils::annotate_with_ids, AnnotationMap};
+use crate::{test_utils::annotate_with_ids, AnnotationMap};
+use plc_index::index::test_utils::index_with_ids;
 
 #[test]
 fn initializer_with_ref_call_annotated_as_pointer() {

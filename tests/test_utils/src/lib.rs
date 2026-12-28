@@ -1,10 +1,11 @@
 use std::io::Read;
 
 use driver::{cli, pipelines::BuildPipeline};
-use plc::{linker::LinkerType, DebugLevel};
 use plc_ast::ast::CompilationUnit;
 use plc_diagnostics::diagnostician::Diagnostician;
 use plc_index::GlobalContext;
+use plc_linker::LinkerType;
+use plc_options::DebugLevel;
 use plc_source::SourceCode;
 use project::project::Project;
 use tempfile::NamedTempFile;
@@ -44,9 +45,11 @@ pub fn parse_and_validate_buffered_ast(src: &str) -> Vec<CompilationUnit> {
 fn get_debug_param(debug_level: DebugLevel) -> Option<String> {
     match debug_level {
         DebugLevel::None => None,
-        DebugLevel::VariablesOnly(plc::DEFAULT_DWARF_VERSION) => Some("--debug-variables".to_string()),
+        DebugLevel::VariablesOnly(plc_options::DEFAULT_DWARF_VERSION) => {
+            Some("--debug-variables".to_string())
+        }
         DebugLevel::VariablesOnly(version) => Some(format!("--gdwarf-variables={version}")),
-        DebugLevel::Full(plc::DEFAULT_DWARF_VERSION) => Some("--debug".to_string()),
+        DebugLevel::Full(plc_options::DEFAULT_DWARF_VERSION) => Some("--debug".to_string()),
         DebugLevel::Full(version) => Some(format!("--gdwarf={version}")),
     }
 }

@@ -4,7 +4,7 @@ use crate::{
 };
 
 use log::trace;
-use plc::codegen::{CodegenContext, GeneratedModule};
+use plc_codegen::{CodegenContext, GeneratedModule};
 use plc_diagnostics::{diagnostician::Diagnostician, reporter::DiagnosticReporter};
 use plc_index::GlobalContext;
 use project::project::Project;
@@ -50,7 +50,7 @@ pub fn compile_with_includes<T: Compilable>(
         project,
         diagnostician,
         compile_parameters: None,
-        linker: plc::linker::LinkerType::Internal,
+        linker: plc_linker::LinkerType::Internal,
         mutable_participants: Default::default(),
         participants: Default::default(),
         module_name: Some("<internal>".to_string()),
@@ -65,8 +65,8 @@ pub fn compile_with_includes<T: Compilable>(
     let project = pipeline.annotate(project).unwrap();
 
     let compile_options = CompileOptions {
-        optimization: plc::OptimizationLevel::None,
-        debug_level: plc::DebugLevel::None,
+        optimization: plc_options::OptimizationLevel::None,
+        debug_level: plc_options::DebugLevel::None,
         ..Default::default()
     };
 

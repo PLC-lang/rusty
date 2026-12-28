@@ -2048,11 +2048,11 @@ mod resolve_bases_tests {
 
     use driver::{parse_and_annotate, pipelines::AnnotatedProject};
     use insta::assert_debug_snapshot;
-    use plc::resolver::AnnotationMap;
     use plc_ast::{
         ast::{Assignment, ReferenceExpr},
         try_from,
     };
+    use plc_resolver::AnnotationMap;
     use plc_source::SourceCode;
 
     #[test]

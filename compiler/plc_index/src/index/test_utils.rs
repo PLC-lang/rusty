@@ -10,7 +10,6 @@ use plc_source::{source_location::SourceLocationFactory, SourceCode, SourceConta
 use crate::{
     builtins,
     index::{self, Index},
-    lexer, parser,
     typesystem::get_builtin_types,
 };
 
@@ -84,8 +83,8 @@ pub fn index_with_diagnostics<T: Into<SourceCode>>(
     }
 
     let range_factory = SourceLocationFactory::for_source(&source);
-    let (mut unit, diagnostics) = parser::parse(
-        lexer::lex_with_ids(source_str, id_provider.clone(), range_factory),
+    let (mut unit, diagnostics) = plc_parser::parse(
+        plc_lexer::lex_with_ids(source_str, id_provider.clone(), range_factory),
         LinkageType::Internal,
         source_path,
     );

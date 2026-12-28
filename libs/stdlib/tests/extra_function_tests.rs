@@ -2,7 +2,7 @@ use chrono::{NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Timelike, Utc};
 mod common;
 use common::{compile_and_load, compile_and_run, compile_and_run_no_params, get_includes};
 use num::PrimInt;
-use plc::codegen::CodegenContext;
+use plc_codegen::CodegenContext;
 
 const STR_SIZE: usize = 81;
 struct MainType<T: PrimInt> {

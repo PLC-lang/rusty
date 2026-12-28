@@ -1,5 +1,6 @@
-use crate::{index::test_utils::DATE_TIME_ARITHMETIC_FUNCTIONS, test_utils::parse_and_validate_buffered};
+use crate::test_utils::parse_and_validate_buffered;
 use insta::assert_snapshot;
+use plc_index::index::test_utils::DATE_TIME_ARITHMETIC_FUNCTIONS;
 
 fn validate_with_standard_functions(body: &str) -> String {
     parse_and_validate_buffered(&format!("{DATE_TIME_ARITHMETIC_FUNCTIONS}{body}"))

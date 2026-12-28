@@ -13,23 +13,22 @@ use std::{
 };
 
 use ast::provider::IdProvider;
-use plc::{
-    codegen::GeneratedModule,
-    lowering::{calls::AggregateTypeLowerer, generics::GenericLowerer, polymorphism::PolymorphismLowerer},
-    output::FormatOption,
-    Target,
-};
+use plc_codegen::GeneratedModule;
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_lowering::{
     array_lowering,
+    calls::AggregateTypeLowerer,
     control_statement::ControlStatementParticipant,
     destructor::Destructor,
+    generics::GenericLowerer,
     inheritance::InheritanceLowerer,
     initializer::{find_unresolved_instance_reads, Initializer},
     loops::LoopDesugarer,
+    polymorphism::PolymorphismLowerer,
     reference_to_return::ReferenceToReturnParticipant,
     retain::RetainParticipant,
 };
+use plc_options::{output::FormatOption, Target};
 use project::{object::Object, project::LibraryInformation};
 use source_code::SourceContainer;
 

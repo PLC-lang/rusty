@@ -26,21 +26,20 @@ use super::{
     },
     ValidationContext, Validator, Validators,
 };
-use crate::typesystem::VOID_TYPE;
-use crate::{
+use crate::statement::helper::{get_literal_int_or_const_expr_value, is_literal_or_const_expr_value_zero};
+use plc_index::{
+    builtins::{get_builtin, Builtin},
     index::{ArgumentType, ImplementationType, Index, PouIndexEntry, VariableIndexEntry, VariableType},
-    resolver::{
-        const_evaluator, generics::evaluate_generic_nature_violation, get_implicit_call_parameter,
-        AnnotationMap, AutoDerefType, StatementAnnotation,
-    },
-    statement::helper::{get_literal_int_or_const_expr_value, is_literal_or_const_expr_value_zero},
     typesystem::{
         self, get_date_time_arithmetic, get_equals_function_name_for, get_literal_actual_signed_type_name,
         DataType, DataTypeInformation, DateTimeArithmetic, Dimension, StructSource, BOOL_TYPE,
-        LONG_TIME_TYPE, POINTER_SIZE,
+        LONG_TIME_TYPE, POINTER_SIZE, VOID_TYPE,
     },
 };
-use plc_index::builtins::{get_builtin, Builtin};
+use plc_resolver::{
+    const_evaluator, generics::evaluate_generic_nature_violation, get_implicit_call_parameter, AnnotationMap,
+    AutoDerefType, StatementAnnotation,
+};
 
 macro_rules! visit_all_statements {
     ($validator:expr, $context:expr, $last:expr ) => {
@@ -2683,7 +2682,7 @@ fn is_action_call_in_qualified_context<T: AnnotationMap>(
         return false;
     };
 
-    if !(implementation.get_implementation_type() == &crate::index::ImplementationType::Action) {
+    if !(implementation.get_implementation_type() == &plc_index::index::ImplementationType::Action) {
         return false;
     };
 
@@ -3156,12 +3155,12 @@ pub(crate) mod helper {
     use plc_ast::ast::{AstNode, AstStatement, DirectAccessType};
     use plc_ast::literals::{AstLiteral, Time};
 
-    use crate::resolver::{AnnotationMap, StatementAnnotation};
-    use crate::{
+    use crate::ValidationContext;
+    use plc_index::{
         index::{Index, VariableIndexEntry},
         typesystem::DataTypeInformation,
-        ValidationContext,
     };
+    use plc_resolver::{AnnotationMap, StatementAnnotation};
 
     /// Returns true if the current index is in the range for the given type
     pub fn is_in_range(

@@ -2,7 +2,7 @@ use std::ffi::CStr;
 
 use crate::*;
 use inkwell::targets::{InitializationConfig, Target};
-use plc::codegen::CodegenContext;
+use plc_codegen::CodegenContext;
 
 #[allow(dead_code)]
 #[repr(C)]

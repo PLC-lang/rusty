@@ -1,13 +1,6 @@
-use crate::{
-    index::Index,
-    resolver::{AnnotationMapImpl, ResolvingStrategy, TypeAnnotator, VisitorContext},
-};
 use plc_ast::{ast::AstNode, provider::IdProvider};
-
-use plc_index::{builtins, index, typesystem};
-use plc_resolver as resolver;
-#[cfg(test)]
-use {plc_lexer as lexer, plc_parser as parser};
+use plc_index::index::Index;
+use plc_resolver::{AnnotationMapImpl, ResolvingStrategy, TypeAnnotator, VisitorContext};
 
 pub mod array_lowering;
 pub mod calls;

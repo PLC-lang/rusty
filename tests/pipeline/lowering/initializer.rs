@@ -1,12 +1,13 @@
 use std::rc::Rc;
 
 use driver::pipelines::{AnnotatedProject, BuildPipeline};
-use plc::lowering::polymorphism::PolymorphismLowerer;
 use plc_ast::{ast::AstNode, visitor::AstVisitor};
 use plc_diagnostics::diagnostician::Diagnostician;
+use plc_lowering::{
+    initializer::{Body, Initializer},
+    polymorphism::PolymorphismLowerer,
+};
 use plc_source::SourceCode;
-
-use plc_lowering::initializer::{Body, Initializer};
 
 fn print_to_string(nodes: &[AstNode]) -> String {
     nodes.iter().map(|it| it.as_string()).collect::<Vec<_>>().join("\n")

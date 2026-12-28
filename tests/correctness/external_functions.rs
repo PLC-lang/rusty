@@ -1,7 +1,7 @@
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
 use crate::*;
 use inkwell::targets::{InitializationConfig, Target};
-use plc::codegen::CodegenContext;
+use plc_codegen::CodegenContext;
 
 extern "C" fn times_two(val: i32) -> i32 {
     val * 2

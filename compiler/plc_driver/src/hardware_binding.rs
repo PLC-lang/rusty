@@ -1,11 +1,12 @@
-use plc_ast::ast::{DirectAccessType, HardwareAccessType};
+use ast::ast::{DirectAccessType, HardwareAccessType};
 use plc_diagnostics::diagnostics::Diagnostic;
 use serde::{
     ser::{SerializeSeq, SerializeStruct},
     Serialize, Serializer,
 };
 
-use crate::{expression_path::ExpressionPath, index::Index, ConfigFormat};
+use plc_index::{expression_path::ExpressionPath, index::Index};
+use plc_options::ConfigFormat;
 
 trait SerializeWithContext {
     fn serialize<S>(&self, ctx: &Index, serializer: S) -> Result<S::Ok, S::Error>
@@ -161,11 +162,9 @@ pub fn generate_hardware_configuration(
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        hardware_binding::{collect_hardware_configuration, generate_hardware_configuration},
-        index::test_utils::index,
-        ConfigFormat,
-    };
+    use crate::hardware_binding::{collect_hardware_configuration, generate_hardware_configuration};
+    use plc_index::index::test_utils::index;
+    use plc_options::ConfigFormat;
 
     #[test]
     fn hardware_collected_gv() {

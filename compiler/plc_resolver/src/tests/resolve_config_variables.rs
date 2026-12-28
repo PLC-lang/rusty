@@ -1,7 +1,8 @@
 use insta::assert_debug_snapshot;
 use plc_ast::provider::IdProvider;
 
-use crate::{index::test_utils::index_with_ids, AnnotationMap, TypeAnnotator};
+use crate::{AnnotationMap, TypeAnnotator};
+use plc_index::index::test_utils::index_with_ids;
 
 #[test]
 fn var_config_references_get_annotated() {

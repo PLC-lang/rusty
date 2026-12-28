@@ -7,15 +7,15 @@ use plc_ast::{
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 
-use crate::{
+use plc_index::{
+    builtins::{
+        extract_actual_parameter, order_arguments, order_call_arguments, Builtin, ARITHMETIC_NATURES,
+        BITWISE_NATURES, MODULO_NATURES,
+    },
     index::Index,
-    resolver::{AnnotationMap, AutoDerefType, StatementAnnotation},
     typesystem::{self, get_bigger_type, DataType},
 };
-use plc_index::builtins::{
-    extract_actual_parameter, order_arguments, order_call_arguments, Builtin, ARITHMETIC_NATURES,
-    BITWISE_NATURES, MODULO_NATURES,
-};
+use plc_resolver::{AnnotationMap, AutoDerefType, StatementAnnotation};
 
 use super::{
     statement::{

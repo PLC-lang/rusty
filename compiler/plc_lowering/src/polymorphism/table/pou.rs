@@ -75,7 +75,7 @@ use plc_ast::{
 };
 use plc_source::source_location::SourceLocation;
 
-use crate::{index::Index, typesystem::VOID_INTERNAL_NAME};
+use plc_index::{index::Index, typesystem::VOID_INTERNAL_NAME};
 
 pub struct VirtualTableGenerator {
     pub ids: IdProvider,
@@ -307,7 +307,8 @@ mod tests {
     use itertools::Itertools;
     use plc_ast::{ast::DataType, provider::IdProvider};
 
-    use crate::{index::test_utils::index_with_ids, polymorphism::table::pou::VirtualTableGenerator};
+    use crate::polymorphism::table::pou::VirtualTableGenerator;
+    use plc_index::index::test_utils::index_with_ids;
 
     #[test]
     fn root_pou_has_vtable_member_field() {

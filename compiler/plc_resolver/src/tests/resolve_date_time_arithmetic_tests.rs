@@ -5,13 +5,10 @@ use plc_ast::{
     provider::IdProvider,
 };
 
-use crate::{
-    index::{
-        test_utils::{index_with_ids, DATE_TIME_ARITHMETIC_FUNCTIONS},
-        Index,
-    },
-    test_utils::annotate_with_ids,
-    AnnotationMap, AnnotationMapImpl, StatementAnnotation,
+use crate::{test_utils::annotate_with_ids, AnnotationMap, AnnotationMapImpl, StatementAnnotation};
+use plc_index::index::{
+    test_utils::{index_with_ids, DATE_TIME_ARITHMETIC_FUNCTIONS},
+    Index,
 };
 
 fn annotate(body: &str) -> (CompilationUnit, Index, AnnotationMapImpl) {

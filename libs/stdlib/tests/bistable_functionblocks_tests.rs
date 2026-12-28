@@ -4,7 +4,7 @@ use iec61131std::bistable_functionblocks::SetResetParams;
 // Import common functionality into the integration tests
 mod common;
 
-use plc::codegen::CodegenContext;
+use plc_codegen::CodegenContext;
 
 use crate::common::get_includes;
 

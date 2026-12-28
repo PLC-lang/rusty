@@ -6,7 +6,7 @@ use iec61131std::timers::{LTime, TimerParamsLTime};
 // Import common functionality into the integration tests
 mod common;
 
-use plc::codegen::CodegenContext;
+use plc_codegen::CodegenContext;
 
 #[repr(C)]
 #[derive(Default, Debug)]

@@ -75,10 +75,7 @@
 //! 2. A reference, that is not the left hand side of an assignment, in which case the reference itself needs
 //!    to be replaced with a function call as `__get_<property name>()`
 
-use crate::{
-    property::helper::create_internal_assignment,
-    resolver::{AnnotationMap, AstAnnotations},
-};
+use crate::property::helper::create_internal_assignment;
 use helper::patch_prefix_to_name;
 use plc_ast::{
     ast::{
@@ -91,6 +88,7 @@ use plc_ast::{
     try_from_mut,
 };
 use plc_diagnostics::diagnostics::Diagnostic;
+use plc_resolver::{AnnotationMap, AstAnnotations};
 use plc_source::source_location::SourceLocation;
 
 pub struct PropertyLowerer {
@@ -445,7 +443,7 @@ mod validation {
     use plc_diagnostics::diagnostics::Diagnostic;
     use plc_source::source_location::SourceLocation;
 
-    use crate::resolver::{AnnotationMap, AstAnnotations};
+    use plc_resolver::{AnnotationMap, AstAnnotations};
 
     pub fn validate_nested_property_set_target(
         annotations: &AstAnnotations,
@@ -511,13 +509,11 @@ mod tests {
     };
     use plc_source::source_location::SourceLocationFactory;
 
-    use crate::{
-        index::test_utils::index_unit_with_id,
-        lexer::lex_with_ids,
-        parser::parse,
-        property::PropertyLowerer,
-        resolver::{test_utils::annotate_with_ids, AnnotationMapImpl, AstAnnotations},
-    };
+    use crate::property::PropertyLowerer;
+    use plc_index::index::test_utils::index_unit_with_id;
+    use plc_lexer::lex_with_ids;
+    use plc_parser::parse;
+    use plc_resolver::{test_utils::annotate_with_ids, AnnotationMapImpl, AstAnnotations};
 
     fn lower_properties_to_pous(source: &str) -> (CompilationUnit, AnnotationMapImpl) {
         lower_properties_to_pous_with_provider(source, IdProvider::default())
@@ -565,14 +561,12 @@ mod tests {
         use plc_ast::{ast::LinkageType, provider::IdProvider};
         use plc_source::source_location::SourceLocationFactory;
 
-        use crate::{
-            lexer::lex_with_ids,
-            parser::parse,
-            property::{
-                tests::{lower, lower_properties_to_pous},
-                PropertyLowerer,
-            },
+        use crate::property::{
+            tests::{lower, lower_properties_to_pous},
+            PropertyLowerer,
         };
+        use plc_lexer::lex_with_ids;
+        use plc_parser::parse;
 
         #[test]
         fn get_is_lowered_to_method_with_local_variable_and_tail_return_statement() {
@@ -1155,7 +1149,7 @@ mod tests {
             try_from,
         };
 
-        use crate::resolver::{AnnotationMap, StatementAnnotation};
+        use plc_resolver::{AnnotationMap, StatementAnnotation};
 
         #[test]
         fn properties_in_assignments_are_annotated() {

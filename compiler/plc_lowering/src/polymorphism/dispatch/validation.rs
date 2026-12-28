@@ -17,12 +17,12 @@ use plc_ast::ast::{AstNode, AstStatement, ReferenceAccess, ReferenceExpr};
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 
-use crate::{
+use crate::polymorphism::table::interface::helper as itable_helper;
+use plc_index::{
     index::{Index, VariableIndexEntry},
-    polymorphism::table::interface::helper as itable_helper,
-    resolver::AnnotationMap,
     typesystem::{DataType, DataTypeInformation, StringEncoding},
 };
+use plc_resolver::AnnotationMap;
 
 /// Validates that a POU implements the target interface. Returns `Some(Diagnostic)` if not.
 ///

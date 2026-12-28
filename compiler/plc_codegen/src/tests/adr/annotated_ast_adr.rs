@@ -1,9 +1,7 @@
 use plc_ast::ast::{AstStatement, ReferenceAccess, ReferenceExpr};
 
-use crate::{
-    index::{test_utils::index_with_ids, ArgumentType, VariableType},
-    resolver::{test_utils::annotate_with_ids, AnnotationMap, StatementAnnotation},
-};
+use plc_index::index::{test_utils::index_with_ids, ArgumentType, VariableType};
+use plc_resolver::{test_utils::annotate_with_ids, AnnotationMap, StatementAnnotation};
 
 use super::util_macros::{
     annotate, deconstruct_assignment, deconstruct_binary_expression, deconstruct_call_statement,

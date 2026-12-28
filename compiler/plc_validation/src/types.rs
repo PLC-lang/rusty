@@ -8,11 +8,11 @@ use plc_ast::{
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 
-use crate::{
+use plc_index::{
     index::Index,
-    resolver::AnnotationMap,
     typesystem::{self, DataTypeInformation, Dimension, StructSource},
 };
+use plc_resolver::AnnotationMap;
 
 use super::{
     array::validate_array_assignment, variable::visit_variable, ValidationContext, Validator, Validators,
@@ -253,7 +253,7 @@ pub fn visit_user_type_declaration<T: AnnotationMap>(
 pub fn data_type_is_fb_or_class_instance(type_name: &str, index: &Index) -> bool {
     let data_type_info = index.find_effective_type_by_name(type_name).map_or_else(
         || index.get_void_type().get_type_information(),
-        crate::typesystem::DataType::get_type_information,
+        plc_index::typesystem::DataType::get_type_information,
     );
 
     if let DataTypeInformation::Struct {

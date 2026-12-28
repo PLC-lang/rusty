@@ -13,7 +13,7 @@ use crate::{
     object::Object,
 };
 
-use plc::output::FormatOption;
+use plc_options::output::FormatOption;
 use source_code::{SourceContainer, SourceType};
 
 #[derive(Debug, Clone, Copy)]

@@ -5,7 +5,8 @@ use plc_ast::{
 use plc_diagnostics::diagnostics::Diagnostic;
 
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
-use crate::{expect_token, lexer::Token::*, parse_any_in_region, parse_body_in_region};
+use crate::{expect_token, parse_any_in_region, parse_body_in_region};
+use plc_lexer::Token::*;
 
 use super::ParseSession;
 use super::{parse_expression, parse_reference, parse_statement};

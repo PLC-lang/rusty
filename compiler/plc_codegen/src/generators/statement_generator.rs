@@ -5,11 +5,7 @@ use super::{
     llvm::Llvm,
 };
 use crate::{
-    builtins::Builtin,
     debug::{Debug, DebugBuilderEnum},
-    index::{ImplementationIndexEntry, Index},
-    resolver::{const_evaluator, AnnotationMap, AstAnnotations, StatementAnnotation},
-    typesystem::DataTypeInformation,
     CodegenError, LlvmTypedIndex,
 };
 use inkwell::{
@@ -29,6 +25,12 @@ use plc_ast::{
     literals::AstLiteral,
 };
 use plc_diagnostics::diagnostics::{Diagnostic, INTERNAL_LLVM_ERROR};
+use plc_index::{
+    builtins::Builtin,
+    index::{ImplementationIndexEntry, Index},
+    typesystem::DataTypeInformation,
+};
+use plc_resolver::{const_evaluator, AnnotationMap, AstAnnotations, StatementAnnotation};
 use plc_source::source_location::SourceLocation;
 use rustc_hash::FxHashMap;
 

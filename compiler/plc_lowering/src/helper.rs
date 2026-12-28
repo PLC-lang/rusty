@@ -1,6 +1,5 @@
 use std::path::{Path, PathBuf};
 
-use crate::index::Index;
 use plc_ast::{
     ast::{
         Assignment, AstFactory, AstId, AstNode, AstStatement, CompilationUnit, DataTypeDeclaration,
@@ -8,6 +7,7 @@ use plc_ast::{
     },
     provider::IdProvider,
 };
+use plc_index::index::Index;
 use plc_source::source_location::SourceLocation;
 
 /// Creates a new AstNode with the same content but with an internal location.

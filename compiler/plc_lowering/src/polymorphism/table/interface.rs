@@ -64,7 +64,7 @@ use plc_ast::{
 };
 use plc_source::source_location::SourceLocation;
 
-use crate::index::{Index, InterfaceIndexEntry, PouIndexEntry};
+use plc_index::index::{Index, InterfaceIndexEntry, PouIndexEntry};
 
 /// Generates interface-dispatch tables (itables) for all interfaces and their implementing POUs.
 pub struct InterfaceTableGenerator {
@@ -342,7 +342,7 @@ pub mod helper {
     use plc_source::source_location::SourceLocation;
     use rustc_hash::FxHashSet;
 
-    use crate::{
+    use plc_index::{
         index::{Index, InterfaceIndexEntry, PouIndexEntry},
         typesystem::VOID_INTERNAL_NAME,
     };

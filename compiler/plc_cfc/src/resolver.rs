@@ -11,7 +11,7 @@ use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::{SourceLocation, SourceLocationFactory};
 use plc_source::SourceCode;
 
-use plc::index::Index;
+use plc_index::index::Index;
 
 use crate::model::{self, FbdObject, Pin, Storage};
 use crate::network::{Argument, Network, Statement, Temporary};
@@ -693,7 +693,7 @@ fn calls(node: &AstNode) -> bool {
 
 // Classification, naming, and call-target helpers for block elements.
 mod block {
-    use plc::index::Index;
+    use plc_index::index::Index;
 
     use super::{FbdObject, Pin};
 

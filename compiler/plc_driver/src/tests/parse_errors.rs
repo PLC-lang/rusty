@@ -1,5 +1,6 @@
-use plc::{codegen::CodegenContext, DebugLevel};
+use plc_codegen::CodegenContext;
 use plc_diagnostics::diagnostician::Diagnostician;
+use plc_options::DebugLevel;
 use source_code::SourceCode;
 
 use crate::{

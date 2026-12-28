@@ -27,7 +27,7 @@ use plc_llvm::{DebugInfoBuilderExt, InstructionValueExt};
 use plc_source::source_location::SourceLocation;
 use plc_util::path::normalize_lexical_path;
 
-use crate::{
+use plc_index::{
     index::{Index, PouIndexEntry, VariableIndexEntry},
     typesystem::{
         DataType, DataTypeInformation, Dimension, StringEncoding, TypeSize, CHAR_TYPE, VOID_INTERNAL_NAME,

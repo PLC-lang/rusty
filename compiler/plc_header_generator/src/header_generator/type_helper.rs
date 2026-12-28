@@ -1,5 +1,5 @@
 use crate::header_generator::ExtendedTypeName;
-use plc::typesystem::{DataType, TypeSize};
+use plc_index::typesystem::{DataType, TypeSize};
 
 mod type_helper_c;
 

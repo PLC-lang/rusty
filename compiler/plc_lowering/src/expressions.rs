@@ -1,7 +1,6 @@
 //! Shared helpers that classify the expressions of an initializer: compile-time constants and
 //! reads of the instance of a POU.
 
-use crate::index::Index;
 use plc_ast::{
     ast::{
         Assignment, AstNode, AstStatement, BinaryExpression, CallStatement, MultipliedStatement,
@@ -9,6 +8,7 @@ use plc_ast::{
     },
     literals::{Array, AstLiteral},
 };
+use plc_index::index::Index;
 
 /// Returns `true` if every leaf in the expression tree can be evaluated at
 /// compile time. Literals and references to constant variables (when `index`

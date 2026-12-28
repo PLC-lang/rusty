@@ -3,7 +3,8 @@ use plc_ast::{
     provider::IdProvider,
 };
 
-use crate::{index::test_utils::index_with_ids, AnnotationMap, TypeAnnotator};
+use crate::{AnnotationMap, TypeAnnotator};
+use plc_index::index::test_utils::index_with_ids;
 
 #[test]
 fn interface_as_variable_type() {

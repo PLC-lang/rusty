@@ -3,12 +3,11 @@ use plc_ast::{
     ast::{flatten_expression_list, Assignment, AstNode, AstStatement, CallStatement},
     provider::IdProvider,
 };
-use plc_resolver::assert_type_and_hint;
+use plc_resolver::{assert_type_and_hint, test_utils::annotate_with_ids, AnnotationMap, StatementAnnotation};
 
-use crate::{
+use crate::test_utils::{annotate_and_lower_in_place, annotate_and_lower_with_ids, index_and_lower};
+use plc_index::{
     index::test_utils::index_with_ids,
-    resolver::{test_utils::annotate_with_ids, AnnotationMap, StatementAnnotation},
-    test_utils::{annotate_and_lower_in_place, annotate_and_lower_with_ids, index_and_lower},
     typesystem::{
         DataTypeInformation, BOOL_TYPE, DINT_TYPE, INT_TYPE, LREAL_TYPE, LWORD_TYPE, REAL_TYPE, SINT_TYPE,
         STRING_TYPE, WSTRING_TYPE,

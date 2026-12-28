@@ -1,8 +1,7 @@
-use crate::{
-    index::test_utils::index_with_ids, test_utils::annotate_with_ids, typesystem::DataTypeInformation,
-};
+use crate::test_utils::annotate_with_ids;
 use plc_ast::ast::AutoDerefType;
 use plc_ast::provider::IdProvider;
+use plc_index::{index::test_utils::index_with_ids, typesystem::DataTypeInformation};
 use pretty_assertions::assert_eq;
 
 #[test]

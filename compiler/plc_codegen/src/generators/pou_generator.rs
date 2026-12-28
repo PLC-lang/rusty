@@ -8,22 +8,24 @@ use super::{
 };
 use crate::{
     debug::{Debug, DebugBuilderEnum},
-    index::{self, ImplementationType},
     llvm_index::LlvmTypedIndex,
-    resolver::{AstAnnotations, Dependency},
-    typesystem::{DataType, DataTypeInformation, VarArgs, DINT_TYPE},
     CodegenError,
 };
+use plc_index::{
+    index::{self, ImplementationType},
+    typesystem::{DataType, DataTypeInformation, VarArgs, DINT_TYPE},
+};
+use plc_resolver::{AstAnnotations, Dependency};
 
+use index::VariableType;
 /// The pou_generator contains functions to generate the code for POUs (PROGRAM, FUNCTION, FUNCTION_BLOCK)
 /// # responsibilities
 /// - generates a struct-datatype for the POU's members
 /// - generates a function for the pou
 /// - declares a global instance if the POU is a PROGRAM
-use crate::index::{ArgumentType, FxIndexMap, FxIndexSet, ImplementationIndexEntry, VariableIndexEntry};
-
-use crate::index::Index;
-use index::VariableType;
+use plc_index::index::{
+    ArgumentType, FxIndexMap, FxIndexSet, ImplementationIndexEntry, Index, VariableIndexEntry,
+};
 
 use inkwell::{
     attributes::{Attribute, AttributeLoc},

@@ -1,17 +1,19 @@
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
 use crate::{
     debug::{Debug, DebugBuilderEnum},
-    index::{FxIndexSet, Index, VariableIndexEntry, VariableType},
     llvm_index::LlvmTypedIndex,
     llvm_typesystem::{get_llvm_float_type, get_llvm_int_type},
-    resolver::{AstAnnotations, Dependency},
+    CodegenError,
+};
+use plc_ast::ast::AstStatement;
+use plc_index::{
+    index::{FxIndexSet, Index, VariableIndexEntry, VariableType},
     typesystem::{
         self, DataType, DataTypeInformation, DataTypeInformationProvider, Dimension, StringEncoding,
         StructSource,
     },
-    CodegenError,
 };
-use plc_ast::ast::AstStatement;
+use plc_resolver::{AstAnnotations, Dependency};
 
 use inkwell::types::{AnyType, AnyTypeEnum, BasicTypeEnum};
 use inkwell::{

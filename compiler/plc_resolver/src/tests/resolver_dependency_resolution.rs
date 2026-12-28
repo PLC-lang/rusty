@@ -1,7 +1,8 @@
 use plc_ast::provider::IdProvider;
 use plc_source::SourceCode;
 
-use crate::{index::test_utils::index_with_ids, Dependency, TypeAnnotator};
+use crate::{Dependency, TypeAnnotator};
+use plc_index::index::test_utils::index_with_ids;
 
 #[test]
 fn primitive_datatypes_resolved() {

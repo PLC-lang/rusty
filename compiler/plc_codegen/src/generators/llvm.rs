@@ -1,8 +1,6 @@
-use crate::{
-    generators::data_type_generator::get_default_for, index::Index, llvm_index::LlvmTypedIndex, CodegenError,
-};
+use crate::{generators::data_type_generator::get_default_for, llvm_index::LlvmTypedIndex, CodegenError};
+use plc_index::index::Index;
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
-use crate::typesystem::{CHAR_TYPE, WCHAR_TYPE};
 use inkwell::types::BasicType;
 use inkwell::{
     builder::Builder,
@@ -18,6 +16,7 @@ use inkwell::{
 };
 use plc_ast::ast::{AstNode, AstStatement};
 use plc_diagnostics::diagnostics::Diagnostic;
+use plc_index::typesystem::{CHAR_TYPE, WCHAR_TYPE};
 use plc_source::source_location::SourceLocation;
 
 use super::expression_generator::ExpressionCodeGenerator;
@@ -543,13 +542,13 @@ impl<'a> Llvm<'a> {
             initializer_statement.filter(|&stmt| !matches!(stmt.get_stmt(), AstStatement::DefaultValue(_)));
         let (value, alignment) =
         // 1st try: see if there is a global variable with the right name - naming convention :-(
-        if let Some(global_variable) =  llvm_index.find_global_value(&crate::index::get_initializer_name(qualified_name)) {
+        if let Some(global_variable) =  llvm_index.find_global_value(&plc_index::index::get_initializer_name(qualified_name)) {
             (global_variable.as_basic_value_enum(), global_variable.get_alignment())
         // 2nd try: see if there is an initializer-statement
         } else if let Some(initializer) = initializer_statement {
             (exp_gen.generate_initial_value(initializer, type_name)?, DEFAULT_ALIGNMENT)
         // 3rd try: see if ther is a global variable with the variable's type name - naming convention :-(
-        } else if let Some(global_variable) = llvm_index.find_global_value(&crate::index::get_initializer_name(variable_data_type.get_name())) {
+        } else if let Some(global_variable) = llvm_index.find_global_value(&plc_index::index::get_initializer_name(variable_data_type.get_name())) {
             (global_variable.as_basic_value_enum(), global_variable.get_alignment())
         // 4th try, see if the datatype has a default initializer
         } else if let Some(initial_value) = llvm_index.find_associated_initial_value(type_name) {

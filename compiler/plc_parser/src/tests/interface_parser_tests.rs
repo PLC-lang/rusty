@@ -1,7 +1,8 @@
 use plc_ast::{ast::LinkageType, provider::IdProvider};
 use plc_source::source_location::SourceLocationFactory;
 
-use crate::{lexer::lex_with_ids, test_utils::parse};
+use crate::test_utils::parse;
+use plc_lexer::lex_with_ids;
 
 #[test]
 fn empty_interface() {

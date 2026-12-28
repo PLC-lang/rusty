@@ -10,7 +10,7 @@ use super::{
     property, statement::visit_statement, variable::visit_variable_block, ValidationContext, Validator,
     Validators,
 };
-use crate::resolver::{AnnotationMap, StatementAnnotation};
+use plc_resolver::{AnnotationMap, StatementAnnotation};
 
 pub fn visit_pou<T: AnnotationMap>(validator: &mut Validator, pou: &Pou, context: &ValidationContext<'_, T>) {
     if !pou.linkage.is_external_or_included() && !pou.kind.is_generated() {
@@ -373,7 +373,7 @@ pub(super) mod signature_validation {
     use plc_diagnostics::diagnostics::Diagnostic;
     use plc_source::source_location::SourceLocation;
 
-    use crate::{
+    use plc_index::{
         index::{Index, PouIndexEntry},
         typesystem::{DataType, DataTypeInformation},
     };

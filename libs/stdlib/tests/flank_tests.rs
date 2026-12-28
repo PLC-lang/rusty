@@ -3,7 +3,7 @@ use common::compile_and_load;
 // Import common functionality into the integration tests
 mod common;
 
-use plc::codegen::CodegenContext;
+use plc_codegen::CodegenContext;
 
 use crate::common::get_includes;
 

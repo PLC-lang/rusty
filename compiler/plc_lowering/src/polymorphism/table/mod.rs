@@ -6,7 +6,8 @@ use plc_ast::{
     provider::IdProvider,
 };
 
-use crate::{index::Index, polymorphism::table::interface::InterfaceTableGenerator};
+use crate::polymorphism::table::interface::InterfaceTableGenerator;
+use plc_index::index::Index;
 
 use self::pou::VirtualTableGenerator;
 

@@ -1,6 +1,6 @@
 use anyhow::Result;
-use plc::Target;
 use plc_diagnostics::diagnostics::Diagnostic;
+use plc_options::{output::FormatOption, Target};
 use regex::Captures;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -10,8 +10,6 @@ use std::env;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
-
-use plc::output::FormatOption;
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct LibraryConfig {
@@ -139,7 +137,7 @@ mod tests {
 
     use crate::build_config::default_targets;
     use insta::assert_snapshot;
-    use plc::output::FormatOption;
+    use plc_options::output::FormatOption;
 
     use super::LibraryConfig;
     use super::{LinkageInfo, ProjectConfig};

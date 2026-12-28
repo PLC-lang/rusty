@@ -39,10 +39,8 @@ use crate::{
     helper::{
         create_call_statement, create_member_reference, get_unit_name, new_destructor, new_unit_destructor,
     },
-    index::Index,
     initializer::{create_element_call_loop, is_injected_base_member},
     loops::helper as loop_helper,
-    typesystem::DataTypeInformation,
 };
 use plc_ast::{
     ast::{
@@ -53,6 +51,7 @@ use plc_ast::{
     mut_visitor::AstVisitorMut,
     provider::IdProvider,
 };
+use plc_index::{index::Index, typesystem::DataTypeInformation};
 use plc_source::source_location::SourceLocation;
 
 const USER_DEFINED_DESTRUCTOR: &str = "FB_EXIT";

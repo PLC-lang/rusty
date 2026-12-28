@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use plc::Target;
+use plc_options::Target;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Object {

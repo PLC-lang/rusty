@@ -8,11 +8,11 @@ use plc_ast::{
 use plc_diagnostics::diagnostics::Diagnostic;
 
 use super::{ValidationContext, Validator, Validators};
-use crate::{
+use plc_index::{
     index::Index,
-    resolver::{AnnotationMap, StatementAnnotation},
     typesystem::{get_literal_actual_signed_type_name, DataType, DataTypeInformation, VOID_TYPE},
 };
+use plc_resolver::{AnnotationMap, StatementAnnotation};
 
 /// How an implicit conversion can change a value
 enum Conversion {

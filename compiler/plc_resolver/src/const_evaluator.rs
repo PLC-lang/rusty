@@ -12,6 +12,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     get_binary_operation_type, get_direct_access_type, get_int_type_name_for, get_literal_operand_type,
+    AnnotationMap,
+};
+use plc_index::{
     index::{
         const_expressions::{ConstExpression, ConstId, InitData, UnresolvableKind},
         Index, PouIndexEntry, VariableIndexEntry,
@@ -20,7 +23,6 @@ use crate::{
         get_negated_type, integer_bits_hold, temporal_value_from_nanos, DataType, DataTypeInformation,
         StringEncoding, BOOL_TYPE, CHAR_TYPE, VOID_TYPE, WCHAR_TYPE,
     },
-    AnnotationMap,
 };
 
 /// a wrapper for an unresolvable const-expression with the reason

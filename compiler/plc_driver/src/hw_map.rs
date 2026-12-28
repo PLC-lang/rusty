@@ -35,11 +35,12 @@
 //! variant in `plc_ast` cannot silently change the wire format. Adding a new variant
 //! to either AST enum will fail to compile here via the exhaustive `From` impls.
 
-use plc_ast::ast::{mangle_hw_name, AstStatement, DirectAccessType, HardwareAccessType};
+use ast::ast::{mangle_hw_name, AstStatement, DirectAccessType, HardwareAccessType};
 use plc_diagnostics::diagnostics::Diagnostic;
 use serde::Serialize;
 
-use crate::{expression_path::ExpressionPath, index::Index, ConfigFormat};
+use plc_index::{expression_path::ExpressionPath, index::Index};
+use plc_options::ConfigFormat;
 
 /// One row in the emitted map. `name` is the qualified user-facing path;
 /// `mangled_name` is the synthetic global as it appears in DWARF.
@@ -235,7 +236,8 @@ fn render_address(direction: HardwareAccessType, access: DirectAccessType, addre
 #[cfg(test)]
 mod tests {
     use super::{collect_hw_map, serialize_hw_map};
-    use crate::{index::test_utils::index, ConfigFormat};
+    use plc_index::index::test_utils::index;
+    use plc_options::ConfigFormat;
 
     #[test]
     fn direct_global_binding() {

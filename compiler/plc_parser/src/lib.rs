@@ -17,18 +17,16 @@ use plc_diagnostics::{
     diagnostician::Diagnostician,
     diagnostics::{Diagnostic, Severity},
 };
-use plc_lexer::{self as lexer, expect_token};
+use plc_lexer::{
+    expect_token, ParseSession,
+    Token::{self, *},
+    TokenClass,
+};
 use plc_source::{
     source_location::{SourceLocation, SourceLocationFactory},
     SourceCode, SourceContainer,
 };
 use plc_util::{collections::FxIndexMap, convention::qualified_name};
-
-use crate::lexer::{
-    ParseSession,
-    Token::{self, *},
-    TokenClass,
-};
 
 use self::{
     control_parser::parse_control_statement,
@@ -57,7 +55,7 @@ pub fn parse_file(
 ) -> Result<CompilationUnit, Diagnostic> {
     let location_factory = SourceLocationFactory::for_source(source);
     let (unit, errors) = parse(
-        lexer::lex_with_ids(&source.source, id_provider, location_factory),
+        plc_lexer::lex_with_ids(&source.source, id_provider, location_factory),
         linkage,
         source.get_location_str(),
     );
@@ -287,7 +285,7 @@ fn parse_pou(
     unit: &mut CompilationUnit,
     kind: PouType,
     linkage: LinkageType,
-    expected_end_token: lexer::Token,
+    expected_end_token: plc_lexer::Token,
     constant: bool,
 ) {
     if constant && !matches!(linkage, LinkageType::BuiltIn) {
