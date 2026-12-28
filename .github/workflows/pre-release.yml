@@ -98,10 +98,12 @@ jobs:
         env:
           SHA: ${{ steps.version.outputs.sha }}
         run: |
-          # Prints the id of the successful push run of a workflow for the commit, or nothing.
-          # A failed request stops the job: no later event would start the publish again.
+          # Prints the id of the successful master push run of a workflow for the commit, or
+          # nothing. Only master runs have the snapshot version: a release branch can be at
+          # the same commit. A failed request stops the job: no later event would start the
+          # publish again.
           find_run() {
-            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$1/runs?event=push&status=success&head_sha=$SHA&per_page=1" \
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$1/runs?event=push&branch=master&status=success&head_sha=$SHA&per_page=1" \
               --jq '.workflow_runs[0].id // empty'
           }
           LINUX_RUN_ID=$(find_run linux.yml)
@@ -165,18 +167,23 @@ jobs:
 
           # The asset names carry the version, so the old snapshot is replaced as a whole
           if [[ "$TAG" == "snapshot" ]]; then
-            if gh release view snapshot >/dev/null 2>&1; then
-              gh release delete snapshot --yes
-            fi
-            # A tag that stays keeps its old commit, `--target` has no effect on it. Only the
-            # exit status 2 (no such tag) may skip the removal, any other failure stops the job.
+            # Both lookups come before the first change, so a failed lookup changes nothing.
+            # A tag that stays keeps its old commit, `--target` has no effect on it: only the
+            # exit status 2 (no such tag) may skip its removal.
+            RELEASE_IDS=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '.[] | select(.tag_name == "snapshot") | .id')
             TAG_STATUS=0
             git ls-remote --exit-code --tags origin refs/tags/snapshot >/dev/null || TAG_STATUS=$?
-            if [[ "$TAG_STATUS" == 0 ]]; then
-              gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/snapshot"
-            elif [[ "$TAG_STATUS" != 2 ]]; then
+            if [[ "$TAG_STATUS" != 0 && "$TAG_STATUS" != 2 ]]; then
               echo "::error::Cannot read the snapshot tag (git ls-remote exit status $TAG_STATUS)"
               exit 1
+            fi
+
+            for RELEASE_ID in $RELEASE_IDS; do
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
+            done
+            if [[ "$TAG_STATUS" == 0 ]]; then
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/snapshot"
             fi
           fi
 
