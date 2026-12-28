@@ -90,7 +90,7 @@ jobs:
           # front — this clamp is the backstop for anything that slips
           # through (e.g. a non-squash merge).
           if [ "${GITHUB_REF_NAME}" != "master" ] && [ -n "$NEXT" ]; then
-            BASE_TAG=$(git tag --list 'v[0-9]*' --merged HEAD --sort=-v:refname | head -n1)
+            BASE_TAG=$(git tag --list 'v[0-9]*' --merged HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1)
             BASE_VERSION="${BASE_TAG#v}"
             if [ -n "$BASE_VERSION" ] && [ "${NEXT%.*}" != "${BASE_VERSION%.*}" ]; then
               CLAMPED="${BASE_VERSION%.*}.$(( ${BASE_VERSION##*.} + 1 ))"

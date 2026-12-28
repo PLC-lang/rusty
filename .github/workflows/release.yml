@@ -84,7 +84,7 @@ jobs:
           # Only consider tags reachable from this branch: a maintenance
           # release (e.g. v1.0.1) must not pick up a newer master tag
           # (e.g. v1.1.0) as its predecessor.
-          PREVIOUS_TAG=$(git tag --list 'v[0-9]*' --merged HEAD --sort=-v:refname | grep -Fxv "$CURRENT_TAG" | head -n1 || true)
+          PREVIOUS_TAG=$(git tag --list 'v[0-9]*' --merged HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -Fxv "$CURRENT_TAG" | head -n1 || true)
           echo "tag=$PREVIOUS_TAG" >> "$GITHUB_OUTPUT"
 
       # Release notes are assembled outside the workspace: the dev-bump

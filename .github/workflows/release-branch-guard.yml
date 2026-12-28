@@ -66,7 +66,7 @@ jobs:
 
           # No bump-worthy commits at all: cliff may print nothing. Fall
           # back to the latest reachable tag so the comparison still works.
-          FALLBACK=$(git tag --list 'v[0-9]*' --merged HEAD --sort=-v:refname | head -n1)
+          FALLBACK=$(git tag --list 'v[0-9]*' --merged HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1)
           BASELINE="${BASELINE:-${FALLBACK#v}}"
           WITH_PR="${WITH_PR:-${FALLBACK#v}}"
 

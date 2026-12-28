@@ -30,7 +30,8 @@ filter_unconventional = true
 split_commits = false
 protect_breaking_commits = true
 filter_commits = false
-tag_pattern = "v[0-9].*"
+# Stable releases only: pre-release tags such as v2.0.0-dev.20261228094710 do not start a new changelog section
+tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
 sort_commits = "newest"
 
 # Strip leading whitespace so a squashed PR title with a stray leading space
