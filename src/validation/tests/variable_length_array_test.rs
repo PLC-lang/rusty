@@ -340,6 +340,377 @@ mod assignment {
     }
 }
 
+mod arguments {
+    use crate::test_utils::tests::parse_and_validate_buffered;
+    use insta::assert_snapshot;
+
+    #[test]
+    fn element_types_with_the_same_representation_are_valid() {
+        let diagnostics = parse_and_validate_buffered(
+            "
+            TYPE Text : STRING[255]; END_TYPE
+
+            FUNCTION texts : DINT
+                VAR_IN_OUT
+                    values : ARRAY[*] OF STRING[255];
+                END_VAR
+            END_FUNCTION
+
+            FUNCTION rows : DINT
+                VAR_IN_OUT
+                    values : ARRAY[*] OF ARRAY[0..1] OF DINT;
+                END_VAR
+            END_FUNCTION
+
+            FUNCTION targets : DINT
+                VAR_IN_OUT
+                    values : ARRAY[*] OF REF_TO DINT;
+                END_VAR
+            END_FUNCTION
+
+            FUNCTION numbers : DINT
+                VAR_IN_OUT
+                    values : ARRAY[*] OF DINT;
+                END_VAR
+            END_FUNCTION
+
+            FUNCTION main : DINT
+                VAR
+                    inline : ARRAY[0..3] OF STRING[255];
+                    aliased : ARRAY[0..3] OF Text;
+                    matrix : ARRAY[4..5] OF ARRAY[0..1] OF DINT;
+                    pointers : ARRAY[0..1] OF REF_TO DINT;
+                    ranged : ARRAY[0..1] OF DINT(0..10);
+                END_VAR
+
+                texts(inline);
+                texts(aliased);
+                rows(matrix);
+                targets(pointers);
+                numbers(ranged);
+            END_FUNCTION
+            ",
+        );
+
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+    }
+
+    #[test]
+    fn element_types_with_a_different_representation_are_invalid() {
+        let diagnostics = parse_and_validate_buffered(
+            "
+            TYPE Color : (red, green); END_TYPE
+
+            FUNCTION texts : DINT
+                VAR_IN_OUT
+                    values : ARRAY[*] OF STRING[255];
+                END_VAR
+            END_FUNCTION
+
+            FUNCTION rows : DINT
+                VAR_IN_OUT
+                    values : ARRAY[*] OF ARRAY[0..1] OF DINT;
+                END_VAR
+            END_FUNCTION
+
+            FUNCTION numbers : DINT
+                VAR_IN_OUT
+                    values : ARRAY[*] OF DINT;
+                END_VAR
+            END_FUNCTION
+
+            FUNCTION main : DINT
+                VAR
+                    short : ARRAY[0..1] OF STRING[10];
+                    wide : ARRAY[0..1] OF WSTRING[255];
+                    long_rows : ARRAY[0..1] OF ARRAY[0..2] OF DINT;
+                    colors : ARRAY[0..1] OF Color;
+                END_VAR
+
+                texts(short);
+                texts(wide);
+                rows(long_rows);
+                numbers(colors);
+            END_FUNCTION
+            ",
+        );
+
+        assert_snapshot!(diagnostics, @r"
+        error[E037]: Invalid assignment: cannot assign 'ARRAY[0..1] OF STRING[10]' to 'ARRAY[*] OF STRING[255]'
+           ┌─ <internal>:30:23
+           │
+        30 │                 texts(short);
+           │                       ^^^^^ Invalid assignment: cannot assign 'ARRAY[0..1] OF STRING[10]' to 'ARRAY[*] OF STRING[255]'
+
+        error[E037]: Invalid assignment: cannot assign 'ARRAY[0..1] OF WSTRING[255]' to 'ARRAY[*] OF STRING[255]'
+           ┌─ <internal>:31:23
+           │
+        31 │                 texts(wide);
+           │                       ^^^^ Invalid assignment: cannot assign 'ARRAY[0..1] OF WSTRING[255]' to 'ARRAY[*] OF STRING[255]'
+
+        error[E037]: Invalid assignment: cannot assign 'ARRAY[0..1] OF ARRAY[0..2] OF DINT' to 'ARRAY[*] OF ARRAY[0..1] OF DINT'
+           ┌─ <internal>:32:22
+           │
+        32 │                 rows(long_rows);
+           │                      ^^^^^^^^^ Invalid assignment: cannot assign 'ARRAY[0..1] OF ARRAY[0..2] OF DINT' to 'ARRAY[*] OF ARRAY[0..1] OF DINT'
+
+        error[E037]: Invalid assignment: cannot assign 'ARRAY[0..1] OF Color' to 'ARRAY[*] OF DINT'
+           ┌─ <internal>:33:25
+           │
+        33 │                 numbers(colors);
+           │                         ^^^^^^ Invalid assignment: cannot assign 'ARRAY[0..1] OF Color' to 'ARRAY[*] OF DINT'
+        ");
+    }
+
+    #[test]
+    fn variable_length_array_is_forwarded_to_a_matching_parameter() {
+        let diagnostics = parse_and_validate_buffered(
+            "
+            FUNCTION numbers : DINT
+                VAR_IN_OUT
+                    values : ARRAY[*] OF DINT;
+                END_VAR
+            END_FUNCTION
+
+            FUNCTION_BLOCK Block
+                VAR_IN_OUT
+                    values : ARRAY[*] OF DINT;
+                END_VAR
+            END_FUNCTION_BLOCK
+
+            FUNCTION forward : DINT
+                VAR_IN_OUT
+                    values : ARRAY[*] OF DINT;
+                    ints : ARRAY[*] OF INT;
+                    grid : ARRAY[*, *] OF DINT;
+                END_VAR
+                VAR
+                    block : Block;
+                END_VAR
+
+                // Valid
+                numbers(values);
+                block(values := values);
+
+                // Invalid
+                numbers(ints);
+                numbers(grid);
+                block(values := ints);
+            END_FUNCTION
+            ",
+        );
+
+        assert_snapshot!(diagnostics, @r"
+        error[E037]: Invalid assignment: cannot assign 'ARRAY[*] OF INT' to 'ARRAY[*] OF DINT'
+           ┌─ <internal>:29:25
+           │
+        29 │                 numbers(ints);
+           │                         ^^^^ Invalid assignment: cannot assign 'ARRAY[*] OF INT' to 'ARRAY[*] OF DINT'
+
+        error[E037]: Invalid assignment: cannot assign 'ARRAY[*, *] OF DINT' to 'ARRAY[*] OF DINT'
+           ┌─ <internal>:30:25
+           │
+        30 │                 numbers(grid);
+           │                         ^^^^ Invalid assignment: cannot assign 'ARRAY[*, *] OF DINT' to 'ARRAY[*] OF DINT'
+
+        error[E037]: Invalid assignment: cannot assign 'ARRAY[*] OF INT' to 'ARRAY[*] OF DINT'
+           ┌─ <internal>:31:23
+           │
+        31 │                 block(values := ints);
+           │                       ^^^^^^^^^^^^^^ Invalid assignment: cannot assign 'ARRAY[*] OF INT' to 'ARRAY[*] OF DINT'
+        ");
+    }
+}
+
+mod invalid_locations {
+    use crate::test_utils::tests::parse_and_validate_buffered;
+    use insta::assert_snapshot;
+
+    #[test]
+    fn variable_length_array_return_type() {
+        let diagnostics = parse_and_validate_buffered(
+            "
+            TYPE AnyLength : ARRAY[*] OF DINT; END_TYPE
+
+            FUNCTION inline : ARRAY[*] OF DINT
+            END_FUNCTION
+
+            FUNCTION named : AnyLength
+            END_FUNCTION
+
+            FUNCTION_BLOCK Block
+                METHOD returns : ARRAY[*] OF DINT
+                END_METHOD
+            END_FUNCTION_BLOCK
+            ",
+        );
+
+        assert_snapshot!(diagnostics, @r"
+        error[E044]: Variable Length Arrays are not allowed to be defined as a return type
+          ┌─ <internal>:4:31
+          │
+        4 │             FUNCTION inline : ARRAY[*] OF DINT
+          │                               ^^^^^^^^^^^^^^^^ Variable Length Arrays are not allowed to be defined as a return type
+
+        error[E044]: Variable Length Arrays are not allowed to be defined as a return type
+          ┌─ <internal>:7:30
+          │
+        7 │             FUNCTION named : AnyLength
+          │                              ^^^^^^^^^ Variable Length Arrays are not allowed to be defined as a return type
+
+        error[E044]: Variable Length Arrays are not allowed to be defined as a return type
+           ┌─ <internal>:11:34
+           │
+        11 │                 METHOD returns : ARRAY[*] OF DINT
+           │                                  ^^^^^^^^^^^^^^^^ Variable Length Arrays are not allowed to be defined as a return type
+        ");
+    }
+
+    #[test]
+    fn variable_length_array_as_array_element() {
+        let diagnostics = parse_and_validate_buffered(
+            "
+            TYPE AnyLength : ARRAY[*] OF DINT; END_TYPE
+            TYPE Rows : ARRAY[0..1] OF AnyLength; END_TYPE
+
+            FUNCTION elements : DINT
+                VAR_IN_OUT
+                    fixed : ARRAY[0..1] OF ARRAY[*] OF DINT;
+                    variable : ARRAY[*] OF AnyLength;
+                END_VAR
+            END_FUNCTION
+            ",
+        );
+
+        assert_snapshot!(diagnostics, @r"
+        error[E044]: Variable Length Arrays are not allowed to be defined as elements of an array
+          ┌─ <internal>:3:18
+          │
+        3 │             TYPE Rows : ARRAY[0..1] OF AnyLength; END_TYPE
+          │                  ^^^^ Variable Length Arrays are not allowed to be defined as elements of an array
+
+        error[E044]: Variable Length Arrays are not allowed to be defined as elements of an array
+          ┌─ <internal>:7:29
+          │
+        7 │                     fixed : ARRAY[0..1] OF ARRAY[*] OF DINT;
+          │                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ Variable Length Arrays are not allowed to be defined as elements of an array
+
+        error[E044]: Variable Length Arrays are not allowed to be defined as elements of an array
+          ┌─ <internal>:8:32
+          │
+        8 │                     variable : ARRAY[*] OF AnyLength;
+          │                                ^^^^^^^^^^^^^^^^^^^^^ Variable Length Arrays are not allowed to be defined as elements of an array
+        ");
+    }
+}
+
+mod overrides {
+    use crate::test_utils::tests::parse_and_validate_buffered;
+    use insta::assert_snapshot;
+
+    #[test]
+    fn overridden_method_with_the_same_variable_length_array_parameter_is_valid() {
+        let diagnostics = parse_and_validate_buffered(
+            "
+            INTERFACE Summing
+                METHOD total : DINT
+                    VAR_IN_OUT
+                        values : ARRAY[*] OF DINT;
+                    END_VAR
+                END_METHOD
+            END_INTERFACE
+
+            FUNCTION_BLOCK Base IMPLEMENTS Summing
+                METHOD total : DINT
+                    VAR_IN_OUT
+                        values : ARRAY[*] OF DINT;
+                    END_VAR
+                END_METHOD
+            END_FUNCTION_BLOCK
+
+            FUNCTION_BLOCK Child EXTENDS Base
+                METHOD total : DINT
+                    VAR_IN_OUT
+                        values : ARRAY[*] OF DINT;
+                    END_VAR
+                END_METHOD
+            END_FUNCTION_BLOCK
+            ",
+        );
+
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+    }
+
+    #[test]
+    fn overridden_method_with_a_different_variable_length_array_parameter_is_invalid() {
+        let diagnostics = parse_and_validate_buffered(
+            "
+            FUNCTION_BLOCK Base
+                METHOD total : DINT
+                    VAR_IN_OUT
+                        values : ARRAY[*] OF DINT;
+                        grid : ARRAY[*] OF DINT;
+                    END_VAR
+                END_METHOD
+            END_FUNCTION_BLOCK
+
+            FUNCTION_BLOCK Child EXTENDS Base
+                METHOD total : DINT
+                    VAR_IN_OUT
+                        values : ARRAY[*] OF INT;
+                        grid : ARRAY[*, *] OF DINT;
+                    END_VAR
+                END_METHOD
+            END_FUNCTION_BLOCK
+            ",
+        );
+
+        assert_snapshot!(diagnostics, @r"
+        error[E112]: Derived methods with conflicting signatures, parameters do not match:
+           ┌─ <internal>:12:24
+           │
+        12 │                 METHOD total : DINT
+           │                        ^^^^^ Derived methods with conflicting signatures, parameters do not match:
+
+        note[E118]: Parameter `values` has conflicting type declarations:
+           ┌─ <internal>:5:25
+           │
+         5 │                         values : ARRAY[*] OF DINT;
+           │                         ------ see also
+           ·
+        12 │                 METHOD total : DINT
+           │                        ----- see also
+
+        note[E118]: Type `DINT` declared in `Base.total` but `Child.total` declared type `INT`
+           ┌─ <internal>:3:24
+           │
+         3 │                 METHOD total : DINT
+           │                        ----- see also
+           ·
+        12 │                 METHOD total : DINT
+           │                        ----- see also
+
+        note[E118]: Parameter `grid` has conflicting type declarations:
+           ┌─ <internal>:6:25
+           │
+         6 │                         grid : ARRAY[*] OF DINT;
+           │                         ---- see also
+           ·
+        12 │                 METHOD total : DINT
+           │                        ----- see also
+
+        note[E118]: Type `__Base.total_grid` declared in `Base.total` but `Child.total` declared type `__Child.total_grid`
+           ┌─ <internal>:3:24
+           │
+         3 │                 METHOD total : DINT
+           │                        ----- see also
+           ·
+        12 │                 METHOD total : DINT
+           │                        ----- see also
+        ");
+    }
+}
+
 mod naming {
     use crate::test_utils::tests::parse_and_validate_buffered;
     use insta::assert_snapshot;

@@ -59,14 +59,21 @@ pub fn pre_process(unit: &mut CompilationUnit, mut id_provider: IdProvider) {
     process_global_variables(unit, &mut id_provider, &mut known_hw_globals);
     process_var_config_variables(unit, &mut known_hw_globals);
 
-    // Same as above but for struct members with hardware addresses (e.g. `c AT %IX1.2 : BOOL`
-    // inside a STRUCT). Creates the backing __PI_* global and sets the member's initializer.
-    process_struct_hardware_variables(unit, &mut id_provider, &mut known_hw_globals);
+    //process all variables in dataTypes, a new type can have members that need a type of their own
+    let mut unprocessed_types = std::mem::take(&mut unit.user_types);
+    while !unprocessed_types.is_empty() {
+        // Same as above but for struct members with hardware addresses (e.g. `c AT %IX1.2 : BOOL`
+        // inside a STRUCT). Creates the backing __PI_* global and sets the member's initializer, while
+        // the alias-pointer definition of the member is still inline.
+        let hardware_globals = process_struct_hardware_variables(
+            &mut unprocessed_types,
+            &mut id_provider,
+            &mut known_hw_globals,
+        );
+        update_generated_globals(unit, hardware_globals);
 
-    //process all variables in dataTypes
-    let mut new_types = vec![];
-    for dt in unit.user_types.iter_mut() {
-        {
+        let mut new_types = vec![];
+        for dt in unprocessed_types.iter_mut() {
             match &mut dt.data_type {
                 DataType::StructType { name, variables, .. } => {
                     let name: &str = name.as_ref().map(|it| it.as_str()).unwrap_or("undefined");
@@ -167,8 +174,9 @@ pub fn pre_process(unit: &mut CompilationUnit, mut id_provider: IdProvider) {
                 _ => {}
             }
         }
+        unit.user_types.append(&mut unprocessed_types);
+        unprocessed_types = new_types;
     }
-    unit.user_types.append(&mut new_types);
 }
 
 fn process_pou_variables(pou: &mut Pou, user_types: &mut Vec<UserTypeDeclaration>) {
@@ -292,16 +300,17 @@ fn process_var_config_variables(
 }
 
 /// Processes struct members declared with IEC hardware addresses (e.g. `c AT %IX1.2 : BOOL`).
-/// For each such member, creates a backing global variable (`__PI_1_2`) and sets the member's
-/// initializer to reference it so the lowering emits a `REF=` assignment in the struct's constructor.
+/// For each such member, sets the member's initializer to reference a backing global variable
+/// (`__PI_1_2`) so the lowering emits a `REF=` assignment in the struct's constructor. Returns the
+/// backing globals that do not exist yet.
 fn process_struct_hardware_variables(
-    unit: &mut CompilationUnit,
+    user_types: &mut [UserTypeDeclaration],
     id_provider: &mut IdProvider,
     known_hw_globals: &mut rustc_hash::FxHashSet<String>,
-) {
+) -> Vec<Variable> {
     let mut mangled_globals = Vec::new();
 
-    for dt in unit.user_types.iter_mut() {
+    for dt in user_types.iter_mut() {
         if let DataType::StructType { variables, .. } = &mut dt.data_type {
             for var in variables.iter_mut() {
                 if let Some(ref node) = var.address {
@@ -341,7 +350,7 @@ fn process_struct_hardware_variables(
         }
     }
 
-    update_generated_globals(unit, mangled_globals);
+    mangled_globals
 }
 
 /// Processes POU-scoped variables declared with IEC hardware addresses (e.g. `AT %IX1.2.3.4`).
