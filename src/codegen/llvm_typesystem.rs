@@ -405,11 +405,15 @@ impl<'ctx, 'cast> Castable<'ctx, 'cast> for PointerValue<'ctx> {
                 source: StructSource::Internal(InternalType::VariableLengthArray { .. }),
                 ..
             } => {
-                // we are dealing with an auto-deref vla parameter. first we have to deref our array and build the fat pointer
-                let pointee =
-                    cast_data.llvm_type_index.get_associated_type(cast_data.value_type.get_name())?;
-                let struct_val =
-                    cast_data.llvm.builder.build_load(pointee, self, "auto_deref")?.cast(cast_data)?;
+                // we are dealing with an auto-deref vla parameter: the address of an array becomes a fat
+                // pointer, any other value is loaded and cast
+                let struct_val = if cast_data.value_type.is_array() {
+                    generate_vla_struct(cast_data, self)?
+                } else {
+                    let pointee =
+                        cast_data.llvm_type_index.get_associated_type(cast_data.value_type.get_name())?;
+                    cast_data.llvm.builder.build_load(pointee, self, "auto_deref")?.cast(cast_data)?
+                };
 
                 // create a pointer to the generated StructValue
                 let struct_ptr =
@@ -443,12 +447,6 @@ impl<'ctx, 'cast> Castable<'ctx, 'cast> for ArrayValue<'ctx> {
         if !cast_data.target_type.is_vla() {
             return Ok(self.into());
         }
-        let builder = &cast_data.llvm.builder;
-        let zero = cast_data.llvm.i32_type().const_zero();
-
-        let associated_type =
-            cast_data.llvm_type_index.get_associated_type(cast_data.target_type.get_name())?;
-
         // Get array annotation from parent POU and get pointer to array
         let Some(StatementAnnotation::Variable { qualified_name, .. }) = cast_data.annotation else {
             return Err(CodegenError::new(
@@ -466,38 +464,7 @@ impl<'ctx, 'cast> Castable<'ctx, 'cast> for ArrayValue<'ctx> {
                 )
             })?;
 
-        // gep into the original array. the resulting address will be stored in the VLA struct
-        let pointee = cast_data.llvm_type_index.get_associated_type(cast_data.value_type.get_name())?;
-        let arr_gep =
-            unsafe { builder.build_in_bounds_gep(pointee, array_pointer, &[zero, zero], "outer_arr_gep")? };
-
-        // -- Generate struct & arr_ptr --
-        let ty = associated_type.into_struct_type();
-        let vla_struct = builder.build_alloca(ty, "vla_struct")?;
-
-        let vla_arr_ptr = builder.build_struct_gep(associated_type, vla_struct, 0, "vla_array_gep")?;
-
-        let vla_dimensions_ptr =
-            builder.build_struct_gep(associated_type, vla_struct, 1, "vla_dimensions_gep")?;
-
-        // -- Generate dimensions --
-        let DataTypeInformation::Array { dimensions, .. } = cast_data.value_type else { unreachable!() };
-        let mut dims = Vec::new();
-        for dim in dimensions {
-            dims.push(dim.start_offset.as_int_value(cast_data.index).unwrap());
-            dims.push(dim.end_offset.as_int_value(cast_data.index).unwrap());
-        }
-
-        // Populate each array element
-        let dimensions =
-            dims.iter().map(|it| cast_data.llvm.i32_type().const_int(*it as u64, true)).collect::<Vec<_>>();
-        let array_value = cast_data.llvm.i32_type().const_array(&dimensions);
-        // FIXME: should be memcopied, but is an rvalue. can only initialize global variables with value types. any other way for alloca'd variables than using store?
-        builder.build_store(vla_dimensions_ptr, array_value)?;
-
-        builder.build_store(vla_arr_ptr, arr_gep)?;
-
-        builder.build_load(associated_type, vla_struct, "").map_err(Into::into)
+        generate_vla_struct(cast_data, array_pointer)
     }
 
     fn cast_constant(
@@ -507,6 +474,51 @@ impl<'ctx, 'cast> Castable<'ctx, 'cast> for ArrayValue<'ctx> {
         // Arrays cannot be constants in our use-case, so just call the normal cast
         self.cast(cast_data)
     }
+}
+
+/// Generates the fat pointer struct of the VLA target type for the array at `array_pointer`: the
+/// address of the first element and the bounds of each dimension of the value type.
+fn generate_vla_struct<'ctx>(
+    cast_data: &CastInstructionData<'ctx, '_>,
+    array_pointer: PointerValue<'ctx>,
+) -> Result<BasicValueEnum<'ctx>, CodegenError> {
+    let builder = &cast_data.llvm.builder;
+    let zero = cast_data.llvm.i32_type().const_zero();
+
+    let associated_type = cast_data.llvm_type_index.get_associated_type(cast_data.target_type.get_name())?;
+
+    // gep into the original array. the resulting address will be stored in the VLA struct
+    let pointee = cast_data.llvm_type_index.get_associated_type(cast_data.value_type.get_name())?;
+    let arr_gep =
+        unsafe { builder.build_in_bounds_gep(pointee, array_pointer, &[zero, zero], "outer_arr_gep")? };
+
+    // -- Generate struct & arr_ptr --
+    let ty = associated_type.into_struct_type();
+    let vla_struct = builder.build_alloca(ty, "vla_struct")?;
+
+    let vla_arr_ptr = builder.build_struct_gep(associated_type, vla_struct, 0, "vla_array_gep")?;
+
+    let vla_dimensions_ptr =
+        builder.build_struct_gep(associated_type, vla_struct, 1, "vla_dimensions_gep")?;
+
+    // -- Generate dimensions --
+    let DataTypeInformation::Array { dimensions, .. } = cast_data.value_type else { unreachable!() };
+    let mut dims = Vec::new();
+    for dim in dimensions {
+        dims.push(dim.start_offset.as_int_value(cast_data.index).unwrap());
+        dims.push(dim.end_offset.as_int_value(cast_data.index).unwrap());
+    }
+
+    // Populate each array element
+    let dimensions =
+        dims.iter().map(|it| cast_data.llvm.i32_type().const_int(*it as u64, true)).collect::<Vec<_>>();
+    let array_value = cast_data.llvm.i32_type().const_array(&dimensions);
+    // FIXME: should be memcopied, but is an rvalue. can only initialize global variables with value types. any other way for alloca'd variables than using store?
+    builder.build_store(vla_dimensions_ptr, array_value)?;
+
+    builder.build_store(vla_arr_ptr, arr_gep)?;
+
+    builder.build_load(associated_type, vla_struct, "").map_err(Into::into)
 }
 
 impl<'ctx, 'cast> Promotable<'ctx, 'cast> for IntValue<'ctx> {

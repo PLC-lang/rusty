@@ -4847,6 +4847,46 @@ fn vla_struct_reference_is_annotated_as_array() {
 }
 
 #[test]
+fn vla_struct_reference_of_a_function_block_is_annotated_as_array_in_a_method() {
+    let id_provider = IdProvider::default();
+
+    let (unit, mut index) = index_with_ids(
+        r"
+        FUNCTION_BLOCK fb
+        VAR_IN_OUT
+            arr: ARRAY[*] OF INT;
+        END_VAR
+            METHOD read
+                arr;
+            END_METHOD
+        END_FUNCTION_BLOCK
+        ",
+        id_provider.clone(),
+    );
+
+    let annotations = annotate_with_ids(&unit, &mut index, id_provider);
+    let method = unit.implementations.iter().find(|it| it.name == "fb.read").expect("method exists");
+    let stmt = &method.statements[0];
+
+    let type_ = annotations.get_type(stmt, &index).expect("Couldn't find type");
+
+    assert_eq!(type_, index.get_type("__fb_arr").unwrap());
+    assert_debug_snapshot!(annotations.get_hint(stmt), @r#"
+    Some(
+        Variable {
+            resulting_type: "__fb_arr_vla_1_int",
+            qualified_name: "fb.arr",
+            constant: false,
+            argument_type: ByRef(
+                InOut,
+            ),
+            auto_deref: None,
+        },
+    )
+    "#);
+}
+
+#[test]
 fn vla_access_is_annotated_correctly() {
     let id_provider = IdProvider::default();
 

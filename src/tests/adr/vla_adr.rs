@@ -332,7 +332,6 @@ fn pass() {
       %local = alloca [6 x i32], align [filtered]
       call void @llvm.memset.p0.i64(ptr align [filtered] %local, i8 0, i64 ptrtoint (ptr getelementptr ([6 x i32], ptr null, i32 1) to i64), i1 false)
       store i32 0, ptr %main, align [filtered]
-      %auto_deref = load [6 x i32], ptr %local, align [filtered]
       %outer_arr_gep = getelementptr inbounds [6 x i32], ptr %local, i32 0, i32 0
       %vla_struct = alloca %__foo_arr, align [filtered]
       %vla_array_gep = getelementptr inbounds nuw %__foo_arr, ptr %vla_struct, i32 0, i32 0

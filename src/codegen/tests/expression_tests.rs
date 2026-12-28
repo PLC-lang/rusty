@@ -695,7 +695,6 @@ fn builtin_function_call_lower_bound() {
     entry:
       %a = getelementptr inbounds nuw %main, ptr %0, i32 0, i32 0
       %b = getelementptr inbounds nuw %main, ptr %0, i32 0, i32 1
-      %auto_deref = load [2 x i32], ptr %a, align [filtered]
       %outer_arr_gep = getelementptr inbounds [2 x i32], ptr %a, i32 0, i32 0
       %vla_struct = alloca %__foo_vla, align [filtered]
       %vla_array_gep = getelementptr inbounds nuw %__foo_vla, ptr %vla_struct, i32 0, i32 0
@@ -769,7 +768,6 @@ fn builtin_function_call_upper_bound() {
     entry:
       %a = getelementptr inbounds nuw %main, ptr %0, i32 0, i32 0
       %b = getelementptr inbounds nuw %main, ptr %0, i32 0, i32 1
-      %auto_deref = load [2 x i32], ptr %a, align [filtered]
       %outer_arr_gep = getelementptr inbounds [2 x i32], ptr %a, i32 0, i32 0
       %vla_struct = alloca %__foo_vla, align [filtered]
       %vla_array_gep = getelementptr inbounds nuw %__foo_vla, ptr %vla_struct, i32 0, i32 0

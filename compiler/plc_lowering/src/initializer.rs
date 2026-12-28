@@ -431,8 +431,14 @@ impl AstVisitor for Initializer {
             let index = self.index.as_ref().expect("index is set at this stage");
             let mut constructor = vec![];
             for variable in variables.iter() {
+                // A variable length array is not a valid field, validation reports it
+                let type_name = variable.data_type_declaration.get_referenced_type();
+                if type_name.is_some_and(|it| index.get_type_information_or_void(it).is_vla()) {
+                    continue;
+                }
+
                 // First, check if the field's type has a constructor and generate a call if needed
-                if let Some(type_name) = variable.data_type_declaration.get_referenced_type() {
+                if let Some(type_name) = type_name {
                     let has_constructor = self.constructors.contains_key(type_name)
                         || index.find_type(type_name).is_some_and(|dt| !dt.linkage.is_built_in());
                     if has_constructor {

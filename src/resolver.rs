@@ -2529,7 +2529,7 @@ impl<'i> TypeAnnotator<'i> {
                     self.annotate(reference, annotation);
                     // if this was a vla, we update a typehint
                     if self.annotation_map.get_type(stmt, self.index).filter(|it| it.is_vla()).is_some() {
-                        self.annotate_vla_hint(new_ctx, stmt);
+                        self.annotate_vla_hint(stmt);
                     }
                 }
             }
@@ -2746,7 +2746,7 @@ impl<'i> TypeAnnotator<'i> {
 
     /// annotates the vla-statement it with a type hint
     /// referencing the contained array. This is needed to simplify codegen and validation.
-    fn annotate_vla_hint(&mut self, ctx: &VisitorContext, statement: &AstNode) {
+    fn annotate_vla_hint(&mut self, statement: &AstNode) {
         let DataTypeInformation::Struct {
             source: StructSource::Internal(InternalType::VariableLengthArray { .. }),
             members,
@@ -2762,34 +2762,17 @@ impl<'i> TypeAnnotator<'i> {
             )
             .get_type_information()
         {
-            let Some(qualified_name) = self.annotation_map.get_qualified_name(statement) else {
-                unreachable!("VLAs are defined within POUs, such that the qualified name *must* exist")
-            };
-
-            let Some(pou) = ctx.pou else { unreachable!("VLA not allowed outside of POUs") };
-
-            let name = if let AstStatement::Identifier(name, ..) = statement.get_stmt() {
-                name.as_str()
-            } else {
-                statement.get_flat_reference_name().expect("must be a reference to a VLA")
-            };
-
-            let Some(argument_type) = self
-                .index
-                .get_pou_members(pou)
-                .iter()
-                .filter(|it| it.get_name() == name)
-                .map(|it| it.get_declaration_type())
-                .next()
+            let Some(StatementAnnotation::Variable { qualified_name, argument_type, .. }) =
+                self.annotation_map.get(statement)
             else {
-                unreachable!()
+                return;
             };
 
             let hint_annotation = StatementAnnotation::Variable {
                 resulting_type: inner_type_name.to_owned(),
-                qualified_name: qualified_name.to_string(),
+                qualified_name: qualified_name.to_owned(),
                 constant: false,
-                argument_type,
+                argument_type: *argument_type,
                 auto_deref: kind.map(|it| it.into()),
             };
             self.annotation_map.annotate_type_hint(statement, hint_annotation)

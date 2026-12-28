@@ -129,40 +129,51 @@ define i32 @fill(ptr %0)
 
 ### Passing
 
-The caller allocates the VLA struct on its stack when a fixed-array argument has a VLA parameter hint. It stores the first element's address and the array's known bounds. Bounds follow declaration order, lower then upper for each dimension. For `sum(large)` and `fill(table)`:
+The caller allocates the VLA struct on its stack when a fixed-array argument has a VLA parameter hint. It stores the first element's address and the array's known bounds. The address is that of the argument expression, so the argument can be any array: a variable, a member of a struct, a parameter that the caller got by reference, or the target of a pointer. Bounds follow declaration order, lower then upper for each dimension. For `sum(large)` and `fill(table)`:
 
 ```llvm
-  %outer_arr_gep2 = getelementptr inbounds [10 x i32], ptr %large, i32 0, i32 0
-  %vla_struct3 = alloca %__sum_values, align 8
-  %vla_array_gep4 = getelementptr inbounds nuw %__sum_values, ptr %vla_struct3, i32 0, i32 0
-  %vla_dimensions_gep5 = getelementptr inbounds nuw %__sum_values, ptr %vla_struct3, i32 0, i32 1
-  store [2 x i32] [i32 10, i32 19], ptr %vla_dimensions_gep5, align 4
-  store ptr %outer_arr_gep2, ptr %vla_array_gep4, align 8
+  %outer_arr_gep1 = getelementptr inbounds [10 x i32], ptr %large, i32 0, i32 0
+  %vla_struct2 = alloca %__sum_values, align 8
+  %vla_array_gep3 = getelementptr inbounds nuw %__sum_values, ptr %vla_struct2, i32 0, i32 0
+  %vla_dimensions_gep4 = getelementptr inbounds nuw %__sum_values, ptr %vla_struct2, i32 0, i32 1
+  store [2 x i32] [i32 10, i32 19], ptr %vla_dimensions_gep4, align 4
+  store ptr %outer_arr_gep1, ptr %vla_array_gep3, align 8
   ...
-  %call7 = call i32 @sum(ptr %vla_struct_ptr6)
+  %call6 = call i32 @sum(ptr %vla_struct_ptr5)
 
-  store [4 x i32] [i32 0, i32 1, i32 0, i32 2], ptr %vla_dimensions_gep12, align 4
+  store [4 x i32] [i32 0, i32 1, i32 0, i32 2], ptr %vla_dimensions_gep10, align 4
   ...
-  %call14 = call i32 @fill(ptr %vla_struct_ptr13)
+  %call12 = call i32 @fill(ptr %vla_struct_ptr11)
 ```
 
 The same call with `small` stores `[i32 0, i32 2]`. The callee only ever sees the struct, so `sum` compiles once and runs on both arrays.
 
 > [!NOTE]
-> **Developer note.** Every call allocates a fresh struct, and the value is copied once more into a second stack slot before the call (`%vla_struct` then `%vla_struct_ptr`). A loop that calls `sum` a thousand times performs a thousand allocations; the optimizer removes most of them. The wrap is done by the argument generator for functions and methods.
+> **Developer note.** Every call allocates a fresh struct, and the value is copied once more into a second stack slot before the call (`%vla_struct` then `%vla_struct_ptr`). A loop that calls `sum` a thousand times performs a thousand allocations; the optimizer removes most of them. Without optimization (`-Onone`) each allocation stays until the caller returns, so a loop with some hundred thousand such calls exhausts the stack. The wrap is done by the argument generator, for the arguments of functions and methods and for the `VAR_IN_OUT` of a function block.
+
+A call of a function block builds the struct in the same way. It has no parameter to pass, so it stores the address of the struct in the `VAR_IN_OUT` member of the instance before the call. For an instance `f` of a function block `fb` whose only parameter is `a: ARRAY[*] OF DINT`, the call `f(arr)` ends with:
+
+```llvm
+  %0 = getelementptr inbounds %fb, ptr %f, i32 0, i32 1
+  ...
+  store ptr %vla_struct_ptr, ptr %0, align 8
+  call void @fb(ptr %f)
+```
+
+The struct is in the stack frame of the caller. A method or an action that reads the parameter after that caller has returned reads a pointer that is no longer valid, also when the array itself still exists.
 
 ### Element access
 
 An access `values[i]` cannot use a constant offset, because the lower bound is a run-time value. Codegen loads the data pointer and the bounds from the struct, subtracts the lower bound from the index, and indexes the data pointer with the result:
 
 ```llvm
-  %vla_arr_gep = getelementptr inbounds nuw %__sum_values, ptr %deref17, i32 0, i32 0
+  %vla_arr_gep = getelementptr inbounds nuw %__sum_values, ptr %deref18, i32 0, i32 0
   %vla_arr_ptr = load ptr, ptr %vla_arr_gep, align 8
-  %dim_arr = getelementptr inbounds nuw %__sum_values, ptr %deref17, i32 0, i32 1
+  %dim_arr = getelementptr inbounds nuw %__sum_values, ptr %deref18, i32 0, i32 1
   %start_idx_ptr0 = getelementptr inbounds [2 x i32], ptr %dim_arr, i32 0, i32 0
   %start_idx_value0 = load i32, ptr %start_idx_ptr0, align 4
-  %tmpVar19 = sub i32 %load_i18, %start_idx_value0
-  %arr_val = getelementptr inbounds i32, ptr %vla_arr_ptr, i32 %tmpVar19
+  %tmpVar20 = sub i32 %load_i19, %start_idx_value0
+  %arr_val = getelementptr inbounds i32, ptr %vla_arr_ptr, i32 %tmpVar20
   %load_tmpVar = load i32, ptr %arr_val, align 4
 ```
 
@@ -199,10 +210,10 @@ No bounds check is generated for an element access; an index outside the passed 
 
 ## Validation
 
-The validator keeps VLAs to the places where a struct of caller-owned storage makes sense. A VLA is accepted as `VAR_INPUT {ref}`, `VAR_OUTPUT`, or `VAR_IN_OUT` of a function or method, and as `VAR_IN_OUT` of a function block. Every other block of a function or a method is rejected with E044, `Variable Length Arrays are not allowed to be defined as Local variables inside a Function`. A by-value `VAR_INPUT` without `{ref}` in a function is only the warning E047, `Variable Length Arrays are always by-ref, even when declared in a by-value block`; the parameter is still passed as a pointer to the struct.
+The validator keeps VLAs to the places where a struct of caller-owned storage makes sense. A VLA is accepted as `VAR_INPUT {ref}`, `VAR_OUTPUT`, or `VAR_IN_OUT` of a function or method, and as `VAR_IN_OUT` of a function block. Every other block of a function, a method, or a function block is rejected with E044, `Variable Length Arrays are not allowed to be defined as Local variables inside a Function`. E044 also rejects a VLA in a program, a global VLA, and a VLA that is a member of a struct. A by-value `VAR_INPUT` without `{ref}` in a function is only the warning E047, `Variable Length Arrays are always by-ref, even when declared in a by-value block`; the parameter is still passed as a pointer to the struct.
 
 > [!WARNING]
-> Three more forms never reach validation. A global VLA, a VLA anywhere in a program, and a VLA in a function block outside `VAR_IN_OUT` abort the resolver with `internal error: entered unreachable code`, so their E044 is never printed. The accepted `VAR_IN_OUT` of a function block is unsafe today as well: the caller stores the bare array address into the parameter instead of the wrapped struct, and the body then reads that address as a struct.
+> The validator does not report every other form yet. A VLA as the return type of a function, as the element type of an array, as the target of a pointer, and as a named type of its own gets no diagnostic. These forms fail in codegen, or compile to code that is not usable.
 
 At a call, the argument must match the parameter in element type and dimension count. `sum(ints)` with an `INT` array and `sum(grid)` with a two-dimensional array are invalid assignments (E037), reported with the array types in the message. Inside a body, a VLA cannot be assigned to another VLA (E037).
 
