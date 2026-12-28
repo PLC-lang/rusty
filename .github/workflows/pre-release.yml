@@ -24,9 +24,10 @@ on:
         type: string
         default: ""
 
-# One publish at a time, so that two builds cannot replace the snapshot at once
+# One snapshot publish at a time, so that two builds cannot replace the snapshot at once.
+# Manual runs publish under their own tag and have their own queue.
 concurrency:
-  group: pre-release
+  group: pre-release-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
@@ -42,7 +43,6 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      NOTES_DIR: ${{ runner.temp }}/pre-release
     steps:
       - name: Checkout the commit
         uses: actions/checkout@v6
@@ -54,6 +54,13 @@ jobs:
         id: version
         run: |
           SHA=$(git rev-parse HEAD)
+
+          # No script of the checkout runs before the commit is known to be on master
+          if ! git merge-base --is-ancestor "$SHA" origin/master; then
+            echo "::error::$SHA is not a commit of master"
+            exit 1
+          fi
+
           VERSION=$(bash .github/scripts/snapshot-version.sh)
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -70,10 +77,6 @@ jobs:
           fi
 
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            if ! git merge-base --is-ancestor "$SHA" origin/master; then
-              echo "::error::$SHA is not a commit of master"
-              exit 1
-            fi
             echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
             echo "publish=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -95,8 +98,14 @@ jobs:
         env:
           SHA: ${{ steps.version.outputs.sha }}
         run: |
-          LINUX_RUN_ID=$(bash .github/scripts/find-workflow-run.sh "$GITHUB_REPOSITORY" linux.yml "$SHA" || true)
-          WINDOWS_RUN_ID=$(bash .github/scripts/find-workflow-run.sh "$GITHUB_REPOSITORY" windows.yml "$SHA" || true)
+          # Prints the id of the successful push run of a workflow for the commit, or nothing.
+          # A failed request stops the job: no later event would start the publish again.
+          find_run() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$1/runs?event=push&status=success&head_sha=$SHA&per_page=1" \
+              --jq '.workflow_runs[0].id // empty'
+          }
+          LINUX_RUN_ID=$(find_run linux.yml)
+          WINDOWS_RUN_ID=$(find_run windows.yml)
           echo "linux_run_id=$LINUX_RUN_ID" >> "$GITHUB_OUTPUT"
           echo "windows_run_id=$WINDOWS_RUN_ID" >> "$GITHUB_OUTPUT"
 
@@ -130,7 +139,7 @@ jobs:
 
       - name: Prepare release notes workspace
         if: steps.runs.outputs.complete == 'true'
-        run: mkdir -p "$NOTES_DIR"
+        run: mkdir -p "$RUNNER_TEMP/pre-release"
 
       - name: Generate release notes
         if: steps.runs.outputs.complete == 'true'
@@ -147,6 +156,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
+          NOTES_DIR="$RUNNER_TEMP/pre-release"
           {
             printf 'Build of `master` at %s with the version `%s`.\n' "$SHA" "$VERSION"
             printf 'This is a pre-release for tests, it is not a stable release.\n\n'
@@ -158,8 +168,15 @@ jobs:
             if gh release view snapshot >/dev/null 2>&1; then
               gh release delete snapshot --yes
             fi
-            if git ls-remote --exit-code --tags origin refs/tags/snapshot >/dev/null; then
+            # A tag that stays keeps its old commit, `--target` has no effect on it. Only the
+            # exit status 2 (no such tag) may skip the removal, any other failure stops the job.
+            TAG_STATUS=0
+            git ls-remote --exit-code --tags origin refs/tags/snapshot >/dev/null || TAG_STATUS=$?
+            if [[ "$TAG_STATUS" == 0 ]]; then
               gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/snapshot"
+            elif [[ "$TAG_STATUS" != 2 ]]; then
+              echo "::error::Cannot read the snapshot tag (git ls-remote exit status $TAG_STATUS)"
+              exit 1
             fi
           fi
 

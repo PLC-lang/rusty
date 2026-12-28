@@ -18,11 +18,12 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    # Skip if the push is a release PR merge; always run for manual triggers
+    # Skip if the push is a release PR merge; always run for manual triggers.
+    # A dev-bump merge runs it: the open release PR changes the same version
+    # lines and must be built again on the new base.
     if: >-
       github.event_name != 'push' ||
-      (!startsWith(github.event.head_commit.message, 'chore(release):')
-       && !startsWith(github.event.head_commit.message, 'chore: bump version to'))
+      !startsWith(github.event.head_commit.message, 'chore(release):')
     steps:
       - name: Generate GitHub App token
         id: app-token
