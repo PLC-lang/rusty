@@ -36,7 +36,7 @@ use crate::{
         const_expressions::ConstId, ArgumentType, ImplementationIndexEntry, ImplementationType, Index,
         PouIndexEntry, VariableIndexEntry, VariableType,
     },
-    resolver::{AnnotationMap, AstAnnotations, StatementAnnotation},
+    resolver::{get_implicit_call_parameter, AnnotationMap, AstAnnotations, StatementAnnotation},
     typesystem::{
         self, DataType, DataTypeInformation, DataTypeInformationProvider, Dimension, StringEncoding, VarArgs,
         DEFAULT_STRING_LEN, DINT_TYPE,
@@ -44,6 +44,7 @@ use crate::{
 };
 
 use super::{
+    builtin_generator::generate_builtin_call,
     llvm::Llvm,
     pou_generator::{
         for_each_int_extension_attr_loc, int_extension_attribute, target_uses_int_extension_attrs,
@@ -602,7 +603,7 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
         // if the function is builtin, generate a basic value enum for it
         if let Some(builtin) = self.index.get_builtin_function(implementation_name) {
             // adr, ref, etc.
-            return builtin.codegen(self, parameters_list.as_slice(), operator.get_location());
+            return generate_builtin_call(builtin, self, parameters_list.as_slice(), operator.get_location());
         }
 
         let arguments_list = self.generate_pou_call_arguments_list(
@@ -3551,35 +3552,6 @@ impl<'ink, 'b> ExpressionCodeGenerator<'ink, 'b> {
         };
 
         Ok(ExpressionValue::RValue(result.as_basic_value_enum()))
-    }
-}
-
-/// Splits a call argument into the slot of the declared parameter it binds to, its value and whether it
-/// is positional (implicit). `slot` is the one `resolve_argument_slots` derived for the argument; a
-/// named argument that names no declared parameter is an error.
-pub fn get_implicit_call_parameter(
-    argument: &AstNode,
-    slot: Option<usize>,
-) -> Result<(Option<usize>, &AstNode, bool), CodegenError> {
-    match argument.get_stmt() {
-        // Explicit
-        AstStatement::Assignment(data) | AstStatement::OutputAssignment(data) => {
-            let Some(left_name) = data.left.as_ref().get_flat_reference_name() else {
-                return Err(
-                    //TODO: use global context to get an expression slice
-                    Diagnostic::new("Expression is not assignable")
-                        .with_error_code("E050")
-                        .with_location(argument)
-                        .into(),
-                );
-            };
-
-            let slot = slot.ok_or_else(|| Diagnostic::unresolved_reference(left_name, data.left.as_ref()))?;
-            Ok((Some(slot), data.right.as_ref(), false))
-        }
-
-        // Implicit
-        _ => Ok((slot, argument, true)),
     }
 }
 

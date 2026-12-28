@@ -1,3 +1,4 @@
+pub mod builtin_generator;
 pub mod data_type_generator;
 pub mod expression_generator;
 pub mod llvm;

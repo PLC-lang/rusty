@@ -1,9 +1,11 @@
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
 use super::{
+    builtin_generator::generate_builtin_call,
     expression_generator::{to_i1, ExpressionCodeGenerator},
     llvm::Llvm,
 };
 use crate::{
+    builtins::Builtin,
     codegen::{
         debug::{Debug, DebugBuilderEnum},
         CodegenError, LlvmTypedIndex,
@@ -346,7 +348,6 @@ impl<'a, 'b> StatementCodeGenerator<'a, 'b> {
     ) -> Result<(), CodegenError> {
         self.register_debug_location(left);
         let exp = self.create_expr_generator(llvm_index);
-        let ref_builtin = self.index.get_builtin_function("REF").expect("REF must exist");
 
         let AstStatement::ReferenceExpr(data) = &left.stmt else {
             unreachable!("should be covered by a validation")
@@ -359,7 +360,7 @@ impl<'a, 'b> StatementCodeGenerator<'a, 'b> {
         let right_value: BasicValueEnum = if right.is_zero() {
             self.llvm.context.ptr_type(AddressSpace::default()).const_null().into()
         } else {
-            ref_builtin.codegen(&exp, &[right], right.get_location())?.get_basic_value_enum()
+            generate_builtin_call(Builtin::Ref, &exp, &[right], right.get_location())?.get_basic_value_enum()
         };
 
         self.llvm.builder.build_store(left_ptr_val, right_value)?;

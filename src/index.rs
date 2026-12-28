@@ -1,9 +1,9 @@
 // Copyright (c) 2020 Ghaith Hachem and Mathias Rieder
 
-use std::{collections::VecDeque, hash::BuildHasherDefault};
+use std::collections::VecDeque;
 
 use itertools::Itertools;
-use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use plc_ast::ast::{
     AstId, AstNode, AstStatement, ConfigVariable, DeclarationKind, DirectAccessType, GenericBinding,
@@ -11,11 +11,12 @@ use plc_ast::ast::{
 };
 use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
+pub use plc_util::collections::{FxIndexMap, FxIndexSet};
 use plc_util::convention::qualified_name;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    builtins::{self, BuiltIn},
+    builtins::{self, Builtin},
     datalayout::DataLayout,
     typesystem::{self, *},
 };
@@ -33,12 +34,6 @@ pub mod symbol;
 
 #[cfg(test)]
 mod tests;
-
-/// Type alias for an IndexMap using the `fx` hashing algorithm, see https://github.com/rust-lang/rustc-hash
-pub type FxIndexMap<K, V> = indexmap::IndexMap<K, V, BuildHasherDefault<FxHasher>>;
-
-/// Type alias for a IndexSet using the `fx` hashing algorithm, see https://github.com/rust-lang/rustc-hash
-pub type FxIndexSet<K> = indexmap::IndexSet<K, BuildHasherDefault<FxHasher>>;
 
 /// A label represents a possible jump point in the source.
 /// It can be referenced by jump elements in the same unit
@@ -2419,7 +2414,7 @@ impl Index {
     }
 
     /// If the provided name is a builtin function, returns it from the builtin index
-    pub fn get_builtin_function(&self, name: &str) -> Option<&'_ BuiltIn> {
+    pub fn get_builtin_function(&self, name: &str) -> Option<Builtin> {
         // Find a POU with builtin linkage for that function, see if it is a builtin.
         // A library include may declare the same (generic) function name and be registered
         // before the builtin entry, so check every POU registered under the name.

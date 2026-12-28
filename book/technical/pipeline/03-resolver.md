@@ -227,7 +227,7 @@ While it annotates, the visitor records every type, variable, and callable the u
 | What | Where |
 |---|---|
 | Resolver | `src/resolver.rs`, `src/resolver/` |
-| Built-ins | `src/builtins.rs`, declarations in `src/builtins/` |
+| Built-ins | `src/builtins.rs`, annotation in `src/resolver/builtins.rs` |
 
 
 ## What's next

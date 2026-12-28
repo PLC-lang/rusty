@@ -3,21 +3,21 @@ use plc_ast::ast::{
     flatten_expression_list, resolve_argument_slots, AstNode, AstStatement, GenericBinding, LinkageType,
     TypeNature,
 };
+use plc_diagnostics::diagnostics::Diagnostic;
 use plc_source::source_location::SourceLocation;
 use rustc_hash::FxHashMap;
 
 use crate::{
-    builtins,
-    codegen::generators::expression_generator::get_implicit_call_parameter,
+    builtins::get_builtin,
     index::{ArgumentType, Index, PouIndexEntry, VariableType},
-    resolver::AnnotationMap,
+    resolver::{get_implicit_call_parameter, AnnotationMap},
     typesystem::{
         self, DataType, DataTypeInformation, StringEncoding, BOOL_TYPE, CHAR_TYPE, DATE_TYPE, REAL_TYPE,
         SINT_TYPE, STRING_TYPE, TIME_TYPE, USINT_TYPE, WSTRING_TYPE,
     },
 };
 
-use super::{StatementAnnotation, TypeAnnotator, VisitorContext};
+use super::{builtins::get_generic_name_resolver, StatementAnnotation, TypeAnnotator, VisitorContext};
 
 #[derive(Debug)]
 pub struct GenericType {
@@ -66,9 +66,8 @@ impl TypeAnnotator<'_> {
                     self.annotation_map.get(operator)
                 {
                     // Find the generic resolver
-                    let generic_name_resolver = builtins::get_builtin(qualified_name)
-                        .map(|it| it.get_generic_name_resolver())
-                        .unwrap_or_else(|| generic_name_resolver);
+                    let generic_name_resolver = get_builtin(qualified_name)
+                        .map_or(generic_name_resolver as GenericNameResolver, get_generic_name_resolver);
                     // get information about the generic function name and annotation
                     let (new_name, annotation) = self.get_specific_function_annotation(
                         generics,
@@ -362,7 +361,7 @@ impl TypeAnnotator<'_> {
     }
 }
 
-type GenericNameResolver = fn(&str, &[GenericBinding], &FxHashMap<String, GenericType>) -> String;
+pub(super) type GenericNameResolver = fn(&str, &[GenericBinding], &FxHashMap<String, GenericType>) -> String;
 
 /// Builds the correct generic name from the given information
 pub fn generic_name_resolver(
@@ -555,4 +554,31 @@ pub fn get_smallest_possible_type(nature: &TypeNature) -> &str {
         TypeNature::Date => DATE_TYPE,
         _ => "",
     }
+}
+
+/// Checks whether a generic call argument's `actual_type` satisfies the `generic_nature` it is
+/// bound to, returning the `E062` diagnostic (anchored at `location`) when it does not.
+///
+/// Shared with the aggregate-return lowerer, which must run this check before it rewrites a generic
+/// call to its concrete instantiation (which erases the generic nature this relies on).
+pub fn evaluate_generic_nature_violation(
+    actual_type: &DataType,
+    type_hint: &DataType,
+    generic_nature: TypeNature,
+    index: &Index,
+    location: &AstNode,
+) -> Option<Diagnostic> {
+    // An INT argument for a REAL generic is allowed, otherwise the nature must match.
+    if actual_type.has_nature(generic_nature, index) || (type_hint.is_real() && actual_type.is_numerical()) {
+        return None;
+    }
+
+    Some(
+        Diagnostic::new(format!(
+            "Invalid type nature for generic argument. {} is no {generic_nature}",
+            actual_type.get_name(),
+        ))
+        .with_error_code("E062")
+        .with_location(location),
+    )
 }

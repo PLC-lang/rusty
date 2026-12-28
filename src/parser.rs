@@ -20,17 +20,15 @@ use plc_source::{
     source_location::{SourceLocation, SourceLocationFactory},
     SourceCode, SourceContainer,
 };
-use plc_util::convention::qualified_name;
+use plc_util::{collections::FxIndexMap, convention::qualified_name};
 
 use crate::{
     expect_token,
-    index::FxIndexMap,
     lexer::{
         self, ParseSession,
         Token::{self, *},
         TokenClass,
     },
-    typesystem::DINT_TYPE,
 };
 
 use self::{
@@ -43,6 +41,10 @@ pub mod expressions_parser;
 
 #[cfg(test)]
 pub mod tests;
+
+/// The numeric type of an enum that names none.
+const DEFAULT_ENUM_TYPE: &str = "DINT";
+
 pub type ParsedAst = (CompilationUnit, Vec<Diagnostic>);
 
 pub fn parse_file(
@@ -1402,7 +1404,8 @@ fn parse_enum_type_definition(
     // Check for Codesys-style type specification after the enum list
     // TYPE COLOR : (...) DWORD;
     let numeric_type_specified = lexer.token == Identifier;
-    let numeric_type = if numeric_type_specified { lexer.slice_and_advance() } else { DINT_TYPE.to_string() };
+    let numeric_type =
+        if numeric_type_specified { lexer.slice_and_advance() } else { DEFAULT_ENUM_TYPE.to_string() };
     let initializer = lexer.try_consume(KeywordAssignment).then(|| parse_expression(lexer));
     Some((
         DataTypeDeclaration::Definition {
