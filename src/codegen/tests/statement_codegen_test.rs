@@ -242,7 +242,36 @@ fn ref_assignment_to_null() {
     entry:
       %a = alloca ptr, align [filtered]
       store ptr null, ptr %a, align [filtered]
-      store i32 0, ptr %a, align [filtered]
+      store ptr null, ptr %a, align [filtered]
+      ret void
+    }
+    "#);
+}
+
+#[test]
+fn reference_to_assignment_to_null() {
+    let result = codegen(
+        r#"
+        FUNCTION main
+        VAR
+            a : REFERENCE TO INT;
+        END_VAR
+            a REF= 0;
+        END_FUNCTION
+        "#,
+    );
+
+    filtered_assert_snapshot!(result, @r#"
+    ; ModuleID = '<internal>'
+    source_filename = "<internal>"
+    target datalayout = "[filtered]"
+    target triple = "[filtered]"
+
+    define void @main() {
+    entry:
+      %a = alloca ptr, align [filtered]
+      store ptr null, ptr %a, align [filtered]
+      store ptr null, ptr %a, align [filtered]
       ret void
     }
     "#);

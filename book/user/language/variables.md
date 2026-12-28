@@ -97,6 +97,43 @@ END_VAR
 
 The [basic types](basic-types.md#conversion-between-types) chapter lists which conversions are silent, which warn, and which are rejected.
 
+The compiler computes the initial value of a constant with the full value of each operation, and then keeps the part that the type of the constant holds. A subrange type holds the values of its base type. An operation does not wrap at the size of its operands, as it does in the body:
+
+```iecst
+VAR_GLOBAL CONSTANT
+    wide: LINT := UDINT#4294967295 + UDINT#1;   (* 4294967296 *)
+    narrow: DINT := UDINT#4294967295 + UDINT#1; (* 0, warning[E039]: This will overflow for type DINT *)
+END_VAR
+```
+
+Two results are no constant values, and a constant whose last operation has such a result is rejected: a negative result of two unsigned operands, and a result that the 64-bit range of the type of the operation does not hold. The negation of a signed value is such an operation too. An integer literal without a type prefix has no sign, so `9223372036854775807 + 1` is a constant value for a `ULINT`. The negation of a value with a type is a signed operand, also when the value is unsigned, so `9223372036854775807 - (-UDINT#1)` is rejected. The operators `AND`, `OR` and `XOR` on integers are judged like the arithmetic operators. An operation that is an operand of another operation is not judged, it keeps its full value. A variable that is not a constant accepts both results, with the value that the operation has in the body:
+
+```iecst
+VAR_GLOBAL CONSTANT
+    below: LINT := UDINT#0 - UDINT#1;           (* error[E033]: Unresolved constant `below` variable: A negative result of unsigned operands is no constant value *)
+    above: LINT := LINT#9223372036854775807 + 1; (* error[E033]: Unresolved constant `above` variable: A result out of the 64-bit range of its type is no constant value *)
+    signed: LINT := LINT#0 - UDINT#1;           (* -1, one operand is signed *)
+    operand: UDINT := UDINT#5 - UDINT#10 + 20;  (* 15, the last operation has a constant value *)
+END_VAR
+
+VAR_GLOBAL
+    wrapped: LINT := UDINT#0 - UDINT#1;         (* 4294967295 *)
+END_VAR
+```
+
+The elements of an array initializer are computed like constants, with the full value of each operation, and are never rejected. A negative result of two unsigned operands in the last operation of an element is cut to the type of that operation. As a result, an element can differ from the same expression in the body, and from the initial value of a variable that is not an array:
+
+```iecst
+VAR_GLOBAL CONSTANT
+    big: UDINT := 4000000000;
+END_VAR
+
+VAR_GLOBAL
+    sum: LINT := big + big;                     (* 3705032704, as in the body *)
+    sums: ARRAY[0..0] OF LINT := [big + big];   (* 8000000000 *)
+END_VAR
+```
+
 A variable without an initial value is not undefined. It gets the initial value of its type if the type has one, and zero otherwise: `0` for numbers, `FALSE` for `BOOL`, the empty string for text, and the same rule for every element of an array and every member of a struct.
 
 An array takes a list, a struct takes its members by name:
@@ -109,6 +146,23 @@ END_VAR
 ```
 
 A list that is shorter than the array fills the rest with the default value of the element type, and the compiler warns so that you notice.
+
+In a program or function block, the list of an array can use the constants of that program or function block, but not its other variables:
+
+```iecst
+PROGRAM mainProg
+VAR CONSTANT
+    START: DINT := 5;
+END_VAR
+VAR
+    offset: DINT := 2;
+    fixed: ARRAY[0..1] OF DINT := [START, START + 1];
+    moving: ARRAY[0..1] OF DINT := [2(offset)];   (* error[E033]: Unresolved constant `moving` variable: `offset` is no const reference *)
+END_VAR
+END_PROGRAM
+```
+
+A list that uses such a constant must be constant as a whole, and it must use the constant by its name. A list that mixes it with a variable, as in `[START, global_counter]`, or that reads a part of it, as in `[LIMITS[0], 1]`, is not supported.
 
 Values that are addresses, such as `REF(x)`, are not constants and cannot be written into the static data of a program. Such a variable starts as a null pointer, and the compiler emits start-up code that sets it before the first call of your code. The [pointers](pointers.md) chapter explains `REF` and the types that hold an address.
 

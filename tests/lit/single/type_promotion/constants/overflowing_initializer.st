@@ -1,6 +1,5 @@
 // RUN: %COMPILE %s && %RUN | %CHECK %s
-// XFAIL: *
-// A global constant whose initializer overflows its type aborts code generation.
+// A constant whose initializer overflows its type has the value that its type keeps, like a variable.
 VAR_GLOBAL CONSTANT
     c1 : USINT := 200;
     c2 : SINT := 0 - c1;
