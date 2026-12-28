@@ -1,0 +1,14 @@
+RUN: %PLC -c --fpic %S/constants.st -o %t.constants.o
+RUN: %COMPILE %S/main.st %t.constants.o && %RUN | %CHECK %s
+
+constants.st is compiled to its own object. Its functions return the constants
+as the code reads them, which is the value that the compiler puts in place of
+the constant. main.st reads the same constants as variables of that object,
+which is the value that is stored for them. The two values are the same.
+
+CHECK: LINT := INT constant of WORD#40000: inlined -25536, stored -25536
+CHECK-NEXT: LINT := DINT constant of UDINT#4294967295: inlined -1, stored -1
+CHECK-NEXT: LINT := -UDINT#1: inlined -1, stored -1
+CHECK-NEXT: LINT := -BYTE#1: inlined -1, stored -1
+CHECK-NEXT: LINT := NOT BYTE#0: inlined 255, stored 255
+CHECK-NEXT: LREAL := REAL constant 0.1: inlined 0.10000000000000001, stored 0.10000000000000001

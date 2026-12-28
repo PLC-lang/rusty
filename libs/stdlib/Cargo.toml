@@ -14,7 +14,6 @@ chrono = { workspace = true, default-features = true }
 plc_literals.workspace = true
 num.workspace = true
 paste.workspace = true
-log.workspace = true
 
 [dev-dependencies]
 plc_driver.workspace = true

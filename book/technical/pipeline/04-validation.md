@@ -86,7 +86,7 @@ END_FUNCTION
 neither file is wrong on its own; the conflict only exists in the merged index. Global validation therefore runs once, before any unit is walked, and reads only the index. It checks that:
 
 - **Names are unique** within their group: callables, types, and global variables. Every declaration of a duplicate is reported, with the others as secondary locations. Only generic functions can share a name, as overloads; a cluster is reported when it holds a non-generic declaration. Built-in names such as `ADD` count too. A built-in declaration has no source to show, so such a collision is reported only at the user's declaration, as the name of a built-in function.
-- **Data structures are finite.** A struct that contains itself by value, an alias chain that loops, or interfaces that extend each other are reported.
+- **Data structures are finite.** A struct that contains itself by value, an alias chain that loops, a subrange that is its own base type, or interfaces that extend each other are reported.
 - **Template variables** (`AT %I*`) are configured exactly once in a `VAR_CONFIG` block.
 - **Overflowing constants**, such as `TOO_BIG: SINT := 300`, are reported as a warning, with the reason the index stored.
 
@@ -178,6 +178,8 @@ The validator reports diagnostics after global validation and after each unit. T
 Not every rule can wait for this stage. Some checks must run before lowering removes the original construct. Properties become methods, interface variables become pointer structs, and generic calls become concrete calls. The final validator cannot recover all original rules from those forms.
 
 Those rules are checked by the participant itself, before it rewrites the tree. The participant keeps its diagnostics until the last `post_annotate` hook has run, and the stage handles them before global validation, so they appear at the top of the output.
+
+The [init participant](../participants/06-init.md) checks its own result in the same way: once its constructors are annotated, it reports the variables of an instance that a constructor cannot resolve in an array literal.
 
 A participant can also keep the original construct as metadata on the node that replaces it. The [loop desugarer](../participants/01-loop-desugar.md) does this for the header of a `FOR` and the condition of a `WHILE`, so the validator checks them in the lowered tree, with their final types.
 

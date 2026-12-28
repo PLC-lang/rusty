@@ -877,6 +877,57 @@ fn array_access_through_type_alias_is_valid() {
 }
 
 #[test]
+fn access_through_type_alias_of_by_reference_variable_is_valid() {
+    let diagnostics = parse_and_validate_buffered(
+        "
+        TYPE SomeStruct : STRUCT
+            field : INT;
+        END_STRUCT END_TYPE
+
+        TYPE SomeArray : ARRAY[1..2] OF INT; END_TYPE
+        TYPE ArrayAlias : SomeArray; END_TYPE
+        TYPE StructAlias : SomeStruct; END_TYPE
+
+        FUNCTION func
+        VAR_OUTPUT
+            out_array : ArrayAlias;
+            out_struct : StructAlias;
+        END_VAR
+        VAR_IN_OUT
+            in_out_array : ArrayAlias;
+            in_out_struct : StructAlias;
+        END_VAR
+        VAR_INPUT {ref}
+            in_array : ArrayAlias;
+            in_struct : StructAlias;
+        END_VAR
+        VAR
+            reference_array : REFERENCE TO ArrayAlias;
+            reference_struct : REFERENCE TO StructAlias;
+        END_VAR
+            out_array[1] := in_array[1];
+            out_struct.field := in_struct.field;
+            in_out_array[1] := 1;
+            in_out_struct.field := 1;
+            reference_array[1] := 1;
+            reference_struct.field := 1;
+        END_FUNCTION
+
+        FUNCTION_BLOCK fb
+        VAR_IN_OUT
+            in_out_array : ArrayAlias;
+            in_out_struct : StructAlias;
+        END_VAR
+            in_out_array[1] := 1;
+            in_out_struct.field := 1;
+        END_FUNCTION_BLOCK
+        ",
+    );
+
+    assert_snapshot!(&diagnostics, @"");
+}
+
+#[test]
 fn array_alias_with_struct_initializers_is_valid() {
     let diagnostics = parse_and_validate_buffered(
         "
@@ -996,5 +1047,70 @@ fn nested_struct_array_initializers_without_parens_are_reported_after_lowering()
        │
     15 │                 (arr := [value := 1000, value := 3000, value := 7000])
        │                                                        ^^^^^^^^^^^^^ Struct initializers within arrays have to be wrapped by `()`
+    ");
+}
+
+#[test]
+fn array_bound_outside_of_dint_is_reported() {
+    // GIVEN arrays with a bound that a DINT does not hold, as a literal and as a constant
+    // WHEN they are validated
+    let diagnostics = parse_and_validate_buffered(
+        r"
+        VAR_GLOBAL CONSTANT
+            big : LINT := 4294967300;
+        END_VAR
+
+        VAR_GLOBAL
+            above : ARRAY[2147483647..2147483648] OF BYTE;
+            far_above : ARRAY[4294967296..4294967300] OF BYTE;
+            by_constant : ARRAY[0..1, 0..big] OF BYTE;
+            lowest : ARRAY[-2147483648..-2147483647] OF BYTE;
+        END_VAR
+        ",
+    );
+
+    // THEN each such array is an error, the bounds of `lowest` are values of a DINT
+    assert_snapshot!(diagnostics, @"
+    warning[E039]: This will overflow for type DINT
+      ┌─ <internal>:7:39
+      │
+    7 │             above : ARRAY[2147483647..2147483648] OF BYTE;
+      │                                       ^^^^^^^^^^ This will overflow for type DINT
+
+    warning[E039]: This will overflow for type DINT
+      ┌─ <internal>:8:31
+      │
+    8 │             far_above : ARRAY[4294967296..4294967300] OF BYTE;
+      │                               ^^^^^^^^^^ This will overflow for type DINT
+
+    warning[E039]: This will overflow for type DINT
+      ┌─ <internal>:8:43
+      │
+    8 │             far_above : ARRAY[4294967296..4294967300] OF BYTE;
+      │                                           ^^^^^^^^^^ This will overflow for type DINT
+
+    warning[E039]: This will overflow for type DINT
+      ┌─ <internal>:9:42
+      │
+    9 │             by_constant : ARRAY[0..1, 0..big] OF BYTE;
+      │                                          ^^^ This will overflow for type DINT
+
+    error[E097]: Invalid range, a bound of an array must be a value of the type DINT
+      ┌─ <internal>:7:13
+      │
+    7 │             above : ARRAY[2147483647..2147483648] OF BYTE;
+      │             ^^^^^ Invalid range, a bound of an array must be a value of the type DINT
+
+    error[E097]: Invalid range, a bound of an array must be a value of the type DINT
+      ┌─ <internal>:8:13
+      │
+    8 │             far_above : ARRAY[4294967296..4294967300] OF BYTE;
+      │             ^^^^^^^^^ Invalid range, a bound of an array must be a value of the type DINT
+
+    error[E097]: Invalid range, a bound of an array must be a value of the type DINT
+      ┌─ <internal>:9:13
+      │
+    9 │             by_constant : ARRAY[0..1, 0..big] OF BYTE;
+      │             ^^^^^^^^^^^ Invalid range, a bound of an array must be a value of the type DINT
     ");
 }

@@ -1,5 +1,4 @@
 // RUN: %COMPILE %s && %RUN | %CHECK %s
-// XFAIL: *
 // A constant initialized from a constant of other signedness is extended by the signedness of the target, not of the source.
 VAR_GLOBAL CONSTANT
     cu : USINT := 200;

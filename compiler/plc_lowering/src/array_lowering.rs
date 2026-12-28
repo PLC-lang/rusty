@@ -80,6 +80,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use crate::helper::reads_constant_of_pou;
 use plc::index::Index;
 use plc_ast::{
     ast::{
@@ -239,30 +240,65 @@ fn rewrite_const_multiplied_initializers(unit: &mut CompilationUnit, index: &Ind
     }
 }
 
+/// Rewrites the constant-multiplied syntax `[(CONST)(value)]` in the array initializers of
+/// instance variables that read a constant of their POU. Returns `true` if it changed one.
+///
+/// A constructor cannot resolve a constant of its POU, so the constant evaluator must fold such
+/// an initializer. It can do that only after this rewrite, so this must run before the constants
+/// of a project are evaluated for the constructors.
+pub fn rewrite_const_multiplied_instance_initializers(unit: &mut CompilationUnit, index: &Index) -> bool {
+    let mut changed = false;
+
+    for pou in unit.pous.iter_mut().filter(|pou| pou.is_stateful()) {
+        let pou_name = pou.name.clone();
+        let instance_blocks = pou
+            .variable_blocks
+            .iter_mut()
+            .filter(|block| !block.constant && !block.kind.is_temp() && !block.kind.is_inout());
+
+        for initializer in instance_blocks
+            .flat_map(|block| block.variables.iter_mut())
+            .filter_map(|variable| variable.initializer.as_mut())
+        {
+            if reads_constant_of_pou(initializer, index, &pou_name) {
+                changed |= rewrite_array_literal_elements(initializer, index, Some(&pou_name));
+            }
+        }
+    }
+
+    changed
+}
+
 /// If `node` is a `LiteralArray`, rewrites any constant-multiplied call statements
-/// in its element tree into `MultipliedStatement` nodes.
-fn rewrite_array_literal_elements(node: &mut AstNode, index: &Index, pou_name: Option<&str>) {
-    if let AstStatement::Literal(AstLiteral::Array(Array { elements: Some(elements) })) = node.get_stmt_mut()
-    {
-        rewrite_element_tree(elements, index, pou_name);
+/// in its element tree into `MultipliedStatement` nodes. Returns `true` if it rewrote one.
+fn rewrite_array_literal_elements(node: &mut AstNode, index: &Index, pou_name: Option<&str>) -> bool {
+    match node.get_stmt_mut() {
+        AstStatement::Literal(AstLiteral::Array(Array { elements: Some(elements) })) => {
+            rewrite_element_tree(elements, index, pou_name)
+        }
+        _ => false,
     }
 }
 
 /// Recursively walks the element tree of an array literal and rewrites
-/// constant-multiplied call statements.
-fn rewrite_element_tree(node: &mut AstNode, index: &Index, pou_name: Option<&str>) {
+/// constant-multiplied call statements. Returns `true` if it rewrote one.
+fn rewrite_element_tree(node: &mut AstNode, index: &Index, pou_name: Option<&str>) -> bool {
     match node.get_stmt_mut() {
         AstStatement::ExpressionList(exprs) => {
+            let mut changed = false;
             for expr in exprs.iter_mut() {
-                rewrite_element_tree(expr, index, pou_name);
+                changed |= rewrite_element_tree(expr, index, pou_name);
             }
+            changed
         }
         AstStatement::CallStatement(_) => {
-            if let Some(multiplied) = try_rewrite_call_as_multiplied(node, index, pou_name) {
-                *node = multiplied;
-            }
+            let Some(multiplied) = try_rewrite_call_as_multiplied(node, index, pou_name) else {
+                return false;
+            };
+            *node = multiplied;
+            true
         }
-        _ => {}
+        _ => false,
     }
 }
 
@@ -274,7 +310,7 @@ fn rewrite_element_tree(node: &mut AstNode, index: &Index, pou_name: Option<&str
 /// is a `VAR` rather than `VAR CONSTANT`) cannot be supported without changing
 /// `MultipliedStatement.multiplier` from `u32` to `Box<AstNode>`.  For now only
 /// constant integer references are rewritten; non-constant references are left as
-/// `CallStatement` nodes and will produce a codegen error.
+/// `CallStatement` nodes. They produce a codegen error, or E033 in the constructor of a POU.
 fn try_rewrite_call_as_multiplied(node: &AstNode, index: &Index, pou_name: Option<&str>) -> Option<AstNode> {
     let AstStatement::CallStatement(CallStatement { operator, parameters }) = node.get_stmt() else {
         return None;
