@@ -37,7 +37,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3c531b80.js";
+            window.path_to_searchindex_js = "searchindex-53714c55.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-6f78859b.js"></script>
@@ -10257,7 +10257,7 @@ __auto_pointer_to_DINT  { inner_type_name: "DINT",  auto_deref: Some(Default),  
   %tmpVar5 = add i32 %load_rDint, 1
   store i32 %tmpVar5, ptr %deref3, align 4
 </code></pre>
-<p>The left and right side of <code>rDint := rDint + 1</code> each load the pointer once. A <code>REF=</code> assignment is the one place where an auto-deref variable is not dereferenced: <code>rDint REF= i</code> stores the address of <code>i</code> into the slot, <code>store ptr %i, ptr %rDint</code>.</p>
+<p>The left and right side of <code>rDint := rDint + 1</code> each load the pointer once. A <code>REF=</code> assignment is the one place where an auto-deref variable is not dereferenced: <code>rDint REF= i</code> stores the address of <code>i</code> into the slot, <code>store ptr %i, ptr %rDint</code>. <code>rDint REF= 0</code> stores a null pointer, <code>store ptr null, ptr %rDint</code>, whatever the referenced type is.</p>
 <h3 id="address"><a class="header" href="#address">Address</a></h3>
 <p><code>ADR(x)</code> and <code>REF(x)</code> generate the address of their argument and stop there, so <code>pShape := ADR(shape)</code> is one store of the member pointer: <code>store ptr %shape, ptr %pShape</code>. When the argument names a function or a method, the address of that function is taken instead. Passing <code>count</code> to the <code>VAR_IN_OUT</code> parameter of <code>bump</code> works the same way without a call to <code>ADR</code>: the argument hint names a pointer type, so codegen passes the address, <code>call i32 @bump(ptr %count, i16 2)</code>.</p>
 <h3 id="cast"><a class="header" href="#cast">Cast</a></h3>
