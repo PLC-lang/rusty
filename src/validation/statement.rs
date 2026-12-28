@@ -921,9 +921,14 @@ fn visit_array_access<T: AnnotationMap>(
             validate_array_access_dimensions(*ndims, dims, validator, access);
         }
 
+        _ if target_type.is_indexable_pointer() => {
+            validate_array_access_dimensions(1, access.get_as_list().len(), validator, access);
+            validate_array_access(validator, access, &[], 0, context);
+        }
+
         _ => validator.push_diagnostic(
             Diagnostic::new(format!(
-                "Invalid type {} for array access. Only variables of Array types are allowed",
+                "Invalid type {} for array access. Only variables of Array or Pointer types are allowed",
                 target_type.get_name()
             ))
             .with_error_code("E059")

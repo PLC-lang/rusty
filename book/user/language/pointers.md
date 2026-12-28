@@ -54,6 +54,15 @@ first  := p^;         (* 10 *)
 second := (p + 1)^;   (* 20 *)
 ```
 
+`p[i]` is a shorter way to write `(p + i)^`, without a `^` of its own:
+
+```iecst
+second := p[1];   (* 20 *)
+p[2] := 31;       (* values[2] is now 31 *)
+```
+
+The index always counts from the address in the pointer: `p[0]` is the same as `p^`, and a negative index goes back. This also holds for a pointer to an array. There an element is the whole array, so `p[1]` is the next array, and `p^[1]` is an element of the array that `p` points to. Nothing checks that `p[i]` is still inside the data.
+
 
 ## References
 

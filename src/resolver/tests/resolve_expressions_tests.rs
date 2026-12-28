@@ -1245,6 +1245,41 @@ fn pointer_expressions_resolve_types() {
 }
 
 #[test]
+fn pointer_index_expressions_resolve_types() {
+    let id_provider = IdProvider::default();
+    let (unit, index) = index_with_ids(
+        "PROGRAM PRG
+            VAR
+                i : REF_TO INT;
+                b : MyAliasRef;
+                pp : POINTER TO POINTER TO BYTE;
+                row : POINTER TO ARRAY[0..1] OF BYTE;
+            END_VAR
+
+            i[1];
+            b[1];
+            pp[1];
+            pp[1][2];
+            row[1];
+            row[1][0];
+        END_PROGRAM
+
+        TYPE MyInt: INT := 7; END_TYPE
+        TYPE MyAliasRef: REF_TO MyInt; END_TYPE
+        ",
+        id_provider.clone(),
+    );
+    let (annotations, ..) = TypeAnnotator::visit_unit(&index, &unit, id_provider);
+    let statements = &unit.implementations[0].statements;
+
+    let expected_types = vec!["INT", "INT", "__PRG_pp_", "BYTE", "__PRG_row_", "BYTE"];
+    let type_names: Vec<&str> =
+        statements.iter().map(|s| annotations.get_type_or_void(s, &index).get_name()).collect();
+
+    assert_eq!(expected_types, type_names);
+}
+
+#[test]
 fn array_expressions_resolve_types() {
     let id_provider = IdProvider::default();
     let (unit, index) = index_with_ids(

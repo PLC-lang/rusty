@@ -44,8 +44,8 @@ error[E059]: Invalid type STRING for array access. Only variables of Integer typ
 35 │             arr[string_ref]; // invalid type for array access
    │                 ^^^^^^^^^^ Invalid type STRING for array access. Only variables of Integer types are allowed to access an array
 
-error[E059]: Invalid type INT for array access. Only variables of Array types are allowed
+error[E059]: Invalid type INT for array access. Only variables of Array or Pointer types are allowed
    ┌─ <internal>:36:21
    │
 36 │             int_ref[1]; // not an array
-   │                     ^ Invalid type INT for array access. Only variables of Array types are allowed
+   │                     ^ Invalid type INT for array access. Only variables of Array or Pointer types are allowed

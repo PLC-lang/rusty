@@ -131,7 +131,7 @@ The resolver visits the base of a reference first, then applies the step. Each s
 
 - **Member with a base.** The type of the base becomes the qualifier, and the member is looked up inside that type, following `EXTENDS` chains and properties. The annotation is the variable entry: its qualified name, type, and auto-deref kind.
 - **Member without a base.** The lookup order is a member of the current POU, then a global or enum variant, then a POU, then a type. When the reference is the operator of a call, functions are tried first. As the base of a cast, types are tried first. As the base of a member access such as `Color.Green`, types are also tried first when the lookup would find only an enum variant and the type `Color` has the variant `Green`.
-- **Index.** The base must be an array; the step is annotated as a value of the element type. The index expression is resolved on its own and gets no hint; codegen widens it to `DINT` before the offset arithmetic.
+- **Index.** The base must be an array or a pointer to data without auto-deref; the step is annotated as a value of the element type or of the inner type of the pointer. The index expression is resolved on its own and gets no hint; codegen converts it to `DINT` for an array and to `LINT` for a pointer before the offset arithmetic.
 - **Dereference.** The base must be a pointer without auto-deref; the step is a value of the inner type.
 - **Cast.** The base is resolved as a type, and the target is resolved as a variable under that type when the type is an enum, so `Color#Red` finds `Color.Red`. The step is a value of the type; a cast literal is retyped to the cast type.
 - **Global.** The identifier is looked up among global variables only; local names cannot shadow it.
@@ -219,6 +219,15 @@ Array access subtracts the lower bound from each index, then multiplies by the l
 
 The multiplication by one and the addition of zero are the general formula applied to one dimension with lower bound zero; the optimizer removes them. No bounds check is emitted.
 
+A pointer has no bounds, so for `p[i]` with `p: POINTER TO DINT` codegen loads the address in the pointer and steps by the index alone. For `i: UINT`:
+
+```llvm
+  %deref = load ptr, ptr %p, align 8
+  %load_i = load i16, ptr %i, align 2
+  %0 = zext i16 %load_i to i64
+  %tmpVar = getelementptr inbounds i32, ptr %deref, i64 %0
+```
+
 ### Dereference
 
 A pointer variable holds an address, so `pShape^` loads that address from the variable's slot, and the result is the address of the target. `pShape^.points` is the load followed by the member step:
@@ -271,7 +280,7 @@ A direct access is therefore a value, not an address. Assigning to one, `word.%X
 
 ## Validation
 
-[Validation](../pipeline/04-validation.md) checks each access kind. A member access through a pointer needs an explicit `^` unless the pointer is auto-dereferenced, so `pShape.points` is E141, for `REF_TO` as much as for `POINTER TO`. Dereferencing a non-pointer is E068; indexing a non-array is E059. Access to a private function block member from outside is E049. For `REF=`, the left side must be a pointer or auto-dereferenced variable, and the right side a reference (E098).
+[Validation](../pipeline/04-validation.md) checks each access kind. A member access through a pointer needs an explicit `^` unless the pointer is auto-dereferenced, so `pShape.points` is E141, for `REF_TO` as much as for `POINTER TO`. Dereferencing a non-pointer is E068; indexing anything but an array or a pointer to data is E059, and more than one index on a pointer is E045. Access to a private function block member from outside is E049. For `REF=`, the left side must be a pointer or auto-dereferenced variable, and the right side a reference (E098).
 
 The parser reports a `POINTER TO` declaration as type-unsafe (E015), but that code is registered as ignored, so a normal run prints nothing and `--error-config` has to raise it. The validator compares the inner types of an assignment between type-safe pointers (E090). It compares the kind of type, not the exact name, so `REF_TO DINT` accepts a pointer to any integer but not a pointer to a struct. A `POINTER TO` accepts any address, except that a pointer to a function block or a class must point at a related one (E125).
 

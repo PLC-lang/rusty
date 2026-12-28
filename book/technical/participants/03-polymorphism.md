@@ -104,7 +104,7 @@ To achieve dynamic dispatch, the compiler must perform a vtable lookup to execut
 +__vtable_FbA#(refInstanceA^.__vtable^).foo^(FbA#(refInstanceA^) /*, other arguments */);
 ```
 
-Two casts are needed to reinterpret the void pointers as the correct types. The vtable cast, `__vtable_FbA#(...)`, names the declared type of the pointer. The instance cast, `FbA#(...)`, names the POU that declares the method; for an inherited method that is a base type, not the pointer's type. A call of a function block body through a pointer, `refInstanceA^()`, uses the `__body` slot described below and passes the instance without a cast.
+Two casts are needed to reinterpret the void pointers as the correct types. The vtable cast, `__vtable_FbA#(...)`, names the declared type of the pointer. The instance cast, `FbA#(...)`, names the POU that declares the method; for an inherited method that is a base type, not the pointer's type. A call of a function block body through a pointer, `refInstanceA^()`, uses the `__body` slot described below and passes the instance without a cast. A call through an index on the pointer, such as `refInstanceA[0].foo()`, is patched in the same way.
 
 That in turn requires that classes and function blocks have a `__vtable` member field, which the compiler injects as a new first variable block of the POU:
 

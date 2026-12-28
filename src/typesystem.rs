@@ -565,6 +565,11 @@ impl DataTypeInformation {
         matches!(self, DataTypeInformation::Pointer { .. })
     }
 
+    /// Returns true for a pointer that `p[i]` can step through, i.e. any pointer to data.
+    pub fn is_indexable_pointer(&self) -> bool {
+        matches!(self, DataTypeInformation::Pointer { auto_deref: None, is_function: false, .. })
+    }
+
     pub fn is_type_safe_pointer(&self) -> bool {
         matches!(self, DataTypeInformation::Pointer { type_safe: true, .. })
     }
@@ -843,6 +848,15 @@ impl DataTypeInformation {
                 ..
             } => Some(inner_type_name),
             _ => None,
+        }
+    }
+
+    /// Returns the type name of `x[i]`, i.e. the element of an array or the target of a pointer.
+    pub fn get_indexed_type_name(&self) -> Option<&str> {
+        if self.is_indexable_pointer() {
+            self.get_inner_pointer_type_name()
+        } else {
+            self.get_inner_array_type_name()
         }
     }
 
