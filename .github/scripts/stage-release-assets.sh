@@ -13,22 +13,26 @@ staging_dir="$4"
 
 mkdir -p "$staging_dir"
 
+# The packages of a pre-release have `~` in the version (see scripts/build.sh).
+# The staged names keep the `-` form, so that the asset names have no special characters.
+deb_version=$(printf '%s' "$version" | sed 's/-/~/')
+
 case "$workflow_name" in
   "Build Linux")
     install -m 755 "$download_dir/plc-x86_64/plc" "$staging_dir/plc-linux-x86_64"
     install -m 755 "$download_dir/plc-aarch64/plc" "$staging_dir/plc-linux-aarch64"
 
     install -m 644 \
-      "$download_dir/deb-x86_64/plc-compiler_${version}-1_amd64.deb" \
+      "$download_dir/deb-x86_64/plc-compiler_${deb_version}-1_amd64.deb" \
       "$staging_dir/plc-compiler_${version}-1_amd64.deb"
     install -m 644 \
-      "$download_dir/deb-x86_64/plc-stdlib_${version}-1_amd64.deb" \
+      "$download_dir/deb-x86_64/plc-stdlib_${deb_version}-1_amd64.deb" \
       "$staging_dir/plc-stdlib_${version}-1_amd64.deb"
     install -m 644 \
-      "$download_dir/deb-aarch64/plc-compiler_${version}-1_arm64.deb" \
+      "$download_dir/deb-aarch64/plc-compiler_${deb_version}-1_arm64.deb" \
       "$staging_dir/plc-compiler_${version}-1_arm64.deb"
     install -m 644 \
-      "$download_dir/deb-aarch64/plc-stdlib_${version}-1_arm64.deb" \
+      "$download_dir/deb-aarch64/plc-stdlib_${deb_version}-1_arm64.deb" \
       "$staging_dir/plc-stdlib_${version}-1_arm64.deb"
 
     tar -C "$download_dir" -czf "$staging_dir/stdlib-${version}.tar.gz" stdlib

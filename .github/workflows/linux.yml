@@ -12,6 +12,8 @@ on:
 
 env:
   IMAGE_NAME: rusty
+  # Builds of master carry a snapshot version, see .github/scripts/snapshot-version.sh
+  SNAPSHOT: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
 
 jobs:
   check:
@@ -104,6 +106,16 @@ jobs:
     container: ghcr.io/plc-lang/rust-llvm:21-1.100-1
     steps:
       - uses: actions/checkout@v6
+
+      - name: Set the snapshot version
+        if: env.SNAPSHOT == 'true'
+        shell: bash
+        run: |
+          # git refuses a workspace that another user owns, which is the case in the container
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          VERSION=$(bash .github/scripts/snapshot-version.sh)
+          bash .github/scripts/set-workspace-version.sh "$VERSION"
+          echo "Building version $VERSION"
 
       - name: Release Build (native ${{ matrix.config.arch }})
         shell: bash

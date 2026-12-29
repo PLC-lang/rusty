@@ -10,6 +10,10 @@ on:
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
+env:
+  # Builds of master carry a snapshot version, see .github/scripts/snapshot-version.sh
+  SNAPSHOT: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+
 jobs:
   build:
     name: Windows Build
@@ -17,6 +21,14 @@ jobs:
     steps:
 
       - uses: actions/checkout@v6
+
+      - name: Set the snapshot version
+        if: env.SNAPSHOT == 'true'
+        shell: bash
+        run: |
+          VERSION=$(bash .github/scripts/snapshot-version.sh)
+          bash .github/scripts/set-workspace-version.sh "$VERSION"
+          echo "Building version $VERSION"
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master

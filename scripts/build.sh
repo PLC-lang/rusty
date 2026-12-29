@@ -19,6 +19,7 @@ junit=0
 package=0
 deb=0
 deb_revision="1"
+deb_version=""
 deb_stdlib_name=""
 target=""
 
@@ -325,6 +326,12 @@ function get_project_version() {
     grep '^version' "$project_location/Cargo.toml" | head -1 | sed 's/.*"\(.*\)".*/\1/'
 }
 
+# The project version in the Debian form: `~` starts the pre-release part, so
+# the package sorts below its release, e.g. 2.0.0-dev.1 gives 2.0.0~dev.1
+function get_deb_version() {
+    get_project_version | sed 's/-/~/'
+}
+
 function target_to_deb_arch() {
     local t=$1
     case "$t" in
@@ -447,8 +454,7 @@ function build_lib_deb() {
 }
 
 function run_package_deb() {
-    local version
-    version=$(get_project_version)
+    local version="${deb_version:-$(get_deb_version)}"
     local deb_rev="$deb_revision"
     local deb_output_dir="$project_location/target/debian"
     local stdlib_pkg_name="${deb_stdlib_name:-plc-stdlib}"
@@ -475,7 +481,7 @@ function run_package_deb() {
     log "Building plc-compiler binary deb via cargo-deb"
     cargo deb -p plc_driver --no-build --no-strip \
         --output "$deb_output_dir" \
-        --deb-revision "$deb_rev"
+        --deb-version "${version}-${deb_rev}"
     echo "plc-compiler binary deb built"
 
     # --- stdlib library package via dpkg-deb ---
@@ -555,6 +561,9 @@ function run_in_container() {
     if [[ "$deb_revision" != "1" ]]; then
         params="$params --deb-revision $deb_revision"
     fi
+    if [[ -n "$deb_version" ]]; then
+        params="$params --deb-version $deb_version"
+    fi
     if [[ -n "$deb_stdlib_name" ]]; then
         params="$params --deb-stdlib-name $deb_stdlib_name"
     fi
@@ -588,7 +597,7 @@ function run_in_container() {
 set -o errexit -o pipefail -o noclobber -o nounset
 
 OPTIONS=sorbvc
-LONGOPTS=sources,offline,release,check,check-style,build,doc,lit,test,junit,verbose,container,linux,container-engine:,container-name:,coverage,package,deb,deb-revision:,deb-stdlib-name:,target:
+LONGOPTS=sources,offline,release,check,check-style,build,doc,lit,test,junit,verbose,container,linux,container-engine:,container-name:,coverage,package,deb,deb-revision:,deb-version:,deb-stdlib-name:,target:
 
 check_env
 # -activate quoting/enhanced mode (e.g. by writing out “--options”)
@@ -662,6 +671,10 @@ while true; do
         --deb-revision)
             shift
             deb_revision=$1
+            ;;
+        --deb-version)
+            shift
+            deb_version=$1
             ;;
         --deb-stdlib-name)
             shift

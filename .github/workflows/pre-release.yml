@@ -1,0 +1,222 @@
+name: Pre-release
+
+# Publishes builds of master as GitHub pre-releases:
+# - every green build of master replaces the rolling `snapshot` pre-release
+# - a manual run publishes one commit of master under its own tag, e.g.
+#   `v2.0.0-dev.20261228094710`, which stays
+# The assets are the artifacts of the `Build Linux` and `Build Windows` push
+# runs of the commit, nothing is built again. Stable releases stay with
+# release.yml and release-assets.yml.
+
+on:
+  workflow_run:
+    workflows:
+      - Build Linux
+      - Build Windows
+    types:
+      - completed
+    branches:
+      - master
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit of master to publish under its own tag. Empty takes the newest commit of master.
+        type: string
+        default: ""
+
+# One snapshot publish at a time, so that two builds cannot replace the snapshot at once.
+# Manual runs publish under their own tag and have their own queue.
+concurrency:
+  group: pre-release-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish pre-release
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.event == 'push'
+          && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout the commit
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha || inputs.commit || 'master' }}
+
+      - name: Resolve version and tag
+        id: version
+        run: |
+          SHA=$(git rev-parse HEAD)
+
+          # No script of the checkout runs before the commit is known to be on master
+          if ! git merge-base --is-ancestor "$SHA" origin/master; then
+            echo "::error::$SHA is not a commit of master"
+            exit 1
+          fi
+
+          VERSION=$(bash .github/scripts/snapshot-version.sh)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          # A release commit has no dev version, release.yml publishes it
+          if [[ "$VERSION" != *-dev.* ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+              echo "::error::$SHA has the version $VERSION, which is not a dev version"
+              exit 1
+            fi
+            echo "Version $VERSION is not a dev version, nothing to publish"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # The snapshot only moves forward: a build that ends late must not replace a newer one
+          PUBLISHED=$(git rev-parse -q --verify 'refs/tags/snapshot^{commit}' || true)
+          if [[ -n "$PUBLISHED" ]] && git merge-base --is-ancestor "$SHA" "$PUBLISHED"; then
+            echo "The snapshot is at $PUBLISHED already, nothing to publish"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "tag=snapshot" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+      - name: Find the build runs
+        id: runs
+        if: steps.version.outputs.publish == 'true'
+        env:
+          SHA: ${{ steps.version.outputs.sha }}
+        run: |
+          # Prints the id of the successful master push run of a workflow for the commit, or
+          # nothing. Only master runs have the snapshot version: a release branch can be at
+          # the same commit. A failed request stops the job: no later event would start the
+          # publish again.
+          find_run() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$1/runs?event=push&branch=master&status=success&head_sha=$SHA&per_page=1" \
+              --jq '.workflow_runs[0].id // empty'
+          }
+          LINUX_RUN_ID=$(find_run linux.yml)
+          WINDOWS_RUN_ID=$(find_run windows.yml)
+          echo "linux_run_id=$LINUX_RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "windows_run_id=$WINDOWS_RUN_ID" >> "$GITHUB_OUTPUT"
+
+          if [[ -n "$LINUX_RUN_ID" && -n "$WINDOWS_RUN_ID" ]]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "::error::$SHA has no successful Build Linux and Build Windows push runs"
+            exit 1
+          fi
+          # The other build is not finished: its completion starts this workflow again
+          echo "complete=false" >> "$GITHUB_OUTPUT"
+
+      - name: Download and stage the assets
+        if: steps.runs.outputs.complete == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          LINUX_RUN_ID: ${{ steps.runs.outputs.linux_run_id }}
+          WINDOWS_RUN_ID: ${{ steps.runs.outputs.windows_run_id }}
+        run: |
+          mkdir -p artifacts/linux artifacts/windows artifacts/staged
+          gh run download "$LINUX_RUN_ID" -D artifacts/linux \
+            -n plc-x86_64 -n plc-aarch64 -n deb-x86_64 -n deb-aarch64 -n stdlib
+          gh run download "$WINDOWS_RUN_ID" -D artifacts/windows \
+            -n plc.exe -n stdlib.dll -n stdlib.lib
+
+          bash .github/scripts/stage-release-assets.sh "Build Linux" "$VERSION" artifacts/linux artifacts/staged
+          bash .github/scripts/stage-release-assets.sh "Build Windows" "$VERSION" artifacts/windows artifacts/staged
+
+      - name: Prepare release notes workspace
+        if: steps.runs.outputs.complete == 'true'
+        run: mkdir -p "$RUNNER_TEMP/pre-release"
+
+      - name: Generate release notes
+        if: steps.runs.outputs.complete == 'true'
+        uses: orhun/git-cliff-action@v4
+        with:
+          args: --unreleased --strip header
+        env:
+          OUTPUT: ${{ runner.temp }}/pre-release/raw-notes.md
+
+      - name: Publish the pre-release
+        if: steps.runs.outputs.complete == 'true'
+        env:
+          SHA: ${{ steps.version.outputs.sha }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          NOTES_DIR="$RUNNER_TEMP/pre-release"
+          {
+            printf 'Build of `master` at %s with the version `%s`.\n' "$SHA" "$VERSION"
+            printf 'This is a pre-release for tests, it is not a stable release.\n\n'
+            cat "$NOTES_DIR/raw-notes.md"
+          } > "$NOTES_DIR/notes.md"
+
+          # The asset names carry the version, so the old snapshot is replaced as a whole
+          if [[ "$TAG" == "snapshot" ]]; then
+            # Both lookups come before the first change, so a failed lookup changes nothing.
+            # A tag that stays keeps its old commit, `--target` has no effect on it: only the
+            # exit status 2 (no such tag) may skip its removal.
+            RELEASE_IDS=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '.[] | select(.tag_name == "snapshot") | .id')
+            TAG_STATUS=0
+            git ls-remote --exit-code --tags origin refs/tags/snapshot >/dev/null || TAG_STATUS=$?
+            if [[ "$TAG_STATUS" != 0 && "$TAG_STATUS" != 2 ]]; then
+              echo "::error::Cannot read the snapshot tag (git ls-remote exit status $TAG_STATUS)"
+              exit 1
+            fi
+
+            for RELEASE_ID in $RELEASE_IDS; do
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
+            done
+            if [[ "$TAG_STATUS" == 0 ]]; then
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/snapshot"
+            fi
+          fi
+
+          gh release create "$TAG" artifacts/staged/* \
+            --target "$SHA" \
+            --prerelease \
+            --title "RuSTy PLC Compiler $VERSION" \
+            --notes-file "$NOTES_DIR/notes.md"
+
+      - name: Summary
+        if: always()
+        env:
+          SHA: ${{ steps.version.outputs.sha }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          COMPLETE: ${{ steps.runs.outputs.complete }}
+          JOB_STATUS: ${{ job.status }}
+          LINUX_RUN_ID: ${{ steps.runs.outputs.linux_run_id }}
+          WINDOWS_RUN_ID: ${{ steps.runs.outputs.windows_run_id }}
+        run: |
+          {
+            echo "## Pre-release"
+            echo
+            echo "- Commit: ${SHA:-n/a}"
+            echo "- Version: ${VERSION:-n/a}"
+            echo "- Tag: ${TAG:-n/a}"
+            echo "- Linux run: ${LINUX_RUN_ID:-n/a}"
+            echo "- Windows run: ${WINDOWS_RUN_ID:-n/a}"
+            if [[ "$COMPLETE" == "true" && "$JOB_STATUS" == "success" ]]; then
+              echo "- Result: published"
+            elif [[ "$JOB_STATUS" != "success" ]]; then
+              echo "- Result: failed"
+            else
+              echo "- Result: nothing published"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

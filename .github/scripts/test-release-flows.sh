@@ -49,7 +49,7 @@ out() { grep "^$1=" "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2-; }
 
 cliff_bumped() { git-cliff --bumped-version 2>/dev/null | tail -1; }
 
-# ---- release-pr.yml: derive + check (sets HEAD_BRANCH BASE_BRANCH CURRENT NEXT SKIP) ----
+# ---- release-pr.yml: derive + check (sets HEAD_BRANCH BASE_BRANCH CURRENT NEXT SKIP DEV_BEHIND DEV_BUMP) ----
 release_pr_check() { # arg1 = GITHUB_REF_NAME
   export GITHUB_REF_NAME=$1
   run_step release-pr__derive-branch-names.sh
@@ -58,6 +58,9 @@ release_pr_check() { # arg1 = GITHUB_REF_NAME
   run_step release-pr__check-if-bump-needed.sh
   CURRENT=$(out current); NEXT=$(out next); SKIP=$(out skip)
   CLAMP_WARNING=$(grep -c '^::warning::' "$step_log" || true)
+  export STEPS_VERSION_CURRENT=$CURRENT STEPS_VERSION_NEXT=$NEXT
+  run_step release-pr__check-if-the-dev-version-is-behind.sh
+  DEV_BEHIND=$(out behind); DEV_BUMP=$(out version)
 }
 
 # ---- simulate merging the release PR (what create-pull-request + merge queue produce) ----
@@ -175,15 +178,19 @@ grep -q "feature on master" "$NOTES_FILE" \
 
 note "S3: fix lands on master at 1.1.0-dev: no release PR, no patch collision"
 git commit -q --allow-empty -m "fix: patch after release"
+# A pre-release tag must not change the version or the previous tag of the next release
+git tag v1.1.0-dev.1
 release_pr_check master
 assert_eq "cliff computed" "$NEXT" "1.0.1"
 assert_eq "skip"           "$SKIP" "true"
+assert_eq "dev version behind" "$DEV_BEHIND" "false"
 
 note "S4: feat lands on master: 1.1.0 release PR (drop -dev)"
 git commit -q --allow-empty -m "feat: new feature"
 release_pr_check master
 assert_eq "next" "$NEXT" "1.1.0"
 assert_eq "skip" "$SKIP" "false"
+assert_eq "dev version behind" "$DEV_BEHIND" "false"
 merge_release_pr 1.1.0
 release_yml master
 assert_eq "tag"         "$TAG"         "v1.1.0"
@@ -224,6 +231,7 @@ note "S8: feat merged onto the maintenance branch anyway: clamped to patch"
 git commit -q --allow-empty -m "feat: smuggled past the guard"
 release_pr_check release/1.0.x
 assert_eq "clamp warning emitted" "$CLAMP_WARNING" "1"
+assert_eq "no dev bump on a maintenance branch" "$DEV_BEHIND" "false"
 assert_eq "next clamped" "$NEXT" "1.0.2"
 assert_eq "skip"         "$SKIP" "false"
 
@@ -244,6 +252,15 @@ assert_eq "master idle at 1.2.0-dev: skip" "$SKIP" "true"
 git checkout -qb release/1.1.x v1.1.0
 release_pr_check release/1.1.x
 assert_eq "fresh-cut release/1.1.x: skip" "$SKIP" "true"
+
+note "S11: breaking change on master at 1.2.0-dev: dev bump to 2.0.0-dev and 2.0.0 release PR"
+git checkout -q master
+git commit -q --allow-empty -m "feat!: breaking change"
+release_pr_check master
+assert_eq "next"               "$NEXT"       "2.0.0"
+assert_eq "skip"               "$SKIP"       "false"
+assert_eq "dev version behind" "$DEV_BEHIND" "true"
+assert_eq "dev bump"           "$DEV_BUMP"   "2.0.0-dev"
 
 printf '\n\033[1m%d passed, %d failed\033[0m\n' "$pass" "$fail"
 exit $((fail > 0))

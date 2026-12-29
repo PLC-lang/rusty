@@ -91,6 +91,15 @@ Build from source when you want to work on the compiler itself. Install [Rust](h
 Rust needs the C++ build tools. A full Visual Studio installation gives them, but the [build tools alone](https://aka.ms/vs/stable/vs_BuildTools.exe) are smaller and faster to install.
 
 
+## Pre-release builds
+
+Every build of the `master` branch is published as the [`snapshot` pre-release](https://github.com/PLC-lang/rusty/releases/tag/snapshot), with the same files as a release. Each new build replaces it. Use it to try a change before the next release; it is not a stable release.
+
+The version of such a build is the next version with a `-dev.<time>` suffix, where `<time>` is the UTC time of the commit, for example `2.0.0-dev.20261228094710`. Some builds are also published under a tag of their own, such as `v2.0.0-dev.20261228094710`. These pre-releases stay, so a script can depend on them.
+
+The Debian packages of such a build have the version `2.0.0~dev.<time>-1`. This version is lower than `2.0.0-1`, so the release replaces the pre-release on an upgrade.
+
+
 ## Build
 
 ```bash

@@ -18,11 +18,12 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    # Skip if the push is a release PR merge; always run for manual triggers
+    # Skip if the push is a release PR merge; always run for manual triggers.
+    # A dev-bump merge runs it: the open release PR changes the same version
+    # lines and must be built again on the new base.
     if: >-
       github.event_name != 'push' ||
-      (!startsWith(github.event.head_commit.message, 'chore(release):')
-       && !startsWith(github.event.head_commit.message, 'chore: bump version to'))
+      !startsWith(github.event.head_commit.message, 'chore(release):')
     steps:
       - name: Generate GitHub App token
         id: app-token
@@ -90,7 +91,7 @@ jobs:
           # front — this clamp is the backstop for anything that slips
           # through (e.g. a non-squash merge).
           if [ "${GITHUB_REF_NAME}" != "master" ] && [ -n "$NEXT" ]; then
-            BASE_TAG=$(git tag --list 'v[0-9]*' --merged HEAD --sort=-v:refname | head -n1)
+            BASE_TAG=$(git tag --list 'v[0-9]*' --merged HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1)
             BASE_VERSION="${BASE_TAG#v}"
             if [ -n "$BASE_VERSION" ] && [ "${NEXT%.*}" != "${BASE_VERSION%.*}" ]; then
               CLAMPED="${BASE_VERSION%.*}.$(( ${BASE_VERSION##*.} + 1 ))"
@@ -117,6 +118,49 @@ jobs:
             # nothing warranted yet.
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # The dev version of master names the next release. A feature or a
+      # breaking change can raise that release above the dev version, e.g.
+      # master at 2.1.0-dev while the next release is 3.0.0. This pull request
+      # moves the workspace to the new dev version, so builds of master carry
+      # the version of the release they lead to.
+      - name: Check if the dev version is behind
+        id: dev
+        run: |
+          CURRENT="${{ steps.version.outputs.current }}"
+          NEXT="${{ steps.version.outputs.next }}"
+          CURRENT_BASE="${CURRENT%-dev}"
+
+          BEHIND=false
+          if [ "${GITHUB_REF_NAME}" = "master" ] && [ "$CURRENT" != "$CURRENT_BASE" ] \
+             && [ -n "$NEXT" ] && [ "$NEXT" != "$CURRENT_BASE" ] \
+             && printf '%s\n%s\n' "$CURRENT_BASE" "$NEXT" | sort -V -C; then
+            BEHIND=true
+          fi
+          echo "behind=$BEHIND" >> "$GITHUB_OUTPUT"
+          echo "version=${NEXT}-dev" >> "$GITHUB_OUTPUT"
+
+      - name: Bump to the dev version
+        if: steps.dev.outputs.behind == 'true'
+        run: |
+          cargo set-version --workspace ${{ steps.dev.outputs.version }}
+          cargo generate-lockfile
+
+      - name: Create dev-bump pull request
+        if: steps.dev.outputs.behind == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          commit-message: "chore: bump version to ${{ steps.dev.outputs.version }}"
+          branch: post-release/dev-bump
+          base: ${{ steps.branches.outputs.base }}
+          delete-branch: true
+          title: "chore: bump version to ${{ steps.dev.outputs.version }}"
+          body: |
+            The next release of `master` is v${{ steps.version.outputs.next }}, but the workspace is at `${{ steps.version.outputs.current }}`.
+
+            Sets the workspace version to `${{ steps.dev.outputs.version }}` so that
+            development builds on `master` carry the version of the release they lead to.
 
       - name: Bump versions
         if: steps.version.outputs.skip == 'false'
