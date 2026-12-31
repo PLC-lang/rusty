@@ -637,7 +637,8 @@ dependencies = [
  "bitflags",
  "inkwell_internals",
  "libc",
- "llvm-sys",
+ "llvm-sys 211.1.2",
+ "llvm-sys 231.0.6",
  "thiserror",
 ]
 
@@ -904,6 +905,20 @@ name = "llvm-sys"
 version = "211.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "698d0e7550edfb54f993102b459e5e7339e1b74eeff48c523589eec9d30d3bd4"
+dependencies = [
+ "anyhow",
+ "cc",
+ "lazy_static",
+ "libc",
+ "regex-lite",
+ "semver",
+]
+
+[[package]]
+name = "llvm-sys"
+version = "231.0.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3e7ca9f3fd66ce943f9a2563eb03fcf246f0ac4f4260d8d48326b8009d4938f3"
 dependencies = [
  "anyhow",
  "cc",

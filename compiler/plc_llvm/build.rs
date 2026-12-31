@@ -1,17 +1,5 @@
 fn main() {
-    let llvm_config = if is_os("windows") {
-        "llvm-config.exe".to_string()
-    } else {
-        // first check for LLVM_CONFIG env var
-        std::env::var("LLVM_CONFIG").unwrap_or_else(|_| {
-            // Check if llvm-config exists in the path, otherwise check for llvm-config-21
-            if which::which("llvm-config").is_ok() {
-                "llvm-config".to_string()
-            } else {
-                "llvm-config-21".to_string()
-            }
-        })
-    };
+    let llvm_config = find_llvm_config();
 
     // Fetch CXXFLAGS from llvm-config
     let cxxflags = String::from_utf8(
@@ -64,7 +52,48 @@ fn main() {
     build.compile("llvm_wrapper");
     println!("cargo:rerun-if-changed=src/cpp/llvm_wrapper.cpp");
     println!("cargo:rerun-if-env-changed=LLVM_CONFIG");
+    println!("cargo:rerun-if-env-changed=LLVM_SYS_211_PREFIX");
+    println!("cargo:rerun-if-env-changed=LLVM_SYS_231_PREFIX");
     println!("cargo:rerun-if-env-changed=PATH");
+}
+
+fn find_llvm_config() -> String {
+    if let Ok(path) = std::env::var("LLVM_CONFIG") {
+        return path;
+    }
+
+    let exe = if is_os("windows") { "llvm-config.exe" } else { "llvm-config" };
+    let mut candidates = Vec::new();
+    let (prefix_env, version) = if std::env::var_os("CARGO_FEATURE_LLVM23").is_some() {
+        ("LLVM_SYS_231_PREFIX", "23")
+    } else if std::env::var_os("CARGO_FEATURE_LLVM21").is_some() {
+        ("LLVM_SYS_211_PREFIX", "21")
+    } else {
+        ("", "")
+    };
+
+    if !prefix_env.is_empty()
+        && let Ok(prefix) = std::env::var(prefix_env)
+    {
+        candidates.push(std::path::Path::new(&prefix).join("bin").join(exe));
+    }
+    if !version.is_empty() {
+        let suffix = if is_os("windows") { ".exe" } else { "" };
+        candidates.push(format!("llvm-config-{version}{suffix}").into());
+    }
+    candidates.push(exe.into());
+
+    for candidate in candidates {
+        if candidate.is_absolute() {
+            if candidate.is_file() {
+                return candidate.to_string_lossy().into_owned();
+            }
+        } else if let Ok(path) = which::which(&candidate) {
+            return path.to_string_lossy().into_owned();
+        }
+    }
+
+    panic!("llvm-config not found; set LLVM_CONFIG or LLVM_SYS_211_PREFIX/LLVM_SYS_231_PREFIX");
 }
 
 fn is_os(os: &str) -> bool {

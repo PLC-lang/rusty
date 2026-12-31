@@ -5,7 +5,9 @@ You build the compiler from source and get a binary that you can run from anywhe
 The build needs Rust and a full LLVM installation. `plc` also needs a linker on the system to produce executables and shared objects. Use the compiler driver of the system: `cc` on Linux, and `clang` on macOS and Windows.
 
 > [!NOTE]
-> The LLVM installation must match the major version that the compiler is built against. This is LLVM 21. LLVM gives no API compatibility between major versions, so another version does not link.
+> The LLVM installation must match the major version that the compiler is built against. The default build uses LLVM 21. LLVM gives no API compatibility between major versions, so another version does not link.
+>
+> To build against LLVM 23, install a matching LLVM 23 toolchain and build with `cargo build --release --no-default-features --features llvm23`.
 
 Follow the section for your system, and then build. The dev container brings everything with it.
 
