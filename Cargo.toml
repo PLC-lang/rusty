@@ -14,8 +14,10 @@ keywords = ["iec61131", "st", "Structued_Text"]
 categories = ["development-tools::build-utils"]
 
 [features]
-default = []
+default = ["llvm21"]
 verify = []
+llvm21 = ["inkwell/llvm21-1"]
+llvm23 = ["inkwell/llvm23-1"]
 
 [dependencies]
 plc_source.workspace = true
@@ -123,7 +125,7 @@ env_logger = "0.11"
 generational-arena = { version = "0.2.8", features = ["serde"] }
 glob = "0.3"
 indexmap = "2.0"
-inkwell = { version = "0.11", features = ["llvm21-1"] }
+inkwell = { version = "0.11" }
 insta = { version = "1.31.0", features = ["filters"] }
 itertools = "0.15"
 jsonschema = { version = "0.65", default-features = false }

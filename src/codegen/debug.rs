@@ -1472,10 +1472,9 @@ fn has_side_effect(instruction: InstructionValue) -> bool {
         instruction.get_opcode(),
         InstructionOpcode::Store
             | InstructionOpcode::Call
-            | InstructionOpcode::Br
             | InstructionOpcode::Switch
             | InstructionOpcode::Return
-    )
+    ) || instruction.is_conditional().is_ok()
 }
 
 // A store at a source line; line 0 is no line, so a debugger never stops there.
