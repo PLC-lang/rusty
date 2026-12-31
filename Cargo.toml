@@ -16,8 +16,8 @@ categories = ["development-tools::build-utils"]
 [features]
 default = ["llvm21"]
 verify = []
-llvm21 = ["inkwell/llvm21-1"]
-llvm23 = ["inkwell/llvm23-1"]
+llvm21 = ["inkwell/llvm21-1", "plc_llvm/llvm21"]
+llvm23 = ["inkwell/llvm23-1", "plc_llvm/llvm23"]
 
 [dependencies]
 plc_source.workspace = true
